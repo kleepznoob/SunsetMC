@@ -138,6 +138,13 @@ namespace RipDive.View
                 _bones[i].SetPositionAndRotation(Art.V(p.Pos), Art.Q(p.Rot)); _bones[i].localScale = s;
             }
 
+            // Never let anyone see the inside of somebody else.
+            if (!mine)
+            {
+                Vector3 top = _bones[0].position, spine = _bones[(int)Bone.Hips].position - top, eye = rig.Eye.position - top; float along = Mathf.Clamp01(Vector3.Dot(eye, spine) / Mathf.Max(0.01f, spine.sqrMagnitude));
+                if ((eye - spine * along).sqrMagnitude < 0.36f * 0.36f) { Show(Root, false); return; }
+            }
+
             const float open = 0.02f;
             Show(_headStump, blood && !mine && a.StretchHead > open); Show(_neck, blood && a.StretchHead > open); Show(_chestStump, blood && a.StretchBody > open); Show(_hipsStump, blood && a.StretchBody > open);
             Show(_socketL, blood && (!a.LeftArm || a.StretchL > open)); Show(_socketR, blood && (!a.RightArm || a.StretchR > open));

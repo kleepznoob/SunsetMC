@@ -153,6 +153,7 @@ namespace RipDive.Core
                 Vector3 over = a.HopFrom - Map.HatchAt;
                 if (a.HopT >= 1f && Math.Abs(over.X) < Map.HatchHalf && Math.Abs(over.Z) < Map.HatchHalf) { a.Falling = true; a.FallVel = Vector3.Zero; return; }
             }
+            KeepOff(a, dt);
             if (a.HopT >= 1f)
             {
                 Pose(a, a.HopFrom, a.HopFrom, 1, 0);
@@ -163,7 +164,7 @@ namespace RipDive.Core
                     Vector3 h = M.Flat(Map.HatchAt - a.HopFrom); a.HopTo = a.HopFrom + M.ClampMag(h, 1.7f); a.HopT = 0; a.HopTime = 0.36f; a.Look = M.Norm(h, a.Look);
                     return;
                 }
-                if (a.Goal < 0 || (Route.Stops[a.Goal].Pos - a.HopFrom).Length() < 0.5f)
+                if (a.Goal < 0 || (Route.Stops[a.Goal].Pos - a.HopFrom).Length() < (M.Flat(Route.Stops[a.Goal].Pos - Me.Head).Length() < Room ? Room * 2 : 0.5f))
                 {
                     if (a.Goal >= 0 && !a.Rested) { a.Rested = true; a.Wait = Rng.Range(1.5f, 6f); if (a.FaceNext.HasValue) a.Look = M.Norm(M.Flat(a.FaceNext.Value - a.Head), a.Look); return; }
                     a.Rested = false; a.FaceNext = null; a.Goal = Rng.Int(Route.Stops.Count);
@@ -179,6 +180,22 @@ namespace RipDive.Core
             a.Head = Vector3.Lerp(a.HopFrom, a.HopTo, t) + M.Up * (0.8f + arc);
             Pose(a, a.HopFrom, a.HopTo, t, arc);
             if (t >= 1) { a.HopFrom = a.HopTo; a.Wait = 0.05f; }
+        }
+
+        private const float Room = 1.2f;
+
+        /// <summary>Bots give you room, and each other a little: nobody likes an ape standing inside their face.</summary>
+        private void KeepOff(Ape a, float dt)
+        {
+            foreach (Ape o in Apes)
+            {
+                if (o == a || !o.Alive || o.IsBot && o.Id > a.Id) continue;
+                Vector3 d = M.Flat(a.Head - o.Head); float len = d.Length(), room = o.IsBot ? Room * 0.7f : Room;
+                if (len >= room) continue;
+                Vector3 dir = len > 0.05f ? d / len : M.Rotate(Quaternion.CreateFromAxisAngle(M.Up, a.Id * 2.1f), M.Forward), step = dir * Math.Min(room - len, dt * 4f);
+                if (World.SphereCast(a.Head, a.Head + dir * 0.3f, 0.25f, out _)) { dir = new Vector3(dir.Z, 0, -dir.X); step = dir * (dt * 4f); if (World.SphereCast(a.Head, a.Head + dir * 0.3f, 0.25f, out _)) continue; }
+                a.HopFrom += step; a.HopTo += step; a.Head += step;
+            }
         }
 
         /// <summary>Sends a lobby bot to a place and has it face something, like the vote wall.</summary>

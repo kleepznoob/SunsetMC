@@ -58,7 +58,7 @@ static void Play(string what)
         case "hunt": for (int i = 0; i < 3; i++) Hunt(i); break;
         case "gore": Gore(); break;
         case "shop":
-            for (int go = 0; go < 4 && (go == 0 || Now.Phase != Phase.Shop); go++) { Demo(0, Mode.DiveRun, 0, false); Tap('t'); Run(200, () => Now.Phase == Phase.Shop || Now.Phase == Phase.Lobby); Tap('t'); } Console.WriteLine("      " + Now.Phase + ", scrap " + Now.Sim.Scrap); Run(1.5f); Shot("shop"); Button(true); Frame(); Button(false); Frame();
+            for (int go = 0; go < 4 && (go == 0 || Now.Phase != Phase.Shop); go++) { Demo(0, Mode.DiveRun, 0, false); Tap('t'); Run(200, () => Now.Phase == Phase.Shop || Now.Phase == Phase.Lobby); Tap('t'); } Console.WriteLine("      " + Now.Phase + ", scrap " + Now.Sim.Scrap); Run(1.5f); Console.WriteLine($"      fade {Now.Fade:0.00}, vote {Now.VoteClock:0.0}, me {Now.Sim.Me.Head} alive {Now.Sim.Me.Alive}"); Shot("shop"); Button(true); Frame(); Button(false); Frame();
             foreach (string id in new[] { "up0", "curse1", "vote2" })
             {
                 Pad p = Now.Find(id); Walk(p, 1.5f); int had = Now.Sim.Scrap; Vector3 to = U(p.Pos) - Loop.Rig.Eye.position; Turn(Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, -Mathf.Atan2(to.y, new Vector3(to.x, 0, to.z).magnitude) * Mathf.Rad2Deg); Run(0.2f); Shot("shop_" + id);

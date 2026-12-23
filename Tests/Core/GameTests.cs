@@ -168,6 +168,30 @@ public class GameTests
     }
 
     [Fact]
+    public void Bots_give_you_room_in_the_lobby()
+    {
+        Game g = New(); Vector3[] spots = { new Vector3(0.2f, 0.7f, 9.4f), new Vector3(-6.6f, 0.7f, -2f), new Vector3(0, 0.7f, -1.5f) }; int close = 0, seen = 0; float least = 99;
+        foreach (Vector3 spot in spots)
+        {
+            // One lands right on top of you, and all of them want to stand where you stand.
+            g.Sim.Place(g.Sim.Me, spot, 0); var bots = g.Sim.Apes.Where(a => a.IsBot && !a.IsDummy).ToList();
+            g.Sim.Drop(bots[0], new Vector3(spot.X, 0, spot.Z)); Run(g, 0.6f);
+            for (int i = 0; i < 40; i++)
+            {
+                if (i % 8 == 0) foreach (Ape a in bots) g.Sim.SendBot(a, new Vector3(spot.X, 0, spot.Z), new Vector3(0, 1, 11));
+                Run(g, 0.5f);
+                foreach (Ape a in g.Sim.Apes.Where(a => a.IsBot && !a.IsDummy))
+                {
+                    seen++; Vector3 d = a.Head - g.Sim.Me.Head; d.Y = 0; least = Math.Min(least, d.Length()); if (d.Length() < 0.8f) close++;
+                    Assert.True(Math.Abs(a.Head.X) < 9 && a.Head.Z > -9 && a.Head.Z < 11 && a.Head.Y > 0.3f, $"{a.Name} left the room at {a.Head}");
+                }
+            }
+        }
+        _out.WriteLine($"{seen} looks, {close} too close, nearest {least:0.00} m");
+        Assert.True(seen > 100 && close < seen / 100, $"{close} of {seen} looks had a bot in your face");
+    }
+
+    [Fact]
     public void Public_servers_can_be_joined_and_fill_the_lobby_with_bots()
     {
         Game g = New();
