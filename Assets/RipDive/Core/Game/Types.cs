@@ -5,7 +5,8 @@ namespace RipDive.Core
     public enum Mode : byte { DiveRun, LastLap, Hunt, Daily }
     public enum ApeClass : byte { Diver, Rusher, Floater }
     public enum Cause : byte { None, Water, Thorn, Bomb, Buzz, Slushy, Stormy, Chunk, Nap, Mitts, Whistle, Beast, Collapse, Bleed, Cut }
-    public enum Part : byte { Head, Chest, Hips, ArmL, ArmR, Junk }
+    /// <summary>Everything that can end up on the floor. Junk is a scrap of enemy; what follows it is what was inside an ape.</summary>
+    public enum Part : byte { Head, Chest, Hips, ArmL, ArmR, Junk, Heart, Guts, Meat, Bone, Eye, Brain }
 
     public enum EvKind : byte
     {
@@ -44,7 +45,11 @@ namespace RipDive.Core
         public Vector3 Pos, Vel;
         public Quaternion Rot = Quaternion.Identity;
         public Vector3 Spin;
-        public float Life = 25f;
+        public float Life = 25f, Age;
+        /// <summary>A head that was pulled off rather than blown off brings the spine with it.</summary>
+        public bool Spine;
+        internal bool Pooled;
+        public bool Organ => Part > Part.Junk;
         /// <summary>0 left hand, 1 right hand, -1 loose.</summary>
         public int HeldBy = -1;
         public float Thrown;

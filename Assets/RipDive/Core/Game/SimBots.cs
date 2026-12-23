@@ -10,7 +10,7 @@ namespace RipDive.Core
         public Ape AddBot(string name, int fur, int hat, int level, float skill)
         {
             var a = new Ape { Id = Apes.Count, Name = name, Fur = fur, Hat = hat, Level = level, IsBot = true, Class = (ApeClass)Rng.Int(3) };
-            a.Speed = M.Lerp(3.6f, 5.6f, skill); a.Clumsy = M.Lerp(0.05f, 0.012f, skill);
+            a.Speed = M.Lerp(2.7f, 5.8f, skill); a.Clumsy = M.Lerp(0.05f, 0.012f, skill);
             Apes.Add(a);
             a.Stop = 0; a.HopT = 1; a.Wait = Rng.Range(0f, 0.7f);
             Vector3 p = Route.Stops.Count > 0 ? Route.At(0, Time) : Map.Spawn;

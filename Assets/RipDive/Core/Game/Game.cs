@@ -33,6 +33,8 @@ namespace RipDive.Core
         public float BannerTime;
         public ServerInfo Server;
         public int Today;
+        /// <summary>Blood. Never changes what happens, only how it looks.</summary>
+        public readonly Gore Gore = new Gore();
         /// <summary>Goes up every time the player is moved to a new room.</summary>
         public int RoomNumber;
 
@@ -63,7 +65,7 @@ namespace RipDive.Core
         {
             Phase = phase; Sim = sim; RoomNumber++;
             _hatchOpen = -1; _over = -1; Fade = 1f; _padWait = 0.6f;
-            Pads.Clear();
+            Pads.Clear(); Gore.Clear();
         }
 
         private Ape Join(Sim s)
@@ -78,7 +80,7 @@ namespace RipDive.Core
             var rng = new Rng(Rng.Hash(Server.Name ?? "x") + 3);
             int first = rng.Int(Sim.BotNames.Length);
             for (int i = 0; i < n; i++)
-                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (Me.Fur + 1 + i * 3) % Looks.Furs.Length, rng.Int(5) == 0 ? 0 : 1 + rng.Int(Looks.Hats.Length - 2), 1 + rng.Int(30), rng.Range(0.25f, 0.95f));
+                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (Me.Fur + 1 + i * 3) % Looks.Furs.Length, rng.Int(5) == 0 ? 0 : 1 + rng.Int(Looks.Hats.Length - 2), M.Clamp(Me.Level - 4 + rng.Int(12), 1, Profile.MaxLevel), M.Clamp01(rng.Range(0f, 0.55f) + Math.Min(0.42f, Me.Level * 0.021f)));
         }
 
         public void GoLobby()
@@ -262,6 +264,8 @@ namespace RipDive.Core
             Sim.Step(input, dt);
             for (int i = 0; i < Sim.Events.Count; i++) { Events.Add(Sim.Events[i]); Track(Sim.Events[i]); }
             Sim.Events.Clear();
+            Gore.Style = Me.Gore;
+            Gore.Step(Sim, Events, dt);
 
             bool closing = _hatchOpen > 6.5f || Phase != Phase.Stage && Sim.Me.Head.Y < -5f || _over > 2.4f;
             if (!closing && Fade > 0) Fade = Math.Max(0, Fade - dt * 2.5f);

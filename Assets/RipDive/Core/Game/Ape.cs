@@ -35,7 +35,9 @@ namespace RipDive.Core
         public float HeldFor;
         public Vector3 HeldAt;
         /// <summary>How far each arm and the head are being stretched right now, in metres. For the view.</summary>
-        public float StretchL, StretchR, StretchHead;
+        public float StretchL, StretchR, StretchHead, StretchBody;
+        /// <summary>How covered in blood it is, 0 to 1. Only for show.</summary>
+        public float Soak;
 
         public ApeMotor Motor;
 

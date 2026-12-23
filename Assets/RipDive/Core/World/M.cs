@@ -50,6 +50,8 @@ namespace RipDive.Core
         }
 
         public static float YawOf(Vector3 dir) => (float)Math.Atan2(dir.X, dir.Z) / Deg;
+        /// <summary>Brings an angle into -180 to 180.</summary>
+        public static float Wrap(float a) { a %= 360f; return a > 180f ? a - 360f : a < -180f ? a + 360f : a; }
         public static Vector3 Rotate(Quaternion q, Vector3 v) => Vector3.Transform(v, q);
 
         public static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);

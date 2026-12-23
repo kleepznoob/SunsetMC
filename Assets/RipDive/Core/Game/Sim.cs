@@ -86,7 +86,7 @@ namespace RipDive.Core
             if (a.Motor != null) a.Motor.Teleport(head, yaw, pose);
             a.Head = head; a.Vel = Vector3.Zero;
             a.Look = M.Rotate(M.Yaw(yaw), M.Forward);
-            a.HeldBy = -1; a.StretchL = a.StretchR = a.StretchHead = 0;
+            a.HeldBy = -1; a.StretchL = a.StretchR = a.StretchHead = a.StretchBody = 0;
             _lastHandL = _lastHandR = Vector3.Zero;
         }
 
@@ -331,7 +331,7 @@ namespace RipDive.Core
         public void Die(Ape a, Cause cause, Vector3 push, bool half = false)
         {
             if (!a.Alive) return;
-            a.Alive = false; a.Hp = 0; a.LastHurt = cause; a.HeldBy = -1; a.StretchL = a.StretchR = a.StretchHead = 0;
+            a.Alive = false; a.Hp = 0; a.LastHurt = cause; a.HeldBy = -1; a.StretchL = a.StretchR = a.StretchHead = a.StretchBody = 0;
             Vector3 c = a.Chest;
             Toss(Part.Head, a, a.Head, push * 0.5f + M.Up * 4f + Spray(1.5f));
             Toss(Part.Chest, a, c, push * 0.3f + Spray(2f) + M.Up * 2f);
@@ -339,6 +339,7 @@ namespace RipDive.Core
             if (a.LeftArm) Toss(Part.ArmL, a, a.Shoulder(true), push * 0.4f + Spray(3f) + M.Up * 2.5f);
             if (a.RightArm) Toss(Part.ArmR, a, a.Shoulder(false), push * 0.4f + Spray(3f) + M.Up * 2.5f);
             a.LeftArm = a.RightArm = false;
+            Spill(c, push, half ? 5 : 3, cause == Cause.Bomb || cause == Cause.Whistle || cause == Cause.Chunk);
             Say(half ? EvKind.RipHalf : EvKind.Death, c, a.Id, (int)cause, 1, push);
             a.Respawn = 2.6f;
 
@@ -369,7 +370,7 @@ namespace RipDive.Core
 
         private void StepHeld(Ape a, float dt)
         {
-            if (a.HeldBy == -1) { a.StretchL = Ease(a.StretchL, dt); a.StretchR = Ease(a.StretchR, dt); a.StretchHead = Ease(a.StretchHead, dt); return; }
+            if (a.HeldBy == -1) { a.StretchL = Ease(a.StretchL, dt); a.StretchR = Ease(a.StretchR, dt); a.StretchHead = Ease(a.StretchHead, dt); a.StretchBody = Ease(a.StretchBody, dt); return; }
             bool foe = a.HeldBy >= 0;
             if (foe && (a.HeldBy >= Enemies.Count || Enemies[a.HeldBy].Stun > 0 || Enemies[a.HeldBy].Gone)) { Free(a); return; }
             Ape beast = null;
@@ -623,8 +624,19 @@ namespace RipDive.Core
 
         private void Toss(Part part, Ape a, Vector3 at, Vector3 vel)
         {
-            if (Gibs.Count > 70) Gibs.RemoveAt(0);
+            if (Gibs.Count > 110) { if (Gibs[0].HeldBy >= 0) DropHand(Gibs[0].HeldBy); Gibs.RemoveAt(0); }
             Gibs.Add(new Gib { Part = part, Owner = a.Id, Fur = a.Fur, Pos = at, Vel = vel, Spin = new Vector3(Rng.Range(-9, 9), Rng.Range(-9, 9), Rng.Range(-9, 9)), Rot = M.Euler(Rng.Range(0, 360), Rng.Range(0, 360), 0) });
+        }
+
+        /// <summary>What an ape is full of.</summary>
+        private void Spill(Vector3 at, Vector3 push, int meat, bool burst)
+        {
+            void One(Part p) => Gibs.Add(new Gib { Part = p, Pos = at + Spray(0.12f), Vel = push * 0.35f + Spray(2.6f) + M.Up * 2.6f, Spin = Spray(14f), Life = 16f });
+            One(Part.Heart); One(Part.Guts); One(Part.Bone); One(Part.Bone);
+            for (int i = 0; i < meat; i++) One(Part.Meat);
+            // Only a blast opens the skull.
+            if (burst) { One(Part.Brain); One(Part.Eye); One(Part.Eye); }
+            while (Gibs.Count > 110) { if (Gibs[0].HeldBy >= 0) DropHand(Gibs[0].HeldBy); Gibs.RemoveAt(0); }
         }
 
         internal void Junk(Vector3 at, int n, int tint)
@@ -639,6 +651,7 @@ namespace RipDive.Core
                 Gib g = Gibs[i];
                 if (g.HeldBy >= 0)
                 {
+                    g.Age += dt;
                     g.Pos = g.HeldBy == 0 ? Me.HandL : Me.HandR;
                     g.Rot = Quaternion.Slerp(g.Rot, M.Yaw(M.YawOf(Me.Look)) * M.Euler(-60, 0, 0), Math.Min(1, dt * 10f));
                     // Hold your own arm to the empty socket and it goes back on.
@@ -651,11 +664,11 @@ namespace RipDive.Core
                     else if (SellSpot(g.Pos)) { DropHand(g.HeldBy); Sell(i); }
                     continue;
                 }
-                g.Life -= dt; g.Thrown -= dt;
+                g.Life -= dt; g.Thrown -= dt; g.Age += dt;
                 if (g.Life <= 0 || g.Pos.Y < Map.WaterY - 1f) { Gibs.RemoveAt(i); continue; }
                 g.Vel.Y -= 9.81f * dt;
                 Vector3 to = g.Pos + g.Vel * dt;
-                float r = g.Part == Part.Junk ? 0.06f : 0.13f;
+                float r = g.Part >= Part.Junk ? 0.06f : 0.13f;
                 if (World.SphereCast(g.Pos, to, r, out Hit h))
                 {
                     g.Pos = h.Center; g.Vel = Vector3.Reflect(g.Vel, h.Normal) * 0.38f; g.Spin *= 0.5f;
@@ -693,7 +706,7 @@ namespace RipDive.Core
             Gib g = Gibs[i];
             Gibs.RemoveAt(i);
             // Practice parts in the lobby pay almost nothing, or everyone would farm the dummy.
-            Earn((int)((g.Part == Part.Junk ? 3 : Safe ? 1 : 15) * (Safe ? 1 : Mods.GibWorth)));
+            Earn((int)((g.Part == Part.Heart && !Safe ? 25 : g.Part >= Part.Junk ? 3 : Safe ? 1 : 15) * (Safe ? 1 : Mods.GibWorth)));
             Say(EvKind.Recycle, g.Pos, 0);
         }
     }

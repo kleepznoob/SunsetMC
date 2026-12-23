@@ -140,7 +140,7 @@ namespace RipDive.Core
                         a.Rips++;
                         int first = Gibs.Count;
                         Die(v, Cause.Beast, pull);
-                        for (int i = Math.Min(first, Gibs.Count - 1); i < Gibs.Count; i++) if (Gibs[i].Part == Part.Head && Gibs[i].Owner == v.Id) { Hand(h, i); break; }
+                        for (int i = Math.Min(first, Gibs.Count - 1); i < Gibs.Count; i++) if (Gibs[i].Part == Part.Head && Gibs[i].Owner == v.Id) { Gibs[i].Spine = true; Hand(h, i); break; }
                     }
                     break;
                 case Hold.Foe:
@@ -158,13 +158,21 @@ namespace RipDive.Core
             ref Grip l = ref _grip[0]; ref Grip r = ref _grip[1];
             float apart = (a.HandL - a.HandR).Length();
             if (l.Kind == Hold.Foe) { if (apart > Enemies[l.Id].Size * 1.2f + FoeTear) TearFoe(a, l.Id); return; }
-            if (l.Kind != Hold.Limb || l.Limb == r.Limb && l.Limb < 3 || apart < TearApart) return;
-            bool body = l.Limb == 3 || r.Limb == 3;
-            if (!body) return;
+            if (l.Kind != Hold.Limb || l.Limb != 3 && r.Limb != 3) return;
             Ape v = Apes[l.Id];
+            v.StretchBody = Math.Max(0, apart - 0.15f) * 0.6f;
+            if (apart < TearApart) return;
             a.Rips++;
             Die(v, Cause.Beast, _handVel[0] * 0.3f, true);
+            // You are left holding one half in each hand.
+            int top = _grip[0].Offset.Y >= _grip[1].Offset.Y ? 0 : 1;
             l.Kind = r.Kind = Hold.None;
+            for (int i = Gibs.Count - 1; i >= 0; i--)
+            {
+                if (Gibs[i].Owner != v.Id || Gibs[i].Age > 0 || Gibs[i].HeldBy >= 0) continue;
+                if (Gibs[i].Part == Part.Chest) Hand(top, i);
+                else if (Gibs[i].Part == Part.Hips) Hand(1 - top, i);
+            }
         }
 
         private void TearFoe(Ape a, int id)
@@ -174,7 +182,8 @@ namespace RipDive.Core
             for (int h = 0; h < 2; h++) if (_grip[h].Kind == Hold.Foe && _grip[h].Id == id) _grip[h].Kind = Hold.None;
             a.Rips++;
             Earn((int)(40 * Mods.GibWorth));
-            Junk(e.Pos, 7, (int)e.Kind);
+            Junk(e.Pos, 6, (int)e.Kind);
+            Spill(e.Pos, Vector3.Zero, 3, false);
             Say(EvKind.FoeRip, e.Pos, a.Id, (int)e.Kind);
         }
 

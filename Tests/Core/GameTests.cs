@@ -325,13 +325,27 @@ public class GameTests
         var times = new List<float>();
         for (int i = 0; i < 72 * 200 && s.Lap == 1 && !s.Over; i++) { s.Step(Idle, Dt); foreach (Ev e in s.Events) if (e.Kind == EvKind.Finish) times.Add(s.Clock); s.Events.Clear(); }
         _out.WriteLine(id + ": " + string.Join(" ", times.Select(t => t.ToString("0"))));
-        Assert.True(times.Count >= 4, "only " + times.Count);
+        Assert.True(times.Count >= 3, "only " + times.Count);
         Assert.True(s.Over && !s.Won, "standing still loses");
         Assert.InRange(times[0], 40, 130);
     }
 
     [Fact]
-    public void Last_lap_ends_with_one_winner()
+    public void Last_lap_cuts_the_slowest_each_lap_until_one_is_left()
+    {
+        Sim s = Arena(Mode.LastLap); for (int i = 0; i < 5; i++) s.AddBot("b" + i, i, 0, 1, i / 4f);
+        var left = new List<int>(); int lap = 0;
+        for (int i = 0; i < 72 * 600 && !s.Over; i++)
+        {
+            if (s.Lap != lap && s.Countdown <= 0 && s.Intermission <= 0) { lap = s.Lap; left.Add(s.Alive); }
+            if (!s.Me.Finished && s.Me.Alive && s.Countdown <= 0 && s.Intermission <= 0 && i % 2000 == 1999) s.Finish(s.Me);
+            s.Step(Idle, Dt);
+        }
+        Assert.Equal(new[] { 6, 4, 2 }, left); Assert.True(s.Won); Assert.Equal(1, s.Alive);
+    }
+
+    [Fact]
+    public void Last_lap_works_with_the_autopilot_racing()
     {
         MapDef map = Stages.Build("rust");
         var s = new Sim(map, Mode.LastLap, new Mods { Hp = 1e6f }, 4, false) { Countdown = 1 };
@@ -392,5 +406,73 @@ public class GameTests
         _out.WriteLine($"{mode}: {stages} stages, bank {g.Me.Scrap}, level {g.Me.Level}");
         Assert.True(stages >= 1);
         Assert.Equal(g.Me.Save(), Profile.Load(g.Me.Save()).Save());
+    }
+
+    // ---------------------------------------------------------------- gore
+
+    static Gore Slaughter(int style, out Sim s, Action<Sim> act, float seconds)
+    {
+        s = Arena(); var g = new Gore { Style = style }; act(s);
+        for (int i = 0; i < seconds * 72; i++) { g.Step(s, s.Events, Dt); s.Events.Clear(); s.Step(Idle, Dt); Assert.InRange(g.Drops.Count, 0, Gore.MaxDrops); Assert.InRange(g.Stains.Count, 0, Gore.MaxStains); }
+        return g;
+    }
+
+    [Fact]
+    public void Blood_flies_lands_sticks_and_an_arm_stump_keeps_spurting()
+    {
+        Gore g = Slaughter(0, out Sim s, x => x.RipArm(x.Me, true, Cause.Mitts, M.Right * 3), 2f);
+        Assert.True(g.Stains.Count > 40, "stains " + g.Stains.Count); Assert.True(s.Me.Soak > 0.3f); Assert.True(g.Lens >= 0);
+        foreach (Gore.Stain t in g.Stains) { Assert.True(s.World.Nearest(t.Pos, 0.2f, out _) < 0.05f, "a stain is floating"); Assert.InRange(t.Normal.Length(), 0.99f, 1.01f); }
+        int before = g.Stains.Count + g.Drops.Count; for (int i = 0; i < 72; i++) { g.Step(s, s.Events, Dt); s.Events.Clear(); s.Step(Idle, Dt); }
+        Assert.True(g.Drops.Count > 0 || g.Stains.Count > before, "the stump still bleeds");
+    }
+
+    [Fact]
+    public void Tearing_somebody_in_half_leaves_a_half_in_each_hand_with_guts_between()
+    {
+        Game g = New(); Run(g, 0.5f); Sim s = g.Sim; Ape d = s.Apes.First(a => a.IsDummy), me = s.Me;
+        s.Place(me, M.Flat(d.Head) + d.Look * 0.75f + M.Up * 0.1f, 0, Idle.Pose);
+        Vector3 c = d.Chest + d.Look * 0.1f; float stretched = 0;
+        for (int i = 0; i < 120 && d.Alive; i++) { Vector3 w = M.Up * Math.Max(0, i - 15) * 0.012f; g.Step(Reach(me, c - M.Up * 0.1f - w, c + w, i > 10, i > 10), Dt); stretched = Math.Max(stretched, d.StretchBody); }
+        Assert.False(d.Alive); Assert.True(stretched > 0.2f, "it stretches first");
+        Assert.Equal(Part.Hips, s.Gibs.Single(x => x.HeldBy == 0).Part); Assert.Equal(Part.Chest, s.Gibs.Single(x => x.HeldBy == 1).Part);
+        Assert.Contains(s.Gibs, x => x.Part == Part.Heart); Assert.Contains(s.Gibs, x => x.Part == Part.Guts);
+        Assert.Equal(2, g.Gore.Ropes.Count);
+        for (int i = 0; i < 100; i++) { g.Step(Reach(me, c - M.Up * 0.3f, c + M.Up * 0.3f, true, true), Dt); foreach (Gore.Rope r in g.Gore.Ropes) foreach (Vector3 p in r.P) Assert.True(M.Finite(p)); }
+        var mesh = new MeshData(); GoreMesher.Ropes(g.Gore, mesh); Assert.True(mesh.Tris.Count > 1000);
+        GoreMesher.Stains(g.Gore, mesh); Assert.True(mesh.Tris.Count > 100); foreach (Vector2 uv in mesh.Uv) { Assert.InRange(uv.X, 0, 1); Assert.InRange(uv.Y, 0, 1); }
+    }
+
+    [Fact]
+    public void Pulling_a_head_off_brings_the_spine()
+    {
+        Game g = New(); Run(g, 0.5f); Sim s = g.Sim; Ape d = s.Apes.First(a => a.IsDummy), me = s.Me;
+        s.Place(me, M.Flat(d.Head) + d.Look * 0.75f + M.Up * 0.1f, 0, Idle.Pose); Vector3 h = d.Head + d.Look * 0.12f;
+        for (int i = 0; i < 120 && d.Alive; i++) g.Step(Reach(me, me.Head - M.Up * 0.2f, h + M.Up * Math.Max(0, i - 15) * 0.012f, false, i > 10), Dt);
+        Gib head = s.Gibs.Single(x => x.HeldBy == 1); Assert.Equal(Part.Head, head.Part); Assert.True(head.Spine);
+    }
+
+    [Fact]
+    public void Gore_never_changes_the_game_and_can_be_confetti_or_off()
+    {
+        Gore off = Slaughter(2, out Sim a, x => x.Die(x.Me, Cause.Bomb, M.Up), 1.5f), paper = Slaughter(1, out Sim b, x => x.Die(x.Me, Cause.Bomb, M.Up), 1.5f), red = Slaughter(0, out Sim c, x => x.Die(x.Me, Cause.Bomb, M.Up), 1.5f);
+        Assert.Empty(off.Drops); Assert.Empty(off.Stains); Assert.NotEmpty(paper.Stains); Assert.Empty(paper.Mist);
+        Assert.Equal(a.Gibs.Count, c.Gibs.Count); for (int i = 0; i < a.Gibs.Count; i++) { Assert.Equal(a.Gibs[i].Pos, c.Gibs[i].Pos); Assert.Equal(a.Gibs[i].Pos, b.Gibs[i].Pos); }
+        var m = new MeshData(); GoreMesher.Ropes(paper, m); Assert.Empty(m.Pos);
+    }
+
+    [Fact]
+    public void Every_mesh_is_whole()
+    {
+        void Check(string n, MeshData m)
+        {
+            Assert.True(m.Tris.Count > 0 && m.Tris.Count % 3 == 0, n); Assert.True(m.Pos.Count < 65000, n + " " + m.Pos.Count); Assert.Equal(m.Pos.Count, m.Col.Count); Assert.Equal(m.Pos.Count, m.Uv.Count);
+            Assert.All(m.Pos, p => Assert.True(M.Finite(p), n)); Assert.All(m.Tris, t => Assert.InRange(t, 0, m.Pos.Count - 1));
+        }
+        foreach (var (n, p) in new[] { ("head", ApeModel.Head()), ("chest", ApeModel.Chest()), ("hips", ApeModel.Hips()), ("upper", ApeModel.UpperArm()), ("fore", ApeModel.ForeArm()), ("hand", ApeModel.Hand()) }) { Check(n, p.Fur); Check(n, p.Rest); Check(n, p.Soak); if (n == "head" || n == "chest") Check(n, p.Wound); if (p.Stump.Pos.Count > 0) Check(n, p.Stump); }
+        for (Part p = Part.Heart; p <= Part.Brain; p++) Check(p.ToString(), Flesh.Organ(p));
+        foreach (HatInfo h in Looks.Hats) if (h.Id != "none") Check(h.Id, ApeModel.Hat(h.Id));
+        foreach (Theme t in Themes.All) foreach (MapPiece p in MapMesher.Build(Stages.Build(t.Id))) Check(t.Id, p.Mesh);
+        foreach (MapDef d in new[] { Rooms.Lobby(), Rooms.ShopRoom() }) foreach (MapPiece p in MapMesher.Build(d)) Check(d.Name, p.Mesh);
     }
 }
