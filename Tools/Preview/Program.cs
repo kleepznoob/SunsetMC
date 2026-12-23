@@ -12,7 +12,7 @@ using Random = System.Random;
 // dotnet run --project Tools/Preview -- <output folder> <scenario> ...
 string dir = args.Length > 0 ? args[0] : "Tools/out"; Repo = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(Repo, "Assets"))) Repo = Path.GetDirectoryName(Repo);
 Out = Path.GetFullPath(dir); Directory.CreateDirectory(Out); UnityEngine.Resources.Root = Path.Combine(Repo, "Assets/Zurbax/Resources");
-foreach (string what in args.Skip(1)) { Console.WriteLine("== " + what); Play(what); }
+foreach (string what in args.Skip(1)) { Console.WriteLine("== " + what); Play(what); Console.WriteLine("      referee: " + (Now == null || Now.FairLog.Count == 0 ? "no fouls" : string.Join(", ", Now.FairLog))); }
 Report(); return Debug.Said.Keys.Any(k => !k.StartsWith("WARNING")) ? 1 : 0;
 
 static Vector3 U(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
@@ -34,9 +34,10 @@ static void Play(string what)
         case "lobby":
             Boot(null); Run(1.2f); Shot("lobby");
             Click(); Turn(120, 5); Run(0.3f); Shot("lobby_right"); Turn(240, 5); Run(0.3f); Shot("lobby_left"); Turn(180, 5); Run(0.3f); Shot("lobby_back");
-            foreach (var (n, eye, at) in new[] { ("lobby_hall", new Vector3(8.5f, 3.2f, -3.5f), new Vector3(-4, 1.4f, 8)), ("lobby_court", new Vector3(-10.2f, 1.5f, 2.6f), new Vector3(-20, 1.9f, 0.4f)), ("lobby_loft", new Vector3(1.5f, 3.4f, 3.0f), new Vector3(-0.5f, 2.6f, -9)), ("lobby_tower", new Vector3(1.2f, 1.5f, -1.5f), new Vector3(7, 2.0f, 3.2f)), ("lobby_tree", new Vector3(1.0f, 1.4f, -0.5f), new Vector3(-6, 2.6f, 4.4f)), ("lobby_mirror", new Vector3(0.9f, 1.2f, -4.6f), new Vector3(0, 1.2f, -9)), ("lobby_out", new Vector3(-30, 9, -14), new Vector3(-6, 1, 3)), ("lobby_down", new Vector3(2.5f, 6.6f, -3.2f), new Vector3(0, 0, 6.5f)) }) Shot(n, eye, at, 78, "Messages,Wrist,Bars");
-            foreach (Pad p in Now.Pads.ToArray()) Console.WriteLine($"      {p.Id} at {p.Pos} yaw {p.Yaw} size {p.W} x {p.H}");
-            break;
+            foreach (var (n, eye, at) in new[] { ("lobby_hall", new Vector3(8.5f, 3.2f, -3.5f), new Vector3(-4, 1.4f, 8)), ("lobby_court", new Vector3(-10.2f, 1.5f, 2.6f), new Vector3(-20, 1.9f, 0.4f)), ("lobby_loft", new Vector3(1.5f, 3.4f, 3.0f), new Vector3(-0.5f, 2.6f, -9)), ("lobby_tower", new Vector3(1.2f, 1.5f, -1.5f), new Vector3(7, 2.0f, 3.2f)), ("lobby_tree", new Vector3(1.0f, 1.4f, -0.5f), new Vector3(-6, 2.6f, 4.4f)), ("lobby_out", new Vector3(-30, 9, -14), new Vector3(-6, 1, 3)), ("lobby_down", new Vector3(2.5f, 6.6f, -3.2f), new Vector3(0, 0, 6.5f)) }) Shot(n, eye, at, 78, "Messages,Wrist,Bars");
+            Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(0.3f, 0, -7.6f), 180); Turn(180, 4); Run(0.4f); Shot("lobby_mirror"); Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(-14.5f, 0, 2.2f), 270); Turn(262, 0); Run(0.4f); Now.Press("gong0"); Run(1.2f); Shot("lobby_gong");
+            Shot("lobby_bin", new Vector3(-13.6f, 1.6f, 3.2f), new Vector3(-12.6f, 0.3f, 4.8f), 70, "Messages,Wrist,Bars");
+                        break;
         case "boot":
             Boot(null, false); Run(0.12f); Shot("boot_0"); Run(0.3f); Shot("boot_1"); Run(0.2f); Shot("boot_2"); Run(3, () => Field<bool>("_ready")); Run(0.16f); Shot("boot_3"); Run(0.3f); Shot("boot_4"); Run(0.8f); Shot("boot_5");
             Zurbax.View.Integrity.Pretend = Inspector.Check(new Evidence { BuildTags = "test-keys" }); Run(0.9f); Shot("boot_late");
@@ -72,6 +73,16 @@ static void Play(string what)
             }
             Vector3 room = new Vector3(0, 1.5f, 0.2f); Shot("shop_wall_up", room + new Vector3(-2.2f, 0.1f, 0), new Vector3(-6.8f, 1.5f, 0.2f), 60, "Messages,Wrist,Bars"); Shot("shop_wall_curse", room + new Vector3(2.2f, 0.1f, 0), new Vector3(6.8f, 1.5f, 0.2f), 60, "Messages,Wrist,Bars");
             Run(60, () => Now.Phase == Phase.Stage); Console.WriteLine("      next: " + Now.Phase + " " + Now.Sim.Map.Name + ", round " + Now.Round); Run(1.5f); Shot("shop_next"); break;
+        case "clock":
+            // The whole game at true speed and then sped up by half, against the real clock of this computer.
+            foreach (float speed in new[] { 1f, 1.5f })
+            {
+                Boot(null); Run(1); Loop.TrueSpeed = true; long from = System.Diagnostics.Stopwatch.GetTimestamp(); int n = 0;
+                double Gone() => (System.Diagnostics.Stopwatch.GetTimestamp() - from) / (double)System.Diagnostics.Stopwatch.Frequency;
+                while (n < 72 * 18 * speed && Now.FairLog.Count == 0) { Frame(); n++; double wait = n / (72.0 * speed) - Gone(); if (wait > 0) System.Threading.Thread.Sleep((int)(wait * 1000)); }
+                Loop.TrueSpeed = false; Console.WriteLine($"      speed {speed}: {n / 72f:0.0} s of game in {Gone():0.0} s, caught: {(Now.FairLog.Count > 0 ? Now.FairLog[0] : "nothing")}");
+            }
+            break;
         case "who": Boot(null); Run(2); Console.WriteLine("    lobby"); Loop.Who(); Demo(0, Mode.DiveRun, 9, false); Console.WriteLine("    stage"); Loop.Who(); Demo(1, Mode.Hunt, 14, false); Console.WriteLine("    hunt"); Loop.Who(); break;
         case "vr": Vr(); break;
         case "long": for (int i = 0; i < 6; i++) { Demo(i % 3, (Mode)(i % 4), 60, false); Console.WriteLine($"      {(Mode)(i % 4)}: {Now.Phase}, apes {Now.Sim.Apes.Count}"); } break;
@@ -98,7 +109,9 @@ static void Demo(int stage, Mode mode, float seconds, bool shots)
 
 static void Hunt(int k)
 {
-    Enter(k, Mode.Hunt); Tap('t'); int shots = 0;
+    // The game tosses a coin for who is the beast. The demo player does not rip, so toss again until it is a bot.
+    int tosses = 0; do Enter(k, Mode.Hunt); while (Now.Sim.Me.IsBeast && ++tosses < 12);
+    Console.WriteLine($"      you were the beast {tosses} times first"); Tap('t'); int shots = 0;
     for (int f = 0; f < 72 * 60 && shots < 3 && Now.Phase == Phase.Stage; f++)
     {
         Frame();

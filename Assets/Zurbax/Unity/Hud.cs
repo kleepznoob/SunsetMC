@@ -70,6 +70,7 @@ namespace Zurbax.View
 
             // The clock.
             string clock = "", line = ""; int color = 0xFFFFFF;
+            if (g.GongTime >= 0) { clock = Core.Game.Clock(g.GongTime); line = "GONG " + (g.GongNext == 0 ? "1. LAST ONE" : (g.GongNext + 1).ToString()); color = 0xFFD80F; }
             if (stage)
             {
                 if (g.Mode == Mode.LastLap) { clock = Core.Game.Clock(s.Clock); line = "LAP " + Mathf.Min(Sim.LapsToWin, s.Lap) + " OF " + Sim.LapsToWin; }

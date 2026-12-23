@@ -36,11 +36,22 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 - **3 hand-built stages:** BLUE SKIES (floating islands), RUSTWORKS (an abandoned base), SUNBURN (desert). Ten sections each. Nothing is generated.
 - **4 modes:** DIVE RUN (endless rounds), LAST LAP (3 laps, the slowest get cut, the track falls apart), HUNT (one ape is the beast and rips the rest), DAILY (the same three stages and curses for everybody, one clock).
 - **The vote wall:** three pictures, one per map. Touch one: its frame turns white and your dot appears under the picture. Everyone's dots show.
-- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 12 with a streak, 16 upgrades, 16 curses, 7 enemies, 10 furs, 9 hats, 3 classes.
+- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 16 curses, 7 enemies, 10 furs, 9 hats, 3 classes.
+- **The lobby** is something to play in: a tree and blocks to climb, monkey bars, a slide, tyres and ropes, a moving platform, trampolines, a hoop with a bin of loose heads and arms to throw at it, a timed gong run, a mirror, and high fives.
 - **Gore:** red, confetti or off, on the settings board.
 - **Public servers are a mock.** The list, player counts and ping are made up and the other apes are bots. `Servers.cs` and the bots in `SimBots.cs` are what real networking would replace.
 
-Before going online for real: scores, scrap and ripping are decided on the player's own device now. A server has to decide them, or cheating will be easy.
+## Anti-cheat
+
+**At the door.** While the start-up screen loads, `Inspector.cs` looks for a rooted headset (su, Magisk, KernelSU, APatch, test keys), mod loaders (MelonLoader, LemonLoader, BepInEx, Scotland2, Harmony, Xposed and others) and hooking tools (Frida, GameGuardian, Cheat Engine, a debugger). If it finds one, the screen goes red, says what to remove, and the game does not start. It looks again every 20 seconds while you play. Nothing it reads leaves the headset. The Unity editor is never checked. Press **F8** in the editor or a development build to see the red screen.
+
+**In the game.** `Referee.cs` knows what arms and gravity can do and watches every step: flying, speeding, teleporting, going through walls, endless stamina, taking no damage, finishing faster than possible. It also checks the game's clock against the real one and whether scrap or levels were edited in memory. A caught run is thrown out with no scrap and no records. Three in a day and you play alone until tomorrow.
+
+**On disk.** Saves are signed, with a backup. An edited save is refused and the last good one comes back. The refused file is kept next to it as `zurbax.txt.refused`.
+
+**To switch on the repack check:** make a development build signed with your own key, find the line `this copy is signed with` in the log, and paste that value into `Signer` in `Integrity.cs`. Until then a re-signed copy of the game is not noticed.
+
+**What it cannot do.** All of this runs on the player's own headset, so somebody who takes the game apart can cut it out, and good root hiders can hide. It stops ready-made cheats, not experts. Before going online for real, a server has to decide scores, scrap and ripping. `Referee.cs` has no Unity in it, so the same code can run there. Meta's Platform SDK also offers a server-side check of the headset and the app, which is stronger than anything the game can do alone.
 
 ## How the code is laid out
 
@@ -59,6 +70,6 @@ After adding files under `Assets` without Unity, run `python3 Tools/Unity/meta.p
     dotnet Tools/Preview/bin/Release/net8.0/Preview.dll Tools/out/gore gore
     node Tools/Preview/shot.js Tools/out/gore 1100 620
 
-Scenarios: `lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long who`.
+Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who`.
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) for what was taken from Gilla and DIVE, and what was left alone on purpose.

@@ -58,11 +58,19 @@ namespace Preview
         public static Zurbax.Core.Game Now => Field<Zurbax.Core.Game>("_game");
         public static Rig Rig => Field<Rig>("_rig");
 
+        /// <summary>
+        /// Everything here plays many times faster than real time, which is just what the anti-cheat's clock check is
+        /// there to catch. So it gets a fresh clock every frame, unless a scenario plays at true speed.
+        /// </summary>
+        public static bool TrueSpeed;
+        private static readonly FieldInfo Watch = typeof(Zurbax.Core.Game).GetField("_clock", BindingFlags.Instance | BindingFlags.NonPublic);
+
         /// <summary>Runs one frame the way Unity does.</summary>
         public static void Frame()
         {
             Time.unscaledDeltaTime = Dt; Time.time += Dt; Time.unscaledTime = Time.time;
             Scripts.AddRange(New); New.Clear();
+            if (!TrueSpeed && Root != null && Now != null) Watch.SetValue(Now, new ClockWatch());
             long b = GC.GetAllocatedBytesForCurrentThread(); long t = Stopwatch.GetTimestamp();
             foreach (MonoBehaviour m in Scripts) Call(m, "Update");
             foreach (MonoBehaviour m in Scripts) Call(m, "LateUpdate");

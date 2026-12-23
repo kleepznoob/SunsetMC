@@ -27,6 +27,7 @@ A momentum platformer mixed with a roguelite.
 | Lobby boards you poke: servers, levels, quests, cosmetics | The lobby |
 | Bolts buy levels, level N costs N x 100 | Scrap buys levels at the same price |
 | Map vote by touching a board | The vote wall |
+| A dark start-up screen with a dotted head, a loading count and a version, which turns red on a rooted headset | The start-up screen: Zurbax's own ape drawn live out of letters, filling up as things load and falling apart into the lobby |
 
 ## Left alone on purpose
 

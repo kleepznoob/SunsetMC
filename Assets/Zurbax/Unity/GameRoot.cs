@@ -16,6 +16,7 @@ namespace Zurbax.View
         private Core.Game _game;
         private Rig _rig; private MapView _map; private FoeView _foes; private PadView _pads; private GoreView _gore; private GibView _gibs; private Fx _fx; private Hud _hud; private Sfx _sfx;
         private readonly List<ApeView> _apes = new List<ApeView>();
+        private ApeView _twin;
         private int _room = -1;
         private float _saveIn = -1, _left;
         private PlayerInput _last;
@@ -159,6 +160,7 @@ namespace Zurbax.View
             _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx);
             while (_apes.Count < s.Apes.Count) _apes.Add(new ApeView(s.Apes[_apes.Count]));
             foreach (ApeView a in _apes) a.Tick(_rig, s, _fx, dt, blood);
+            if (_twin != null) _twin.Tick(_rig, s, _fx, dt, blood);
             _gibs.Tick(s, _fx, blood); _gore.Tick(_game.Gore, eye); _pads.Tick(); _hud.Tick(_game, _rig, dt); _sfx.Tick(_game, dt);
             if (s.Me.Alive && s.Me.Vel.Length() > 11f && UnityEngine.Random.value < 0.35f)
             {
@@ -172,6 +174,7 @@ namespace Zurbax.View
         {
             _room = _game.RoomNumber;
             foreach (ApeView a in _apes) a.Free(); _apes.Clear();
+            if (_twin != null) _twin.Free(); _twin = _game.Phase == Phase.Lobby ? new ApeView(_game.Sim.Me, true) : null;
             _gibs.Clear(); _foes.Clear(); _fx.Clear(); _map.Enter(_game.Sim); _pads.Enter(_game.Pads);
             _saveIn = 0.5f;
         }
@@ -242,6 +245,12 @@ namespace Zurbax.View
                 case EvKind.Go: _sfx.Play("go", at, 0.9f, 1, true); _hud.Big("GO", 0.7f, 0x9CF28A); Both(0.5f, 0.12f); break;
                 case EvKind.Collapse: _sfx.Play("collapse", at, 0.8f, 1, far > 30); break;
                 case EvKind.Cut: _sfx.Play("lose", at, 0.7f, 1, true); break;
+                case EvKind.Gong: Sound("gong", 1, 1 + e.Arg * 0.12f); _fx.Ripple(at, 1.6f, new Color(1, 0.85f, 0.3f)); if (me) Both(0.8f, 0.15f); break;
+                case EvKind.GongsDone: _sfx.Play("finish", at, 1, 1, true); _fx.Paper(_rig.Eye.position + _rig.Eye.forward, 40, Color.white); Both(0.7f, 0.3f); _saveIn = 1f; break;
+                case EvKind.Dunk: Sound("dunk"); _fx.Stars(at, 12, 4f); _fx.Drops(at, 14); if (e.Arg == 1) Both(1, 0.25f); _saveIn = 1f; break;
+                case EvKind.Miss: Sound("miss", 0.8f); break;
+                case EvKind.Clap: Sound("clap", 0.6f + e.Power * 0.4f); _fx.Bang(at, 0.35f); _rig.Buzz(e.Arg, 0.9f, 0.09f); break;
+                case EvKind.Foul: _sfx.Play("whistle", at, 1, 1.25f, true); Both(1, 0.4f); _saveIn = 0.2f; break;
                 case EvKind.Press: Sound("press"); Both(0.35f, 0.04f); break;
                 case EvKind.Vote: Sound("vote"); if (me) Both(0.4f, 0.06f); break;
                 case EvKind.Buy: _sfx.Play("buy", at, 1, 1, true); _fx.Stars(at, 10, 2.5f); Both(0.4f, 0.1f); _saveIn = 1f; break;

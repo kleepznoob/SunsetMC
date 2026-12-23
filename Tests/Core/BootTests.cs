@@ -50,4 +50,13 @@ public class BootTests
         Bright(1, new Finding { Kind = Tamper.Root, Title = "ROOT", Fix = "", Code = "R1" }); int notRed = o.Col.Count(c => c.X < c.Y + 0.05f); Assert.True(notRed < o.Col.Count / 20, notRed + " of " + o.Col.Count + " are not red");
         s.Draw(o, 1, 1, "", "", default, 1.5f); Assert.Empty(o.Pos);
     }
+
+    [Fact]
+    public void Every_sound_is_loaded_before_the_game_starts()
+    {
+        string root = AppContext.BaseDirectory; while (!System.IO.Directory.Exists(System.IO.Path.Combine(root, "Assets"))) root = System.IO.Path.GetDirectoryName(root);
+        string code = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "Assets/Zurbax/Unity/Sfx.cs")); int at = code.IndexOf("string[] Names", StringComparison.Ordinal);
+        var listed = code.Substring(at, code.IndexOf("};", at, StringComparison.Ordinal) - at).Split('"').Where((_, i) => i % 2 == 1).OrderBy(x => x, StringComparer.Ordinal);
+        Assert.Equal(System.IO.Directory.GetFiles(System.IO.Path.Combine(root, "Assets/Zurbax/Resources/Audio"), "*.ogg").Select(System.IO.Path.GetFileNameWithoutExtension).OrderBy(x => x, StringComparer.Ordinal), listed);
+    }
 }

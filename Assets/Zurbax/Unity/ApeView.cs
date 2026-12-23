@@ -80,9 +80,12 @@ namespace Zurbax.View
         private int _color = -1, _hatNow = -1, _tagLevel = -1;
         private string _tagText;
 
-        public ApeView(Ape ape)
+        /// <summary>The ape on the other side of the mirror: everything you do, the other way round.</summary>
+        private readonly bool _twin;
+
+        public ApeView(Ape ape, bool twin = false)
         {
-            Ape = ape; Root = new GameObject("Ape " + ape.Name);
+            _twin = twin; Ape = ape; Root = new GameObject("Ape " + ape.Name);
             for (int i = 0; i < _bones.Length; i++) { _bones[i] = new GameObject(((Bone)i).ToString()).transform; _bones[i].SetParent(Root.transform, false); }
             _body = Skin("Body", Art.Flat(null, Art.Look.Solid)); _soakMat = Art.NewWet("soak", 0.9f, 0.9f, false, false, false); _soak = Skin("Blood", _soakMat); _soak.sharedMesh = ApeParts.Soak; _soak.enabled = false;
             Material f = ApeParts.Flesh; Transform B(Bone b) => _bones[(int)b];
@@ -109,12 +112,17 @@ namespace Zurbax.View
 
         public void Free() { if (_tag != null) _tag.Free(); Object.Destroy(_soakMat); Object.Destroy(Root); }
 
+        private static N3 Flip(N3 p) => new N3(p.X, p.Y, 2 * Rooms.MirrorZ - p.Z);
+        private static NQ Flip(NQ q) => M.Yaw(180) * new NQ(q.X, -q.Y, -q.Z, q.W);
+
         private static void Show(GameObject o, bool on) { if (o.activeSelf != on) o.SetActive(on); }
 
         /// <summary>"mine" is your own body: no head in the way of your eyes, and hands that turn with the controllers.</summary>
         public void Tick(Rig rig, Sim sim, Fx fx, float dt, bool blood)
         {
-            Ape a = Ape; bool mine = a.Id == 0, show = a.Alive && !a.Out;
+            Ape a = Ape; bool you = a.Id == 0, mine = you && !_twin, show = a.Alive && !a.Out;
+            // The room behind the glass is only so deep. Further back than that there is nothing to stand on.
+            if (_twin) { Vector3 e = rig.Eye.position; show &= e.z > Rooms.MirrorZ && e.z < Rooms.MirrorZ + Rooms.MirrorDeep - 0.2f && Mathf.Abs(e.x) < 2.4f && e.y < 2.8f; }
             Show(Root, show); if (_tag != null) Show(_tag.Object, false);
             if (!show) return;
 
@@ -126,14 +134,16 @@ namespace Zurbax.View
                 Mesh h = ApeParts.Hat(a.Hat); _hat = h == null ? null : Art.Object("Hat", _bones[0], h, Art.Flat(null, Art.Look.Solid));
             }
 
-            _pose.StretchL = a.StretchL; _pose.StretchR = a.StretchR; _pose.StretchHead = mine ? 0 : a.StretchHead; _pose.StretchBody = a.StretchBody;
-            NQ look = mine ? Art.N(rig.Eye.rotation) : ApePose.Look(M.Norm(a.Look, M.Forward), M.Up); N3 head = mine ? Art.N(rig.Eye.position) : a.Head;
-            _pose.Solve(head, look, a.HandL, a.HandR, mine ? Art.N(rig.HandRot[0]) : (NQ?)null, mine ? Art.N(rig.HandRot[1]) : (NQ?)null, a.Vel, dt);
+            bool armL = _twin ? a.RightArm : a.LeftArm, armR = _twin ? a.LeftArm : a.RightArm; float pullL = _twin ? a.StretchR : a.StretchL, pullR = _twin ? a.StretchL : a.StretchR;
+            _pose.StretchL = pullL; _pose.StretchR = pullR; _pose.StretchHead = mine ? 0 : a.StretchHead; _pose.StretchBody = a.StretchBody;
+            NQ look = you ? Art.N(rig.Eye.rotation) : ApePose.Look(M.Norm(a.Look, M.Forward), M.Up); N3 head = you ? Art.N(rig.Eye.position) : a.Head;
+            if (_twin) _pose.Solve(Flip(head), Flip(look), Flip(a.HandR), Flip(a.HandL), Flip(Art.N(rig.HandRot[1])), Flip(Art.N(rig.HandRot[0])), new N3(a.Vel.X, a.Vel.Y, -a.Vel.Z), dt);
+            else _pose.Solve(head, look, a.HandL, a.HandR, mine ? Art.N(rig.HandRot[0]) : (NQ?)null, mine ? Art.N(rig.HandRot[1]) : (NQ?)null, a.Vel, dt);
             for (int i = 0; i < _bones.Length; i++)
             {
                 PartPose p = _pose.Bones[i]; Vector3 s = Art.V(p.Scale); s.x = Mathf.Abs(s.x);
                 bool arm = i >= (int)Bone.UpperL, left = i % 2 == 1;
-                if (i == 0 && mine || arm && !(left ? a.LeftArm : a.RightArm)) s = Vector3.zero;
+                if (i == 0 && mine || arm && !(left ? armL : armR)) s = Vector3.zero;
                 if (a.IsBeast && i == 0 && !mine) s *= 1.12f;
                 _bones[i].SetPositionAndRotation(Art.V(p.Pos), Art.Q(p.Rot)); _bones[i].localScale = s;
             }
@@ -147,12 +157,14 @@ namespace Zurbax.View
 
             const float open = 0.02f;
             Show(_headStump, blood && !mine && a.StretchHead > open); Show(_neck, blood && a.StretchHead > open); Show(_chestStump, blood && a.StretchBody > open); Show(_hipsStump, blood && a.StretchBody > open);
-            Show(_socketL, blood && (!a.LeftArm || a.StretchL > open)); Show(_socketR, blood && (!a.RightArm || a.StretchR > open));
-            Show(_upperL, blood && a.LeftArm && a.StretchL > open); Show(_upperR, blood && a.RightArm && a.StretchR > open);
+            Show(_socketL, blood && (!armL || pullL > open)); Show(_socketR, blood && (!armR || pullR > open));
+            Show(_upperL, blood && armL && pullL > open); Show(_upperR, blood && armR && pullR > open);
             Show(_headWound, blood && !mine && a.Hp < 40); Show(_chestWound, blood && a.Hp < 40);
             Show(_ice, a.Frozen > 0 && !mine);
             bool soaked = blood && a.Soak > 0.03f; if (_soak.enabled != soaked) _soak.enabled = soaked;
             if (soaked) _soakMat.SetFloat("_Cutoff", Mathf.Max(0.02f, 1 - a.Soak * 0.8f));
+
+            if (_twin) return;
 
             Vector3 at = Art.V(a.Head);
             if (sim.World.SphereCast(a.Head, a.Head + M.Down * 14f, 0.1f, out Hit hit))
