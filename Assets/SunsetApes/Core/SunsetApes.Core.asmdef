@@ -1,0 +1,14 @@
+{
+    "name": "SunsetApes.Core",
+    "rootNamespace": "SunsetApes.Core",
+    "references": [ "LiteNetLib" ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}
