@@ -10,6 +10,7 @@ Shader "RipDive/Toon"
         [MainColor] _BaseColor("Tint", Color) = (1, 1, 1, 1)
         _Scroll("Scroll per second", Vector) = (0, 0, 0, 0)
         _Cutoff("Cut below (0 = off)", Range(0, 1)) = 0
+        _AlphaOnly("Picture only has alpha (letters)", Range(0, 1)) = 0
         _FogAmount("Fog", Range(0, 1)) = 1
         _Behind("Behind everything (sky)", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
@@ -51,6 +52,7 @@ Shader "RipDive/Toon"
                 half4 _BaseColor;
                 float4 _Scroll;
                 half _Cutoff;
+                half _AlphaOnly;
                 half _FogAmount;
                 half _Behind;
             CBUFFER_END
@@ -95,7 +97,9 @@ Shader "RipDive/Toon"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * input.color;
+                half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                c.rgb = max(c.rgb, _AlphaOnly);
+                c *= input.color;
                 if (_Cutoff > 0)
                 {
                     c.a = saturate((c.a - _Cutoff) / max(fwidth(c.a), 0.0001) + 0.5);

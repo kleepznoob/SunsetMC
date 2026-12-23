@@ -1,0 +1,14 @@
+{
+    "name": "RipDive.View",
+    "rootNamespace": "RipDive.View",
+    "references": ["RipDive.Core", "Unity.InputSystem"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
