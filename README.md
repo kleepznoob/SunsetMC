@@ -77,7 +77,7 @@ A run with powers in it is worth nothing: no scrap, no records, no quests. For n
 | `Assets/Zurbax/Editor` | First-time setup and builds |
 | `Tests/Core` | Tests: `dotnet test Tests/Core` |
 | `Tools/Preview` | Plays the Unity scripts on a small stand-in engine and draws them in a browser, so changes can be looked at without Unity |
-| `Tools/Art`, `Tools/Sound` | Scripts that made every texture and sound |
+| `Tools/Art`, `Tools/Sound` | Scripts that made every texture and song. `SOUNDS.md` lists where each sound effect comes from (all CC0) |
 
 After adding files under `Assets` without Unity, run `python3 Tools/Unity/meta.py`.
 
