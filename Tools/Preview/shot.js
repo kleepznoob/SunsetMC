@@ -1,7 +1,7 @@
 // node Tools/Preview/shot.js <folder with scenes> [width height scale] [name ...]   -> name.png next to every name.json
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [dir, ...rest] = process.argv.slice(2), nums = []; while (rest.length && /^[\d.]+$/.test(rest[0])) nums.push(+rest.shift());
-const [w = 1280, h = 720, scale = 1] = nums, out = path.resolve(dir), res = path.join(__dirname, '../../Assets/RipDive/Resources');
+const [w = 1280, h = 720, scale = 1] = nums, out = path.resolve(dir), res = path.join(__dirname, '../../Assets/Zurbax/Resources');
 const names = fs.readdirSync(out).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).filter(n => !rest.length || rest.some(r => n.startsWith(r)));
 const type = { '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
 (async () => {

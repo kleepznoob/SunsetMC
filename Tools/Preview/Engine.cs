@@ -10,6 +10,7 @@ namespace UnityEngine
 
     public static class Debug
     {
+        public static bool isDebugBuild => false;
         public static readonly Dictionary<string, int> Said = new Dictionary<string, int>();
         private static void Say(string kind, object o) { string s = kind + ": " + o; Said[s] = Said.TryGetValue(s, out int n) ? n + 1 : 1; if (Said[s] == 1) Console.WriteLine("   " + s); }
         public static void Log(object o) => Console.WriteLine(o); public static void LogWarning(object o) => Say("WARNING", o); public static void LogError(object o) => Say("ERROR", o); public static void LogException(Exception e) => Say("EXCEPTION", e);
@@ -181,8 +182,16 @@ namespace UnityEngine
         public void SetColor(string n, Color c) { Has(n); if (n == "_BaseColor") Tint = c; else throw new NotSupportedException(n); }
     }
 
-    public class Texture : Object { }
-    public sealed class Texture2D : Texture { }
+    public enum TextureFormat { RGBA32 } public enum TextureWrapMode { Clamp } public enum FilterMode { Trilinear }
+    public class Texture : Object { public TextureWrapMode wrapMode { set { } } public FilterMode filterMode { set { } } }
+    public sealed class Texture2D : Texture
+    {
+        private readonly int _w, _h;
+        public Texture2D() { } public Texture2D(int w, int h, TextureFormat f, bool mips) { _w = w; _h = h; }
+        /// <summary>A picture made in code travels to the browser inside its own name. Only how see-through it is.</summary>
+        public void SetPixels32(Color32[] p) { var a = new byte[_w * _h]; for (int i = 0; i < a.Length; i++) a[i] = p[i].a; name = "gen:" + _w + ":" + _h + ":" + Convert.ToBase64String(a); }
+        public void Apply(bool mips, bool done) { }
+    }
 
     public static class Resources
     {
@@ -217,7 +226,7 @@ namespace UnityEngine
     // ---------------------------------------------------------------- the rest
 
     public static class Time { public static float time, unscaledTime, unscaledDeltaTime; }
-    public static class Application { public static bool isMobilePlatform => Preview.Loop.Quest; public static string persistentDataPath; public static int targetFrameRate { set { } } }
+    public static class Application { public const string version = "1.0", buildGUID = "7c41e09b", identifier = "com.zurbax.game"; public const bool isEditor = false; public static string dataPath => Path.Combine(persistentDataPath, "Data"); public static bool isMobilePlatform => Preview.Loop.Quest; public static string persistentDataPath; public static int targetFrameRate { set { } } }
     public static class QualitySettings { public static int vSyncCount { set { } } }
     public enum CursorLockMode { None, Locked } public static class Cursor { public static CursorLockMode lockState { get; set; } }
     public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad, AfterAssembliesLoaded, BeforeSplashScreen, SubsystemRegistration }
@@ -340,6 +349,6 @@ namespace UnityEngine.InputSystem
     public sealed class Keyboard
     {
         public static Keyboard current { get; internal set; } = new Keyboard(); private readonly Dictionary<char, KeyControl> _k = new Dictionary<char, KeyControl>(); internal KeyControl K(char c) { if (!_k.TryGetValue(c, out KeyControl k)) _k[c] = k = new KeyControl(); return k; } internal IEnumerable<KeyControl> All => _k.Values;
-        public KeyControl aKey => K('a'); public KeyControl dKey => K('d'); public KeyControl fKey => K('f'); public KeyControl sKey => K('s'); public KeyControl tKey => K('t'); public KeyControl wKey => K('w'); public KeyControl spaceKey => K(' '); public KeyControl leftShiftKey => K('^'); public KeyControl escapeKey => K('!'); public KeyControl backspaceKey => K('<');
+        public KeyControl aKey => K('a'); public KeyControl dKey => K('d'); public KeyControl fKey => K('f'); public KeyControl f8Key => K('8'); public KeyControl sKey => K('s'); public KeyControl tKey => K('t'); public KeyControl wKey => K('w'); public KeyControl spaceKey => K(' '); public KeyControl leftShiftKey => K('^'); public KeyControl escapeKey => K('!'); public KeyControl backspaceKey => K('<');
     }
 }

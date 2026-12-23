@@ -6,7 +6,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
-using RipDive.Core;
+using Zurbax.Core;
 
 // dotnet run --project Tools/Export -- json <folder>   meshes, maps and boards for the browser preview
 // dotnet run --project Tools/Export -- obj  <folder>   the ape as OBJ files you can open in Blender
@@ -132,7 +132,7 @@ static class Program
     {
         void Save(string name, params (string, MeshData)[] parts)
         {
-            var b = new StringBuilder("# RIPDIVE ape, made by Tools/Export from Assets/RipDive/Core/Art/ApeModel.cs\n"); int o = 1;
+            var b = new StringBuilder("# ZURBAX ape, made by Tools/Export from Assets/Zurbax/Core/Art/ApeModel.cs\n"); int o = 1;
             foreach (var (n, m) in parts)
             {
                 b.Append("o ").Append(n).Append('\n');

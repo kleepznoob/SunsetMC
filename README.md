@@ -1,4 +1,4 @@
-# RIPDIVE
+# ZURBAX
 
 A VR game for Quest: a parkour race against the clock, played with two gorilla arms, where bodies come apart.
 
@@ -13,9 +13,9 @@ A VR game for Quest: a parkour race against the clock, played with two gorilla a
 2. Add this folder in Unity Hub and open it. The first import takes a while.
 3. The project sets itself up on first open: pipeline, scene, Quest settings, OpenXR. The Console prints a list of what was done.
 4. Press **Play**. It works without a headset, using a mouse and keyboard.
-5. For the headset: plug in the Quest with developer mode on, then **RIPDIVE > Build for Quest (.apk)**. The file lands in `Builds/RIPDIVE.apk`; install it with `adb install -r Builds/RIPDIVE.apk`.
+5. For the headset: plug in the Quest with developer mode on, then **ZURBAX > Build for Quest (.apk)**. The file lands in `Builds/ZURBAX.apk`; install it with `adb install -r Builds/ZURBAX.apk`.
 
-If a setup line says FAILED, run **RIPDIVE > Set up project again**.
+If a setup line says FAILED, run **ZURBAX > Set up project again**.
 
 ## Controls
 
@@ -46,9 +46,9 @@ Before going online for real: scores, scrap and ripping are decided on the playe
 
 | Folder | What |
 |---|---|
-| `Assets/RipDive/Core` | The whole game as plain C#, no Unity in it: movement, stages, enemies, bots, modes, shop, quests, saves, meshes |
-| `Assets/RipDive/Unity` | Reads the headset, draws, plays sound |
-| `Assets/RipDive/Editor` | First-time setup and builds |
+| `Assets/Zurbax/Core` | The whole game as plain C#, no Unity in it: movement, stages, enemies, bots, modes, shop, quests, saves, meshes |
+| `Assets/Zurbax/Unity` | Reads the headset, draws, plays sound |
+| `Assets/Zurbax/Editor` | First-time setup and builds |
 | `Tests/Core` | Tests: `dotnet test Tests/Core` |
 | `Tools/Preview` | Plays the Unity scripts on a small stand-in engine and draws them in a browser, so changes can be looked at without Unity |
 | `Tools/Art`, `Tools/Sound` | Scripts that made every texture and sound |

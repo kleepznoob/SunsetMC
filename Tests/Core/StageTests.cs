@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using RipDive.Core;
+using Zurbax.Core;
 using Xunit;
 using Xunit.Abstractions;
 

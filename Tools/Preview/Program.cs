@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Preview;
-using RipDive.Core;
+using Zurbax.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
@@ -11,7 +11,7 @@ using Random = System.Random;
 
 // dotnet run --project Tools/Preview -- <output folder> <scenario> ...
 string dir = args.Length > 0 ? args[0] : "Tools/out"; Repo = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(Repo, "Assets"))) Repo = Path.GetDirectoryName(Repo);
-Out = Path.GetFullPath(dir); Directory.CreateDirectory(Out); UnityEngine.Resources.Root = Path.Combine(Repo, "Assets/RipDive/Resources");
+Out = Path.GetFullPath(dir); Directory.CreateDirectory(Out); UnityEngine.Resources.Root = Path.Combine(Repo, "Assets/Zurbax/Resources");
 foreach (string what in args.Skip(1)) { Console.WriteLine("== " + what); Play(what); }
 Report(); return Debug.Said.Keys.Any(k => !k.StartsWith("WARNING")) ? 1 : 0;
 
@@ -34,8 +34,14 @@ static void Play(string what)
         case "lobby":
             Boot(null); Run(1.2f); Shot("lobby");
             Click(); Turn(120, 5); Run(0.3f); Shot("lobby_right"); Turn(240, 5); Run(0.3f); Shot("lobby_left"); Turn(180, 5); Run(0.3f); Shot("lobby_back");
+            foreach (var (n, eye, at) in new[] { ("lobby_hall", new Vector3(8.5f, 3.2f, -3.5f), new Vector3(-4, 1.4f, 8)), ("lobby_court", new Vector3(-10.2f, 1.5f, 2.6f), new Vector3(-20, 1.9f, 0.4f)), ("lobby_loft", new Vector3(1.5f, 3.4f, 3.0f), new Vector3(-0.5f, 2.6f, -9)), ("lobby_tower", new Vector3(1.2f, 1.5f, -1.5f), new Vector3(7, 2.0f, 3.2f)), ("lobby_tree", new Vector3(1.0f, 1.4f, -0.5f), new Vector3(-6, 2.6f, 4.4f)), ("lobby_mirror", new Vector3(0.9f, 1.2f, -4.6f), new Vector3(0, 1.2f, -9)), ("lobby_out", new Vector3(-30, 9, -14), new Vector3(-6, 1, 3)), ("lobby_down", new Vector3(2.5f, 6.6f, -3.2f), new Vector3(0, 0, 6.5f)) }) Shot(n, eye, at, 78, "Messages,Wrist,Bars");
             foreach (Pad p in Now.Pads.ToArray()) Console.WriteLine($"      {p.Id} at {p.Pos} yaw {p.Yaw} size {p.W} x {p.H}");
             break;
+        case "boot":
+            Boot(null, false); Run(0.12f); Shot("boot_0"); Run(0.3f); Shot("boot_1"); Run(0.2f); Shot("boot_2"); Run(3, () => Field<bool>("_ready")); Run(0.16f); Shot("boot_3"); Run(0.3f); Shot("boot_4"); Run(0.8f); Shot("boot_5");
+            Zurbax.View.Integrity.Pretend = Inspector.Check(new Evidence { BuildTags = "test-keys" }); Run(0.9f); Shot("boot_late");
+            Boot(null, false); Run(1.4f); Shot("boot_root");
+            Zurbax.View.Integrity.Pretend = Inspector.Check(new Evidence { Assemblies = new[] { "MelonLoader" } }); Boot(null, false); Run(2f); Shot("boot_mods"); Zurbax.View.Integrity.Pretend = default; break;
         case "boards":
             Boot(null); Run(1.5f);
             foreach (string id in new[] { "vote1", "mode0,mode3", "levels,buyall", "server2", "quest1", "fur2,hat4", "class1,turn", "records" })

@@ -5,8 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
-using RipDive.Core;
-using RipDive.View;
+using Zurbax.Core;
+using Zurbax.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -39,10 +39,11 @@ namespace Preview
             try { f.Invoke(m, null); } catch (TargetInvocationException e) { Debug.LogException(e.InnerException); }
         }
 
-        public static void Boot(string save)
+        /// <summary>Starts the game, and waits for it to load unless told to look at that.</summary>
+        public static void Boot(string save, bool wait = true)
         {
             Application.persistentDataPath = Path.Combine(Out, "save"); Directory.CreateDirectory(Application.persistentDataPath);
-            string f = Path.Combine(Application.persistentDataPath, "ripdive.txt"); if (save == null) File.Delete(f); else File.WriteAllText(f, save);
+            string f = Path.Combine(Application.persistentDataPath, "zurbax.txt"); if (save == null) File.Delete(f); else File.WriteAllText(f, save);
             foreach (GameObject g in GameObject.All.ToArray()) if (g.transform.Parent is null) Object.Destroy(g);
             foreach (MonoBehaviour m in Scripts) Call(m, "OnDestroy"); Object.Bury(); Scripts.Clear(); New.Clear(); Device.Clear(); Cursor.lockState = CursorLockMode.None;
             foreach (RuntimeInitializeLoadType when in new[] { RuntimeInitializeLoadType.SubsystemRegistration, RuntimeInitializeLoadType.AfterSceneLoad })
@@ -50,10 +51,11 @@ namespace Preview
                     foreach (MethodInfo m in t.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
                         if (m.GetCustomAttribute<RuntimeInitializeOnLoadMethodAttribute>()?.When == when) m.Invoke(null, null);
             Root = Object.FindFirstObjectByType<GameRoot>();
+            for (int i = 0; wait && i < 72 * 20 && (!Field<bool>("_ready") || Field<BootView>("_boot") != null); i++) Frame();
         }
 
         public static T Field<T>(string n) => (T)typeof(GameRoot).GetField(n, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Root);
-        public static RipDive.Core.Game Now => Field<RipDive.Core.Game>("_game");
+        public static Zurbax.Core.Game Now => Field<Zurbax.Core.Game>("_game");
         public static Rig Rig => Field<Rig>("_rig");
 
         /// <summary>Runs one frame the way Unity does.</summary>
@@ -77,9 +79,9 @@ namespace Preview
             var g = Now; var fx = Field<Fx>("_fx"); var apes = Field<List<ApeView>>("_apes"); Vector3 eye = Rig.Eye.position; const float dt = 0.0001f; bool blood = true;
             var map = Field<MapView>("_map"); var foes = Field<FoeView>("_foes"); var gibs = Field<GibView>("_gibs"); var gore = Field<GoreView>("_gore"); var pads = Field<PadView>("_pads"); var hud = Field<Hud>("_hud"); var sfx = Field<Sfx>("_sfx");
             void One(string name, Action a) { a(); a(); long b = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 100; i++) a(); Console.WriteLine($"      {name}: {(GC.GetAllocatedBytesForCurrentThread() - b) / 100} bytes a frame"); }
-            RipDive.Core.PlayerInput input = default; One("read", () => input = Rig.Read(g, dt)); One("step", () => g.Step(input, dt)); One("follow", () => Rig.Follow());
+            Zurbax.Core.PlayerInput input = default; One("read", () => input = Rig.Read(g, dt)); One("step", () => g.Step(input, dt)); One("follow", () => Rig.Follow());
             One("fx", () => { fx.Begin(Rig.Eye, dt); fx.Bolts(); fx.End(); }); One("map", () => { fx.Begin(Rig.Eye, dt); map.Tick(eye, fx); }); One("foes", () => foes.Tick(g.Sim, eye, fx));
-            One("apes", () => { foreach (ApeView a in apes) a.Tick(Rig, g.Sim, fx, dt, blood); }); { var h = g.Sim.Me.Head; One("cast", () => g.Sim.World.SphereCast(h, h + RipDive.Core.M.Down * 14f, 0.1f, out _)); var pose = new RipDive.Core.ApePose(); One("solve", () => pose.Solve(h, System.Numerics.Quaternion.Identity, h, h, null, null, default, dt)); var o = new GameObject("x").transform; var par = new GameObject("y").transform; o.SetParent(par, false); One("transform", () => o.SetPositionAndRotation(eye, Quaternion.identity)); var tag = new Letters(null); One("tag", () => tag.Set("abc  " + 5, 0.1f, 0xFFFFFF, true, true, 3f)); }
+            One("apes", () => { foreach (ApeView a in apes) a.Tick(Rig, g.Sim, fx, dt, blood); }); { var h = g.Sim.Me.Head; One("cast", () => g.Sim.World.SphereCast(h, h + Zurbax.Core.M.Down * 14f, 0.1f, out _)); var pose = new Zurbax.Core.ApePose(); One("solve", () => pose.Solve(h, System.Numerics.Quaternion.Identity, h, h, null, null, default, dt)); var o = new GameObject("x").transform; var par = new GameObject("y").transform; o.SetParent(par, false); One("transform", () => o.SetPositionAndRotation(eye, Quaternion.identity)); var tag = new Letters(null); One("tag", () => tag.Set("abc  " + 5, 0.1f, 0xFFFFFF, true, true, 3f)); }
             One("gibs", () => gibs.Tick(g.Sim, fx, blood)); One("gore", () => gore.Tick(g.Gore, eye)); One("pads", () => pads.Tick()); One("hud", () => hud.Tick(g, Rig, dt)); One("sfx", () => sfx.Tick(g, dt)); One("tidy", Letters.Tidy);
         }
 
@@ -101,7 +103,7 @@ namespace Preview
             using var bin = new BinaryWriter(File.Create(Path.Combine(Out, name + ".bin"))); var js = new StringBuilder(); var inv = System.Globalization.CultureInfo.InvariantCulture;
             string N(float f) => f.ToString("R", inv); string V(Vector3 v) => N(v.x) + "," + N(v.y) + "," + N(v.z);
             js.Append("{\"eye\":[" + V(eye) + "],\"rot\":[" + N(q.x) + "," + N(q.y) + "," + N(q.z) + "," + N(q.w) + "],\"fov\":" + N(fov) + ",\"near\":" + N(cam.nearClipPlane) + ",\"far\":" + N(cam.farClipPlane) + ",\"time\":" + N(Time.time) + ",\"back\":[" + N(cam.backgroundColor.r) + "," + N(cam.backgroundColor.g) + "," + N(cam.backgroundColor.b) + "],\"fog\":[");
-            Vector4 fc = Shader.Globals["_RipFogColor"], fr = Shader.Globals["_RipFogRange"]; js.Append(N(fc.x) + "," + N(fc.y) + "," + N(fc.z) + "," + N(fr.x) + "," + N(fr.y) + "],\"draws\":[");
+            Shader.Globals.TryGetValue("_RipFogColor", out Vector4 fc); Shader.Globals.TryGetValue("_RipFogRange", out Vector4 fr); js.Append(N(fc.x) + "," + N(fc.y) + "," + N(fc.z) + "," + N(fr.x) + "," + N(fr.y) + "],\"draws\":[");
 
             Quaternion back = new Quaternion(-q.x, -q.y, -q.z, q.w); float ty = Mathf.Sin(fov * 0.5f * Mathf.Deg2Rad) / Mathf.Cos(fov * 0.5f * Mathf.Deg2Rad), tx = ty * 1.78f;
             bool Seen(Bounds b, Matrix4x4 m)

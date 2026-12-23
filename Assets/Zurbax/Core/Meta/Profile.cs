@@ -1,0 +1,169 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Zurbax.Core
+{
+    /// <summary>Everything that survives between sessions: level, scrap, looks, quests, records and settings.</summary>
+    public sealed class Profile
+    {
+        public const int MaxLevel = 100;
+
+        public string Name = "APE";
+        public int Fur, Hat;
+        public ApeClass Class;
+        public long Hats = 1;
+
+        // Scrap and level are never stored. They are worked out from three running totals, so there is no single number to edit.
+        private Guarded _earned, _spent, _paid;
+        /// <summary>All the scrap ever earned.</summary>
+        public int LifetimeScrap => _earned.Value;
+        public int Scrap => Math.Max(0, _earned.Value - _spent.Value);
+        public int Level => LevelAt(_paid.Value);
+        public int Xp { get { int l = Level; return l >= MaxLevel ? 0 : _paid.Value - TotalFor(l); } }
+
+        public int BestRounds, RunsPlayed, LapWins, HuntWins, Rips;
+        public readonly float[] BestTimes = new float[3];
+        public float DailyBest;
+        public int DailyDay;
+
+        public int QuestDay, Streak, BestStreak;
+        public readonly int[] QuestCount = new int[Quests.PerDay];
+        public readonly bool[] QuestPaid = new bool[Quests.PerDay];
+
+        /// <summary>Best time around the lobby's gongs, and the most dunks without a miss.</summary>
+        public float GongBest;
+        public int Dunks, DunkBest, DunkDay, DunksPaid;
+
+        /// <summary>Runs the referee threw out: today, and ever.</summary>
+        public int Strikes, StrikeDay, ThrownOut;
+
+        // Settings.
+        public int SnapTurn = 30;
+        public int Gore;
+        public float Volume = 0.9f, Music = 0.5f;
+        public bool Vignette = true;
+
+        /// <summary>Scrap needed to go from a level to the next one. One scrap is one XP.</summary>
+        public static int CostOf(int level) => level * 100;
+        public int ToNext => Level >= MaxLevel ? 0 : CostOf(Level) - Xp;
+
+        /// <summary>XP it takes to get to a level from nothing.</summary>
+        public static int TotalFor(int level) => 50 * level * (level - 1);
+
+        private static int LevelAt(int xp)
+        {
+            int l = M.Clamp((int)((1 + Math.Sqrt(1 + 0.08 * Math.Max(0, xp))) / 2), 1, MaxLevel);
+            if (l < MaxLevel && TotalFor(l + 1) <= xp) l++;
+            return l > 1 && TotalFor(l) > xp ? l - 1 : l;
+        }
+
+        /// <summary>Pays scrap into the next level. Returns how many levels that gained.</summary>
+        public int BuyXp(int amount)
+        {
+            int from = Level;
+            amount = Math.Min(Math.Min(amount, Scrap), TotalFor(MaxLevel) - _paid.Value);
+            if (amount <= 0) return 0;
+            _spent.Value += amount; _paid.Value += amount;
+            return Level - from;
+        }
+
+        public void AddScrap(int n) { if (n > 0) _earned.Value = (int)Math.Min(int.MaxValue, (long)_earned.Value + n); }
+
+        public bool Spend(int n)
+        {
+            if (n < 0 || n > Scrap) return false;
+            _spent.Value += n;
+            return true;
+        }
+
+        /// <summary>
+        /// Books that balance: nothing touched in memory, never more spent than earned, and everything owned was paid for.
+        /// </summary>
+        public bool Honest
+        {
+            get
+            {
+                if (!_earned.Ok || !_spent.Ok || !_paid.Ok) return false;
+                long hats = 0; for (int i = 1; i < Looks.Hats.Length; i++) if (Owns(i)) hats += Looks.Hats[i].Cost;
+                return _spent.Value >= 0 && _paid.Value >= 0 && _spent.Value <= _earned.Value && _paid.Value + hats <= _spent.Value;
+            }
+        }
+
+        /// <summary>Makes the books balance again by giving up whatever cannot be accounted for.</summary>
+        public void Balance()
+        {
+            int earned = Math.Max(0, _earned.Value), spent = M.Clamp(_spent.Value, 0, earned), paid = M.Clamp(_paid.Value, 0, Math.Min(spent, TotalFor(MaxLevel)));
+            long left = spent - paid;
+            for (int i = 1; i < Looks.Hats.Length; i++) if (Owns(i)) { if (Looks.Hats[i].Cost <= left) left -= Looks.Hats[i].Cost; else Hats &= ~(1L << i); }
+            _earned.Value = earned; _spent.Value = spent; _paid.Value = paid;
+            if (!Owns(Hat)) Hat = 0;
+            if (Level < Looks.ClassLevel[(int)Class]) Class = ApeClass.Diver;
+        }
+
+        /// <summary>Drops all progress but keeps the name, fur and settings.</summary>
+        public void Forget()
+        {
+            _earned.Value = _spent.Value = _paid.Value = 0; Hats = 1; Hat = 0; Class = ApeClass.Diver;
+            BestRounds = RunsPlayed = LapWins = HuntWins = Rips = 0; Array.Clear(BestTimes, 0, BestTimes.Length); DailyBest = 0; DailyDay = 0;
+            QuestDay = Streak = BestStreak = 0; Array.Clear(QuestCount, 0, QuestCount.Length); Array.Clear(QuestPaid, 0, QuestPaid.Length);
+            GongBest = 0; Dunks = DunkBest = DunkDay = DunksPaid = 0;
+        }
+
+        public bool Owns(int hat) => (Hats & (1L << hat)) != 0;
+
+        public string Save()
+        {
+            var b = new StringBuilder();
+            void W(string k, object v) => b.Append(k).Append('=').Append(Convert.ToString(v, CultureInfo.InvariantCulture)).Append('\n');
+            W("v", 2); W("name", Name.Replace("\n", " ").Replace("=", " ")); W("earned", _earned.Value); W("spent", _spent.Value); W("paid", _paid.Value);
+            W("fur", Fur); W("hat", Hat); W("class", (int)Class); W("hats", Hats);
+            W("rounds", BestRounds); W("runs", RunsPlayed); W("laps", LapWins); W("hunts", HuntWins); W("rips", Rips);
+            for (int i = 0; i < BestTimes.Length; i++) W("time" + i, BestTimes[i]);
+            W("daily", DailyBest); W("dailyday", DailyDay);
+            W("qday", QuestDay); W("streak", Streak); W("beststreak", BestStreak);
+            for (int i = 0; i < QuestCount.Length; i++) { W("q" + i, QuestCount[i]); W("p" + i, QuestPaid[i] ? 1 : 0); }
+            W("gong", GongBest); W("dunks", Dunks); W("dunkbest", DunkBest); W("dunkday", DunkDay); W("dunkpaid", DunksPaid);
+            W("strikes", Strikes); W("strikeday", StrikeDay); W("thrown", ThrownOut);
+            W("snap", SnapTurn); W("gore", Gore); W("vol", Volume); W("music", Music); W("vig", Vignette ? 1 : 0);
+            return b.ToString();
+        }
+
+        /// <summary>Reads a save. Anything missing, broken or out of range falls back to a sensible value.</summary>
+        public static Profile Load(string text)
+        {
+            var p = new Profile();
+            var d = new Dictionary<string, string>();
+            foreach (string line in (text ?? "").Split('\n'))
+            {
+                int e = line.IndexOf('=');
+                if (e > 0) d[line.Substring(0, e)] = line.Substring(e + 1).Trim('\r');
+            }
+            int I(string k, int def, int lo, int hi) => d.TryGetValue(k, out string s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? M.Clamp(v, lo, hi) : def;
+            float F(string k, float def, float lo, float hi) => d.TryGetValue(k, out string s) && float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) && M.Finite(v) ? M.Clamp(v, lo, hi) : def;
+            const int big = int.MaxValue;
+            if (d.TryGetValue("name", out string n) && n.Trim().Length > 0) p.Name = n.Length > 16 ? n.Substring(0, 16) : n;
+            if (I("v", 1, 1, big) < 2)
+            {
+                // Before the books: a level, some XP and a pile of scrap.
+                int level = I("level", 1, 1, MaxLevel), paid = Math.Min(TotalFor(MaxLevel), TotalFor(level) + I("xp", 0, 0, CostOf(level) - 1)), had = I("scrap", 0, 0, big);
+                long life = Math.Max(I("life", 0, 0, big), (long)paid + had), spent = life - had;
+                p._earned.Value = (int)Math.Min(big, life); p._spent.Value = (int)Math.Min(big, spent); p._paid.Value = paid;
+            }
+            else { p._earned.Value = I("earned", 0, 0, big); p._spent.Value = I("spent", 0, 0, big); p._paid.Value = I("paid", 0, 0, TotalFor(MaxLevel)); }
+            p.Fur = I("fur", 0, 0, Looks.Furs.Length - 1); p.Hat = I("hat", 0, 0, Looks.Hats.Length - 1); p.Class = (ApeClass)I("class", 0, 0, 2);
+            p.Hats = d.TryGetValue("hats", out string h) && long.TryParse(h, NumberStyles.Integer, CultureInfo.InvariantCulture, out long hats) ? hats | 1L : 1L;
+            p.Balance();
+            p.BestRounds = I("rounds", 0, 0, big); p.RunsPlayed = I("runs", 0, 0, big); p.LapWins = I("laps", 0, 0, big); p.HuntWins = I("hunts", 0, 0, big); p.Rips = I("rips", 0, 0, big);
+            for (int i = 0; i < p.BestTimes.Length; i++) p.BestTimes[i] = F("time" + i, 0, 0, 1e5f);
+            p.DailyBest = F("daily", 0, 0, 1e5f); p.DailyDay = I("dailyday", 0, 0, big);
+            p.QuestDay = I("qday", 0, 0, big); p.Streak = I("streak", 0, 0, big); p.BestStreak = I("beststreak", 0, 0, big);
+            for (int i = 0; i < p.QuestCount.Length; i++) { p.QuestCount[i] = I("q" + i, 0, 0, big); p.QuestPaid[i] = I("p" + i, 0, 0, 1) == 1; }
+            p.GongBest = F("gong", 0, 0, 1e5f); p.Dunks = I("dunks", 0, 0, big); p.DunkBest = I("dunkbest", 0, 0, big); p.DunkDay = I("dunkday", 0, 0, big); p.DunksPaid = I("dunkpaid", 0, 0, big);
+            p.Strikes = I("strikes", 0, 0, big); p.StrikeDay = I("strikeday", 0, 0, big); p.ThrownOut = I("thrown", 0, 0, big);
+            p.SnapTurn = I("snap", 30, 0, 90); p.Gore = I("gore", 0, 0, 2); p.Volume = F("vol", 0.9f, 0, 1); p.Music = F("music", 0.5f, 0, 1); p.Vignette = I("vig", 1, 0, 1) == 1;
+            return p;
+        }
+    }
+}

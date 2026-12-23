@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Compile Include="../../Assets/RipDive/Core/**/*.cs" />
-    <Compile Include="../../Assets/RipDive/Unity/**/*.cs" />
+    <Compile Include="../../Assets/Zurbax/Core/**/*.cs" />
+    <Compile Include="../../Assets/Zurbax/Unity/**/*.cs" />
   </ItemGroup>
 </Project>

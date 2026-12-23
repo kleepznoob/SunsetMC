@@ -86,7 +86,7 @@ export const ICONS = {
   scrap: p => nut(p, 128, 128, 100), lock: p => { p.path([[80, 120], [84, 50], [128, 30], [172, 50], [176, 120]], 34); p.path([[80, 120], [84, 54], [128, 36], [172, 54], [176, 120]], 16, 0xc9d1dc); p.rect(50, 112, 156, 116, 0xffc21a, 12); p.oval(128, 160, 16, 16, INK, 0); p.seg([128, 160], [128, 196], 13) }
 };
 export function icon(cv, id) { cv.width = cv.height = 256; const g = cv.getContext('2d'); g.translate(128, 128); g.scale(.9, .9); g.translate(-128, -128); const p = new Pen(g, id.length * 17 + id.charCodeAt(id.length - 1)); p.w = 9; ICONS[id](p) }
-export function logo(cv) { cv.width = 1024; cv.height = 512; const g = cv.getContext('2d'), p = new Pen(g, 4); splat(p, 700, 250, 200, 0x9c0d18); const L = [...'RIPDIVE']; let x = 92; L.forEach((c, i) => { p.text(c, x + 40, 256 + (i % 2 ? -14 : 16), i > 2 ? 226 : 206, i > 2 ? '#fff' : 0xff3b30, 'Marker', 34, (i % 2 ? .05 : -.06)); x += c == 'I' ? 92 : 146 }); p.path([[60, 420], [400, 398], [960, 430]], 14, '#fff') }
+export function logo(cv) { cv.width = 1024; cv.height = 512; const g = cv.getContext('2d'), p = new Pen(g, 4); splat(p, 700, 250, 200, 0x9c0d18); const L = [...'ZURBAX']; let x = 100; L.forEach((c, i) => { p.text(c, x + 60, 256 + (i % 2 ? -14 : 16), 226, i > 2 ? '#fff' : 0xffd80f, 'Marker', 34, (i % 2 ? .05 : -.06)); x += 152 }); p.path([[60, 420], [400, 398], [960, 430]], 14, '#fff') }
 // ------------------------------------------------------------------ effects, 4x4 cells of 128
 export function fx(cv) {
   cv.width = cv.height = 512; const g = cv.getContext('2d');

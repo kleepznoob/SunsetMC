@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using RipDive.Core;
+using Zurbax.Core;
 using Xunit;
 
 public class MotorTests

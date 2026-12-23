@@ -9,8 +9,8 @@ PlayerSettings:
   AndroidEnableSustainedPerformanceMode: 0
   defaultScreenOrientation: 3
   targetDevice: 2
-  companyName: RIPDIVE
-  productName: RIPDIVE
+  companyName: ZURBAX
+  productName: ZURBAX
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -116,8 +116,8 @@ PlayerSettings:
   androidMaxAspectRatio: 2.1
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.ripdive.game
-    Standalone: com.ripdive.game
+    Android: com.zurbax.game
+    Standalone: com.zurbax.game
   buildNumber: {}
   overrideDefaultApplicationIdentifier: 0
   AndroidBundleVersionCode: 1

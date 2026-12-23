@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using RipDive.Core;
+using Zurbax.Core;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -13,6 +13,12 @@ public class GameTests
     public GameTests(ITestOutputHelper o) { _out = o; }
 
     static Game New(Profile p = null, uint seed = 3) => new Game(p ?? new Profile(), 500, seed);
+    /// <summary>Somebody who has been playing for a while.</summary>
+    static Profile Rich(int scrap, int level = 1)
+    {
+        var p = new Profile(); p.AddScrap(Profile.TotalFor(level) + scrap); p.BuyXp(Profile.TotalFor(level));
+        Assert.Equal(level, p.Level); Assert.Equal(scrap, p.Scrap); Assert.True(p.Honest); return p;
+    }
     static PlayerInput Idle => new PlayerInput { Pose = new ApeInput { Left = new Vector3(-0.3f, -0.2f, 0.2f), Right = new Vector3(0.3f, -0.2f, 0.2f), Look = M.Forward }, Aim = M.Forward };
 
     static void Run(Game g, float seconds, Func<PlayerInput> input = null, Func<bool> until = null)
@@ -90,7 +96,7 @@ public class GameTests
     public void A_run_goes_stage_shop_stage_and_banks_scrap_at_the_end()
     {
         Game g = New(); StartMode(g, Mode.DiveRun);
-        Run(g, 3f); g.Sim.Scrap = 300; g.Sim.Finish(g.Sim.Me);
+        Run(g, 3f); g.Sim.Scrap = 300; g.Sim.Clock = 90; g.Sim.Finish(g.Sim.Me);
         Run(g, 8f, until: () => g.Phase == Phase.Shop);
         Assert.Equal(Phase.Shop, g.Phase);
         int had = g.Sim.Scrap; Assert.True(had >= 340);
@@ -116,7 +122,7 @@ public class GameTests
     [Fact]
     public void The_shop_forces_a_curse_on_you_if_you_stall()
     {
-        Game g = New(); StartMode(g, Mode.DiveRun); Run(g, 3f); g.Sim.Finish(g.Sim.Me);
+        Game g = New(); StartMode(g, Mode.DiveRun); Run(g, 3f); g.Sim.Clock = 90; g.Sim.Finish(g.Sim.Me);
         Run(g, 8f, until: () => g.Phase == Phase.Shop);
         Run(g, 70f, until: () => g.Phase == Phase.Stage);
         Assert.Equal(Phase.Stage, g.Phase); Assert.Single(g.Curses);
@@ -125,13 +131,13 @@ public class GameTests
     [Fact]
     public void Scrap_buys_levels()
     {
-        var p = new Profile { Scrap = 650 };
+        var p = Rich(650);
         Game g = New(p);
         g.Press("buy100"); Assert.Equal(2, p.Level); Assert.Equal(550, p.Scrap);
         g.Press("buynext"); Assert.Equal(3, p.Level); Assert.Equal(350, p.Scrap);
         g.Press("buyall"); Assert.Equal(4, p.Level); Assert.Equal(50, p.Xp); Assert.Equal(0, p.Scrap);
         g.Press("buyall"); Assert.Equal(4, p.Level);
-        var rich = new Profile { Scrap = 100000000 }; rich.BuyXp(int.MaxValue); Assert.Equal(Profile.MaxLevel, rich.Level); Assert.True(rich.Scrap > 0);
+        var rich = Rich(100000000); rich.BuyXp(int.MaxValue); Assert.Equal(Profile.MaxLevel, rich.Level); Assert.True(rich.Scrap > 0);
         Assert.Equal(19000, Enumerable.Range(1, 19).Sum(Profile.CostOf));
     }
 
@@ -155,10 +161,12 @@ public class GameTests
     [Fact]
     public void Saves_survive_a_round_trip_and_junk()
     {
-        var p = new Profile { Name = "mo=nk\ne", Level = 12, Xp = 340, Scrap = 77, Fur = 4, Hat = 2, Hats = 5, Class = ApeClass.Floater, Volume = 0.4f, Streak = 6 };
+        var p = Rich(77 + 250 + 340, 12); p.BuyXp(340); Assert.True(p.Spend(250));
+        p.Name = "mo=nk\ne"; p.Fur = 4; p.Hat = 2; p.Hats = 5; p.Class = ApeClass.Floater; p.Volume = 0.4f; p.Streak = 6;
         p.BestTimes[1] = 88.5f;
         Profile q = Profile.Load(p.Save());
-        Assert.Equal(p.Save(), q.Save());
+        Assert.Equal(p.Save(), q.Save()); Assert.Equal(12, q.Level); Assert.Equal(340, q.Xp); Assert.Equal(77, q.Scrap);
+        Profile old = Profile.Load("v=1\nlevel=12\nxp=340\nscrap=77\nlife=9000\nhats=5\nhat=2\n"); Assert.Equal(12, old.Level); Assert.Equal(77, old.Scrap); Assert.Equal(2, old.Hat); Assert.True(old.Honest);
         foreach (string junk in new[] { null, "", "level=-5\nxp=999999\nhat=3\nfur=99\nvol=NaN", "=\n==\nlevel=abc", "level=9999999999999" })
         {
             Profile j = Profile.Load(junk);
@@ -170,7 +178,7 @@ public class GameTests
     [Fact]
     public void Bots_give_you_room_in_the_lobby()
     {
-        Game g = New(); Vector3[] spots = { new Vector3(0.2f, 0.7f, 9.4f), new Vector3(-6.6f, 0.7f, -2f), new Vector3(0, 0.7f, -1.5f) }; int close = 0, seen = 0; float least = 99;
+        Game g = New(); Vector3[] spots = { new Vector3(2.8f, 0.7f, 10.6f), new Vector3(-7.4f, 0.7f, -2.6f), new Vector3(0, 0.7f, -1.2f), new Vector3(-17.4f, 0.7f, 0.6f) }; int close = 0, seen = 0; float least = 99;
         foreach (Vector3 spot in spots)
         {
             // One lands right on top of you, and all of them want to stand where you stand.
@@ -183,7 +191,8 @@ public class GameTests
                 foreach (Ape a in g.Sim.Apes.Where(a => a.IsBot && !a.IsDummy))
                 {
                     seen++; Vector3 d = a.Head - g.Sim.Me.Head; d.Y = 0; least = Math.Min(least, d.Length()); if (d.Length() < 0.8f) close++;
-                    Assert.True(Math.Abs(a.Head.X) < 9 && a.Head.Z > -9 && a.Head.Z < 11 && a.Head.Y > 0.3f, $"{a.Name} left the room at {a.Head}");
+                    Assert.True(a.Head.X > -21 && a.Head.X < 11 && a.Head.Z > -9 && a.Head.Z < 13 && a.Head.Y > 0.3f, $"{a.Name} left the room at {a.Head}");
+                    Assert.True(g.Sim.World.Nearest(a.Head, 0.3f, out Hit wall) > 0.05f, $"{a.Name} is inside {wall.Mat} at {a.Head}");
                 }
             }
         }
@@ -206,11 +215,11 @@ public class GameTests
     [Fact]
     public void Hats_cost_scrap_and_need_a_level()
     {
-        var p = new Profile { Scrap = 1000 }; Game g = New(p);
+        var p = Rich(1000); Game g = New(p);
         g.Press("hat3"); Assert.Equal(0, p.Hat);
         g.Press("hat1"); Assert.Equal(1, p.Hat); Assert.Equal(850, p.Scrap);
         g.Press("hat0"); g.Press("hat1"); Assert.Equal(850, p.Scrap);
-        g.Press("class1"); Assert.Equal(ApeClass.Diver, p.Class); p.Level = 5; g.Press("class1"); Assert.Equal(ApeClass.Rusher, p.Class);
+        g.Press("class1"); Assert.Equal(ApeClass.Diver, p.Class); p.AddScrap(1000); p.BuyXp(1000); Assert.Equal(5, p.Level); g.Press("class1"); Assert.Equal(ApeClass.Rusher, p.Class);
     }
 
     // ---------------------------------------------------------------- ripping
@@ -410,7 +419,7 @@ public class GameTests
     [InlineData(Mode.DiveRun)] [InlineData(Mode.LastLap)] [InlineData(Mode.Hunt)] [InlineData(Mode.Daily)]
     public void Ten_minutes_of_flailing_never_breaks_anything(Mode mode)
     {
-        Game g = New(new Profile { Scrap = 5000, Level = 12 }, 21); var r = new Random(4);
+        Game g = New(Rich(5000, 12), 21); var r = new Random(4);
         Vector3 V(float s) => new Vector3((float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1) * s;
         Vector3 l = V(1), rr = V(1); int stages = 0, rooms = g.RoomNumber;
         StartMode(g, mode, 1);
@@ -420,7 +429,7 @@ public class GameTests
             var p = new PlayerInput { Pose = new ApeInput { Left = Vector3.Lerp(l, rr, (i % 9) / 9f), Right = Vector3.Lerp(rr, l, (i % 9) / 9f), Look = V(1), Super = r.Next(5) == 0 }, Aim = V(1), Dive = r.Next(20) == 0, GripL = r.Next(8) != 0, GripR = r.Next(8) != 0, Super = r.Next(5) == 0 };
             g.Step(p, Dt);
             if (g.RoomNumber != rooms) { rooms = g.RoomNumber; if (g.Phase == Phase.Stage) stages++; }
-            if (g.Phase == Phase.Stage && r.Next(6000) == 0) g.Sim.Finish(g.Sim.Me);
+            if (g.Phase == Phase.Stage && r.Next(6000) == 0) { g.Sim.Clock = Math.Max(g.Sim.Clock, 90); g.Sim.Finish(g.Sim.Me); }
             if (g.Phase == Phase.Lobby && g.VoteClock < 0 && r.Next(300) == 0) g.Press("vote" + r.Next(3));
             if (g.Phase != Phase.Stage && r.Next(200) == 0) g.Press(g.Pads[r.Next(g.Pads.Count)].Id);
             foreach (Ape a in g.Sim.Apes) Assert.True(M.Finite(a.Head) && M.Finite(a.HandL) && M.Finite(a.HandR) && M.Finite(a.Vel) && M.Finite(a.Hp), $"{a.Name} broke at step {i}");

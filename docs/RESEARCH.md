@@ -6,7 +6,7 @@ Looked at in December 2026, from official pages, fan sites, screenshots and vide
 
 A momentum platformer mixed with a roguelite.
 
-| In DIVE | In RIPDIVE |
+| In DIVE | In ZURBAX |
 |---|---|
 | Race an obstacle course to the shop before the timer ends | DIVE RUN |
 | Something unstoppable hunts you when time is up | THE WHISTLE |
@@ -19,7 +19,7 @@ A momentum platformer mixed with a roguelite.
 
 ## Gilla VR (Quest)
 
-| In Gilla | In RIPDIVE |
+| In Gilla | In ZURBAX |
 |---|---|
 | Two-hand gorilla movement | The only way to move |
 | Monsters rip off arms and heads and tear bodies in half | Anyone can grab and pull; HUNT is built on it |

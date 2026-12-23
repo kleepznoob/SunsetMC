@@ -6,6 +6,6 @@
     <AssemblyName>Export</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Tests/Build/RipDive.Core.csproj" />
+    <ProjectReference Include="../../Tests/Build/Zurbax.Core.csproj" />
   </ItemGroup>
 </Project>
