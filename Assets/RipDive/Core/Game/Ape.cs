@@ -17,6 +17,8 @@ namespace RipDive.Core
         public bool LeftArm = true, RightArm = true, Alive = true, Finished, Out;
         public int Arms => (LeftArm ? 1 : 0) + (RightArm ? 1 : 0);
         public float FinishTime, Distance, Respawn;
+        /// <summary>Seconds still to wait at the gate after GO.</summary>
+        public float LateStart;
         public int Place, Chunk, Rips, Parries;
         public Cause LastHurt;
 

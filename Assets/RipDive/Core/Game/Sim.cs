@@ -137,7 +137,7 @@ namespace RipDive.Core
             ApeMotor m = a.Motor;
             m.Tuning = TuningFor(a);
             m.LeftOn = a.LeftArm; m.RightOn = a.RightArm;
-            m.Frozen = !a.Alive || a.Finished || a.Out || (!live && !Safe);
+            m.Frozen = !a.Alive || a.Finished || a.Out || (!live && !Safe) || a.LateStart > 0;
 
             ApeInput pose = input.Pose;
             bool super = input.Super && a.Stamina >= SuperCost && a.Shock <= 0;
@@ -202,6 +202,7 @@ namespace RipDive.Core
             float D(float t) => t > 0 ? t - dt : 0;
             a.Safe = D(a.Safe); a.Parry = D(a.Parry); a.ParryWait = D(a.ParryWait); a.Frozen = D(a.Frozen); a.Shock = D(a.Shock);
             a.Stun = D(a.Stun); a.Rush = D(a.Rush); a.Float = D(a.Float); a.Volt = D(a.Volt);
+            if (Countdown <= 0) a.LateStart = D(a.LateStart);
 
             if (!a.Alive)
             {

@@ -26,6 +26,13 @@ namespace RipDive.Core
             return a;
         }
 
+        /// <summary>Puts a bot down somewhere in a room.</summary>
+        public void Drop(Ape a, Vector3 feet)
+        {
+            a.HopFrom = feet; a.HopT = 1; a.Head = feet + M.Up * 0.8f; a.Goal = -1; a.Wait = Rng.Range(0, 3f);
+            a.Look = M.Rotate(M.Yaw(Rng.Range(0, 360)), M.Forward);
+        }
+
         private static float Lane(Ape a) => ((a.Id * 37) % 5 - 2) * 0.28f;
 
         private Vector3 StopFor(Ape a, int i)
@@ -41,7 +48,7 @@ namespace RipDive.Core
             if (a.IsDummy) { PoseDummy(a); return; }
             if (!a.Alive || a.Finished || a.Out) return;
             if (Safe) { Loiter(a, dt); a.Vel = (a.Head - before) / dt; return; }
-            if (!live) { Pose(a, StopFor(a, a.Stop), StopFor(a, a.Stop), 1, 0); return; }
+            if (!live || a.LateStart > 0) { Pose(a, StopFor(a, a.Stop), StopFor(a, a.Stop), 1, 0); return; }
 
             if (a.Falling)
             {
@@ -134,11 +141,28 @@ namespace RipDive.Core
         private void Loiter(Ape a, float dt)
         {
             if (Route.Stops.Count == 0) return;
+            if (a.Falling)
+            {
+                a.FallVel.Y -= 9.81f * dt; a.Head += a.FallVel * dt;
+                a.HandL = a.Head + new Vector3(-0.35f, 0.6f, 0); a.HandR = a.Head + new Vector3(0.35f, 0.6f, 0);
+                if (a.Head.Y < -9f) { a.Alive = false; a.Out = true; }
+                return;
+            }
+            if (World.IsGone(Map.Hatch))
+            {
+                Vector3 over = a.HopFrom - Map.HatchAt;
+                if (a.HopT >= 1f && Math.Abs(over.X) < Map.HatchHalf && Math.Abs(over.Z) < Map.HatchHalf) { a.Falling = true; a.FallVel = Vector3.Zero; return; }
+            }
             if (a.HopT >= 1f)
             {
                 Pose(a, a.HopFrom, a.HopFrom, 1, 0);
                 a.Wait -= dt;
                 if (a.Wait > 0) return;
+                if (World.IsGone(Map.Hatch))
+                {
+                    Vector3 h = M.Flat(Map.HatchAt - a.HopFrom); a.HopTo = a.HopFrom + M.ClampMag(h, 1.7f); a.HopT = 0; a.HopTime = 0.36f; a.Look = M.Norm(h, a.Look);
+                    return;
+                }
                 if (a.Goal < 0 || (Route.Stops[a.Goal].Pos - a.HopFrom).Length() < 0.5f)
                 {
                     if (a.Goal >= 0 && !a.Rested) { a.Rested = true; a.Wait = Rng.Range(1.5f, 6f); if (a.FaceNext.HasValue) a.Look = M.Norm(M.Flat(a.FaceNext.Value - a.Head), a.Look); return; }

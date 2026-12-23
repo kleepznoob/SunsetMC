@@ -1,0 +1,396 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using RipDive.Core;
+using Xunit;
+using Xunit.Abstractions;
+
+public class GameTests
+{
+    const float Dt = 1f / 72f;
+    readonly ITestOutputHelper _out;
+    public GameTests(ITestOutputHelper o) { _out = o; }
+
+    static Game New(Profile p = null, uint seed = 3) => new Game(p ?? new Profile(), 500, seed);
+    static PlayerInput Idle => new PlayerInput { Pose = new ApeInput { Left = new Vector3(-0.3f, -0.2f, 0.2f), Right = new Vector3(0.3f, -0.2f, 0.2f), Look = M.Forward }, Aim = M.Forward };
+
+    static void Run(Game g, float seconds, Func<PlayerInput> input = null, Func<bool> until = null)
+    {
+        for (int i = 0; i < seconds * 72; i++) { g.Step(input == null ? Idle : input(), Dt); if (until != null && until()) return; }
+    }
+
+    /// <summary>Stands in front of a pad and pokes it with the right hand, the way a player does.</summary>
+    static void Poke(Game g, string id)
+    {
+        Pad p = g.Find(id); ApeMotor m = g.Sim.Me.Motor;
+        Vector3 stand = p.Pos + p.Normal * 0.75f; stand.Y = 0.05f;
+        g.Sim.Place(g.Sim.Me, stand, 0, Idle.Pose);
+        for (int i = 0; i < 60; i++)
+        {
+            float t = i < 20 ? 0 : i < 40 ? (i - 20) / 20f : 1;
+            Vector3 h = Vector3.Lerp(new Vector3(0.2f, -0.2f, 0) + p.Normal * -0.1f, p.Pos - m.Head - p.Normal * 0.03f, t);
+            var input = Idle; input.Pose.Right = h; input.Pose.Look = -p.Normal;
+            g.Step(input, Dt);
+        }
+        Run(g, 0.4f);
+    }
+
+    [Fact]
+    public void Touching_a_map_votes_turns_its_frame_white_and_puts_a_dot_in_it()
+    {
+        Game g = New();
+        Run(g, 1.5f);
+        Assert.All(new[] { 0, 1, 2 }, i => { Assert.Equal(PadKind.Poster, g.Find("vote" + i).Kind); Assert.False(g.Find("vote" + i).On); Assert.Empty(g.Find("vote" + i).Dots); });
+        Assert.True(g.VoteClock < 0, "nothing counts down until somebody votes");
+
+        Poke(g, "vote2");
+        Assert.True(g.Find("vote2").On);
+        Assert.Contains(Looks.Furs[0], g.Find("vote2").Dots);
+        Assert.InRange(g.VoteClock, 10f, Game.VoteTime);
+
+        Poke(g, "vote0");
+        Assert.True(g.Find("vote0").On); Assert.False(g.Find("vote2").On);
+        Assert.Contains(Looks.Furs[0], g.Find("vote0").Dots);
+        Assert.DoesNotContain(Looks.Furs[0], g.Find("vote2").Dots);
+        Run(g, 8f);
+        int votes = Enumerable.Range(0, 3).Sum(i => g.Find("vote" + i).Dots.Count), voters = g.Sim.Apes.Count(a => !a.IsDummy);
+        Assert.Equal(voters, votes);
+        _out.WriteLine($"{votes} votes: " + string.Join(" ", Enumerable.Range(0, 3).Select(i => g.Find("vote" + i).Dots.Count)));
+    }
+
+    [Fact]
+    public void The_vote_opens_the_hatch_and_drops_you_into_the_winning_map()
+    {
+        Game g = New();
+        Run(g, 1f); g.Press("vote1");
+        Run(g, 16f, until: () => g.Sim.World.IsGone(g.Sim.Map.Hatch));
+        Assert.True(g.Sim.World.IsGone(g.Sim.Map.Hatch));
+        int winner = g.Winner();
+        g.Sim.Place(g.Sim.Me, g.Sim.Map.HatchAt + M.Up, 0, Idle.Pose);
+        Run(g, 4f, until: () => g.Phase == Phase.Stage);
+        Assert.Equal(Phase.Stage, g.Phase);
+        Assert.Equal(winner, g.Stage);
+        Assert.Equal(Themes.All[winner].Name, g.Sim.Map.Name);
+        Assert.Equal(4, g.Sim.Apes.Count);
+        Assert.Single(g.Sim.Enemies);
+    }
+
+    [Fact]
+    public void Only_three_stages_exist() => Assert.Equal(3, Themes.All.Select(t => Stages.Build(t.Id).Name).Distinct().Count());
+
+    static void StartMode(Game g, Mode m, int map = 0)
+    {
+        Run(g, 0.5f); g.Press("mode" + (int)m); g.Press("vote" + map);
+        Run(g, 40f, until: () => g.Phase == Phase.Stage);
+        Assert.Equal(Phase.Stage, g.Phase); Assert.Equal(m, g.Mode);
+    }
+
+    [Fact]
+    public void A_run_goes_stage_shop_stage_and_banks_scrap_at_the_end()
+    {
+        Game g = New(); StartMode(g, Mode.DiveRun);
+        Run(g, 3f); g.Sim.Scrap = 300; g.Sim.Finish(g.Sim.Me);
+        Run(g, 8f, until: () => g.Phase == Phase.Shop);
+        Assert.Equal(Phase.Shop, g.Phase);
+        int had = g.Sim.Scrap; Assert.True(had >= 340);
+
+        Assert.Equal(4, g.Pads.Count(p => p.Id.StartsWith("up") && p.Kind == PadKind.Card));
+        g.Press("ready"); Assert.False(g.Find("ready").On);
+        g.Press("up0");
+        Assert.Single(g.Upgrades); Assert.True(g.Sim.Scrap < had);
+        g.Press("up0"); Assert.Single(g.Upgrades);
+        g.Press("curse1"); g.Press("curse2"); Assert.Single(g.Curses);
+        g.Press("vote2"); g.Press("ready");
+        Run(g, 20f, until: () => g.Phase == Phase.Stage);
+        Assert.Equal(2, g.Round);
+
+        Run(g, 3f); int carry = g.Sim.Scrap; g.Sim.Spares = 0; g.Sim.Die(g.Sim.Me, Cause.Bomb, M.Up);
+        Run(g, 8f, until: () => g.Phase == Phase.Lobby);
+        Assert.Equal(Phase.Lobby, g.Phase);
+        Assert.Equal(carry + 25, g.Me.Scrap);
+        Assert.Empty(g.Upgrades); Assert.Empty(g.Curses);
+        Assert.Equal(1, g.Me.BestRounds);
+    }
+
+    [Fact]
+    public void The_shop_forces_a_curse_on_you_if_you_stall()
+    {
+        Game g = New(); StartMode(g, Mode.DiveRun); Run(g, 3f); g.Sim.Finish(g.Sim.Me);
+        Run(g, 8f, until: () => g.Phase == Phase.Shop);
+        Run(g, 70f, until: () => g.Phase == Phase.Stage);
+        Assert.Equal(Phase.Stage, g.Phase); Assert.Single(g.Curses);
+    }
+
+    [Fact]
+    public void Scrap_buys_levels()
+    {
+        var p = new Profile { Scrap = 650 };
+        Game g = New(p);
+        g.Press("buy100"); Assert.Equal(2, p.Level); Assert.Equal(550, p.Scrap);
+        g.Press("buynext"); Assert.Equal(3, p.Level); Assert.Equal(350, p.Scrap);
+        g.Press("buyall"); Assert.Equal(4, p.Level); Assert.Equal(50, p.Xp); Assert.Equal(0, p.Scrap);
+        g.Press("buyall"); Assert.Equal(4, p.Level);
+        var rich = new Profile { Scrap = 100000000 }; rich.BuyXp(int.MaxValue); Assert.Equal(Profile.MaxLevel, rich.Level); Assert.True(rich.Scrap > 0);
+        Assert.Equal(19000, Enumerable.Range(1, 19).Sum(Profile.CostOf));
+    }
+
+    [Fact]
+    public void Quests_change_daily_pay_once_and_keep_a_streak()
+    {
+        var p = new Profile(); Quests.Roll(p, 10);
+        for (int d = 1; d < 400; d++) Assert.Equal(3, Enumerable.Range(0, 3).Select(i => Quests.Of(d, i).Stat).Distinct().Count());
+        Assert.True(Enumerable.Range(1, 30).Select(d => Quests.Of(d, 0).Text).Distinct().Count() > 2);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.Equal(0, Quests.Claim(p, i));
+            Quests.Count(p, Quests.Of(10, i).Stat, 9999);
+            Assert.True(Quests.Claim(p, i) > 0); Assert.Equal(0, Quests.Claim(p, i));
+        }
+        Assert.Equal(1, p.Streak);
+        Quests.Roll(p, 11); Assert.Equal(1, p.Streak); Assert.False(p.QuestPaid[0]);
+        Quests.Roll(p, 13); Assert.Equal(0, p.Streak);
+    }
+
+    [Fact]
+    public void Saves_survive_a_round_trip_and_junk()
+    {
+        var p = new Profile { Name = "mo=nk\ne", Level = 12, Xp = 340, Scrap = 77, Fur = 4, Hat = 2, Hats = 5, Class = ApeClass.Floater, Volume = 0.4f, Streak = 6 };
+        p.BestTimes[1] = 88.5f;
+        Profile q = Profile.Load(p.Save());
+        Assert.Equal(p.Save(), q.Save());
+        foreach (string junk in new[] { null, "", "level=-5\nxp=999999\nhat=3\nfur=99\nvol=NaN", "=\n==\nlevel=abc", "level=9999999999999" })
+        {
+            Profile j = Profile.Load(junk);
+            Assert.InRange(j.Level, 1, Profile.MaxLevel); Assert.InRange(j.Fur, 0, Looks.Furs.Length - 1); Assert.True(j.Owns(j.Hat)); Assert.True(j.Xp < Profile.CostOf(j.Level));
+            New(j);
+        }
+    }
+
+    [Fact]
+    public void Public_servers_can_be_joined_and_fill_the_lobby_with_bots()
+    {
+        Game g = New();
+        var list = Servers.List(0, 0);
+        int pick = list.FindIndex(1, s => s.Players < s.Max);
+        g.Press("server" + pick);
+        Assert.Equal(list[pick].Name, g.Server.Name); Assert.Equal(list[pick].Mode, g.Mode);
+        Assert.InRange(g.Sim.Apes.Count(a => a.IsBot && !a.IsDummy), 2, 7);
+        for (double t = 0; t < 2000; t += 7) Assert.All(Servers.List(1, t), s => Assert.InRange(s.Players, 1, s.Max));
+    }
+
+    [Fact]
+    public void Hats_cost_scrap_and_need_a_level()
+    {
+        var p = new Profile { Scrap = 1000 }; Game g = New(p);
+        g.Press("hat3"); Assert.Equal(0, p.Hat);
+        g.Press("hat1"); Assert.Equal(1, p.Hat); Assert.Equal(850, p.Scrap);
+        g.Press("hat0"); g.Press("hat1"); Assert.Equal(850, p.Scrap);
+        g.Press("class1"); Assert.Equal(ApeClass.Diver, p.Class); p.Level = 5; g.Press("class1"); Assert.Equal(ApeClass.Rusher, p.Class);
+    }
+
+    // ---------------------------------------------------------------- ripping
+
+    static PlayerInput Reach(Ape me, Vector3 left, Vector3 right, bool gl, bool gr) => new PlayerInput
+    {
+        Pose = new ApeInput { Left = left - me.Head, Right = right - me.Head, Look = me.Look }, Aim = me.Look, GripL = gl, GripR = gr
+    };
+
+    [Fact]
+    public void Grabbing_the_practice_apes_arm_and_pulling_rips_it_off_into_your_hand()
+    {
+        Game g = New(); Run(g, 0.5f);
+        Sim s = g.Sim; Ape d = s.Apes.First(a => a.IsDummy), me = s.Me;
+        s.Place(me, M.Flat(d.Head) + d.Look * 0.75f + M.Up * 0.1f, 0, Idle.Pose);
+        Vector3 rest = me.Head + new Vector3(0, -0.2f, 0);
+        Vector3 grab = d.HandL;
+        for (int i = 0; i < 20; i++) g.Step(Reach(me, rest, grab, false, false), Dt);
+        g.Step(Reach(me, rest, grab, false, true), Dt);
+        Assert.Equal(Sim.Hold.Limb, s.Holding(false));
+        bool ripped = false; float most = 0;
+        for (int i = 0; i < 40 && !ripped; i++)
+        {
+            Vector3 pull = grab + d.Look * (i * 0.025f) + M.Up * (i * 0.01f);
+            g.Step(Reach(me, rest, pull, false, true), Dt);
+            most = Math.Max(most, d.StretchL);
+            ripped = g.Events.Any(e => e.Kind == EvKind.RipArm);
+        }
+        Assert.True(ripped, "stretched " + most); Assert.True(most > 0.25f, "the arm stretches first");
+        Assert.False(d.LeftArm); Assert.True(d.Alive);
+        Assert.Equal(Sim.Hold.Gib, s.Holding(false));
+        Assert.Equal(Part.ArmL, s.Gibs.Single(x => x.HeldBy == 1).Part);
+        Run(g, 8f); Assert.True(d.LeftArm, "the dummy grows it back");
+    }
+
+    [Fact]
+    public void Your_own_torn_arm_can_be_stuck_back_on_and_you_can_move_without_it()
+    {
+        Game g = New(); Run(g, 0.5f); Sim s = g.Sim; Ape me = s.Me;
+        s.RipArm(me, true, Cause.Mitts, M.Up);
+        Assert.False(me.LeftArm); Assert.True(me.Bleed > 0);
+        Gib arm = s.Gibs.Single(x => x.Part == Part.ArmL && x.Owner == 0);
+        Run(g, 1.5f);
+        s.Place(me, M.Flat(arm.Pos) + new Vector3(0, 0.05f, -0.2f), 0, Idle.Pose);
+        for (int i = 0; i < 20; i++) g.Step(Reach(me, me.Head, arm.Pos, false, i > 10), Dt);
+        Assert.Equal(1, arm.HeldBy);
+        for (int i = 0; i < 60 && !me.LeftArm; i++) g.Step(Reach(me, me.Head, Vector3.Lerp(me.HandR, me.Shoulder(true), 0.2f), false, true), Dt);
+        Assert.True(me.LeftArm);
+    }
+
+    static Sim Arena(Mode mode = Mode.DiveRun)
+    {
+        MapDef map = Stages.Build("skies");
+        var s = new Sim(map, mode, new Mods(), 5, false);
+        s.AddPlayer("me", 0, 0, 1, ApeClass.Diver); s.Place(s.Me, map.Spawn, 0, Idle.Pose);
+        for (int i = 0; i < 40; i++) s.Step(Idle, Dt);
+        s.Events.Clear();
+        return s;
+    }
+
+    [Fact]
+    public void Diving_into_an_attack_parries_it_and_a_stunned_enemy_can_be_torn_in_half()
+    {
+        Sim s = Arena(); Ape me = s.Me;
+        s.AddFoe(Foe.Buzz); Enemy e = s.Enemies[0];
+        e.Pos = me.Chest + M.Forward * 1.5f; e.Aim = -M.Forward; e.Go(FoeState.Strike);
+        var dive = Idle; dive.Dive = true;
+        for (int i = 0; i < 20 && e.Stun <= 0; i++) s.Step(dive, Dt);
+        Assert.True(e.Stun > 5f, "parry stuns"); Assert.Equal(1, me.Parries); Assert.Equal(100, me.Hp); Assert.True(me.LeftArm && me.RightArm);
+
+        s.Place(me, s.Map.Spawn - M.Up * 0.7f, 0, Idle.Pose);
+        for (int i = 0; i < 20; i++) { e.Pos = me.Head + M.Forward * 0.5f; e.Vel = Vector3.Zero; s.Step(Idle, Dt); }
+        int scrap = s.Scrap;
+        for (int i = 0; i < 60 && !e.Gone; i++)
+        {
+            float w = 0.15f + Math.Max(0, i - 10) * 0.02f;
+            e.Pos = me.Head + M.Forward * 0.5f;
+            s.Step(Reach(me, e.Pos - M.Right * w, e.Pos + M.Right * w, i > 5, i > 5), Dt);
+        }
+        Assert.True(e.Gone); Assert.Equal(scrap + 40, s.Scrap); Assert.Contains(s.Events, x => x.Kind == EvKind.FoeRip);
+    }
+
+    [Fact]
+    public void A_missed_parry_hurts_and_buzz_takes_an_arm()
+    {
+        Sim s = Arena(); s.AddFoe(Foe.Buzz); Enemy e = s.Enemies[0];
+        e.Pos = s.Me.Chest + M.Forward * 1.5f; e.Aim = -M.Forward; e.Go(FoeState.Strike);
+        for (int i = 0; i < 20 && s.Me.Hp >= 100; i++) s.Step(Idle, Dt);
+        Assert.InRange(s.Me.Hp, 50, 70); Assert.Equal(1, s.Me.Arms); Assert.Contains(s.Gibs, g => g.Part == Part.ArmL || g.Part == Part.ArmR);
+    }
+
+    [Fact]
+    public void Dying_bursts_the_body_and_a_spare_brings_you_back_whole()
+    {
+        Sim s = Arena(); s.Hurt(s.Me, 500, Cause.Bomb, M.Up, out _);
+        Assert.False(s.Me.Alive); Assert.Equal(5, s.Gibs.Count(g => g.Owner == 0)); Assert.Equal(1, s.Spares);
+        for (int i = 0; i < 72 * 4; i++) s.Step(Idle, Dt);
+        Assert.True(s.Me.Alive && s.Me.LeftArm && s.Me.RightArm); Assert.False(s.Over);
+        s.Spares = 0; s.Me.Safe = 0; s.Hurt(s.Me, 500, Cause.Bomb, M.Up, out _); Assert.True(s.Over); Assert.False(s.Won);
+    }
+
+    [Fact]
+    public void Running_out_of_time_brings_the_whistle_and_nothing_stops_it()
+    {
+        Sim s = Arena(); s.Timer = 0.01f; s.Spares = 0;
+        for (int i = 0; i < 72 * 60 && !s.Over; i++) { var d = Idle; d.Dive = i % 20 < 10; s.Step(d, Dt); }
+        Assert.True(s.Over); Assert.Equal(Cause.Whistle, s.OverCause);
+        Assert.Contains(s.Enemies, e => e.Kind == Foe.Whistle);
+    }
+
+    [Fact]
+    public void As_the_beast_you_can_rip_arms_and_tear_apes_in_half()
+    {
+        Sim s = Arena(Mode.Hunt); s.Me.IsBeast = true; s.Timer = 100;
+        Ape v = s.AddBot("victim", 1, 0, 1, 0.5f); s.AddBot("other", 2, 0, 1, 0.5f);
+        void Close() { s.Place(s.Me, s.Map.Spawn + new Vector3(0, -0.7f, 0), 0, Idle.Pose); v.Stun = 60; v.Head = s.Me.Head + new Vector3(0, 0, 0.62f); v.Look = -M.Forward; }
+        Close();
+        for (int i = 0; i < 60 && v.Arms == 2; i++) { v.Stun = 60; v.HandL = v.Shoulder(true) + new Vector3(0, -0.2f, -0.2f); Vector3 h = v.Shoulder(true) + new Vector3(0, -0.1f, -0.1f - Math.Max(0, i - 8) * 0.03f); s.Step(Reach(s.Me, h, s.Me.Head - M.Up * 0.2f, i > 5, false), Dt); }
+        Assert.Equal(1, v.Arms); Assert.Equal(1, s.Me.Rips); Assert.InRange(v.Hp, 55, 70);
+        for (int i = 0; i < 30; i++) s.Step(Idle, Dt);
+        Close();
+        for (int i = 0; i < 60 && v.Alive; i++) { v.Stun = 60; float w = 0.05f + Math.Max(0, i - 8) * 0.025f; s.Step(Reach(s.Me, v.Chest - M.Right * w, v.Chest + M.Right * w, i > 5, i > 5), Dt); }
+        Assert.False(v.Alive); Assert.True(v.Out); Assert.Contains(s.Events, e => e.Kind == EvKind.RipHalf);
+    }
+
+    // ---------------------------------------------------------------- whole rounds
+
+    [Theory]
+    [InlineData("skies")] [InlineData("rust")] [InlineData("burn")]
+    public void Bots_can_finish_every_stage(string id)
+    {
+        MapDef map = Stages.Build(id);
+        var s = new Sim(map, Mode.LastLap, new Mods(), 11, false);
+        s.AddPlayer("me", 0, 0, 1, ApeClass.Diver); s.Place(s.Me, map.Spawn, 0, Idle.Pose);
+        for (int i = 0; i < 5; i++) s.AddBot("b" + i, i, 0, 1, i / 4f);
+        var times = new List<float>();
+        for (int i = 0; i < 72 * 200 && s.Lap == 1 && !s.Over; i++) { s.Step(Idle, Dt); foreach (Ev e in s.Events) if (e.Kind == EvKind.Finish) times.Add(s.Clock); s.Events.Clear(); }
+        _out.WriteLine(id + ": " + string.Join(" ", times.Select(t => t.ToString("0"))));
+        Assert.True(times.Count >= 4, "only " + times.Count);
+        Assert.True(s.Over && !s.Won, "standing still loses");
+        Assert.InRange(times[0], 40, 130);
+    }
+
+    [Fact]
+    public void Last_lap_ends_with_one_winner()
+    {
+        MapDef map = Stages.Build("rust");
+        var s = new Sim(map, Mode.LastLap, new Mods { Hp = 1e6f }, 4, false) { Countdown = 1 };
+        s.AddPlayer("me", 0, 0, 1, ApeClass.Diver); s.Place(s.Me, map.Spawn, 0, Idle.Pose);
+        for (int i = 0; i < 5; i++) s.AddBot("b" + i, i, 0, 1, 0.05f);
+        var pilot = new Autopilot(); int lap = 1, cuts = 0;
+        for (int i = 0; i < 72 * 700 && !s.Over; i++)
+        {
+            PlayerInput p = pilot.Step(s, Dt);
+            cuts += s.Events.Count(e => e.Kind == EvKind.Cut); s.Events.Clear();
+            if (s.Lap != lap && s.Intermission <= 0) { lap = s.Lap; pilot.Next = 1; _out.WriteLine($"lap {lap} at {s.Clock:0}, {s.Alive} left"); }
+            s.Step(p, Dt);
+        }
+        cuts += s.Events.Count(e => e.Kind == EvKind.Cut);
+        _out.WriteLine($"over {s.Over} won {s.Won} lap {s.Lap} cuts {cuts} place {s.Me.Place} clock {s.Clock:0}");
+        Assert.True(s.Over); Assert.True(cuts >= 2);
+    }
+
+    [Fact]
+    public void A_bot_beast_catches_and_rips_somebody_and_the_hunt_ends()
+    {
+        int rips = 0, ended = 0;
+        for (uint seed = 1; seed <= 6; seed++)
+        {
+            MapDef map = Stages.Build("burn");
+            var s = new Sim(map, Mode.Hunt, new Mods(), seed, false) { Timer = 130 };
+            s.AddPlayer("me", 0, 0, 1, ApeClass.Diver); s.Place(s.Me, map.Spawn, 0, Idle.Pose);
+            for (int i = 0; i < 5; i++) s.AddBot("b" + i, i, 0, 1, i / 4f);
+            s.Apes[1].IsBeast = true; s.Apes[1].LateStart = 5;
+            for (int i = 0; i < 72 * 135 && !s.Over; i++) { s.Step(Idle, Dt); rips += s.Events.Count(e => e.Kind is EvKind.RipArm or EvKind.RipHalf); s.Events.Clear(); }
+            if (s.Over) ended++;
+            Assert.True(s.Me.Out, "an ape that stands still gets eaten");
+        }
+        Assert.Equal(6, ended); Assert.True(rips >= 12, "rips " + rips);
+    }
+
+    [Theory]
+    [InlineData(Mode.DiveRun)] [InlineData(Mode.LastLap)] [InlineData(Mode.Hunt)] [InlineData(Mode.Daily)]
+    public void Ten_minutes_of_flailing_never_breaks_anything(Mode mode)
+    {
+        Game g = New(new Profile { Scrap = 5000, Level = 12 }, 21); var r = new Random(4);
+        Vector3 V(float s) => new Vector3((float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1, (float)r.NextDouble() * 2 - 1) * s;
+        Vector3 l = V(1), rr = V(1); int stages = 0, rooms = g.RoomNumber;
+        StartMode(g, mode, 1);
+        for (int i = 0; i < 72 * 600; i++)
+        {
+            if (i % 9 == 0) { l = V(1.1f); rr = V(1.1f); }
+            var p = new PlayerInput { Pose = new ApeInput { Left = Vector3.Lerp(l, rr, (i % 9) / 9f), Right = Vector3.Lerp(rr, l, (i % 9) / 9f), Look = V(1), Super = r.Next(5) == 0 }, Aim = V(1), Dive = r.Next(20) == 0, GripL = r.Next(8) != 0, GripR = r.Next(8) != 0, Super = r.Next(5) == 0 };
+            g.Step(p, Dt);
+            if (g.RoomNumber != rooms) { rooms = g.RoomNumber; if (g.Phase == Phase.Stage) stages++; }
+            if (g.Phase == Phase.Stage && r.Next(6000) == 0) g.Sim.Finish(g.Sim.Me);
+            if (g.Phase == Phase.Lobby && g.VoteClock < 0 && r.Next(300) == 0) g.Press("vote" + r.Next(3));
+            if (g.Phase != Phase.Stage && r.Next(200) == 0) g.Press(g.Pads[r.Next(g.Pads.Count)].Id);
+            foreach (Ape a in g.Sim.Apes) Assert.True(M.Finite(a.Head) && M.Finite(a.HandL) && M.Finite(a.HandR) && M.Finite(a.Vel) && M.Finite(a.Hp), $"{a.Name} broke at step {i}");
+            foreach (Enemy e in g.Sim.Enemies) Assert.True(M.Finite(e.Pos), e.Kind + " broke");
+            Assert.InRange(g.Sim.Gibs.Count, 0, 140); Assert.InRange(g.Fade, 0f, 1f);
+        }
+        _out.WriteLine($"{mode}: {stages} stages, bank {g.Me.Scrap}, level {g.Me.Level}");
+        Assert.True(stages >= 1);
+        Assert.Equal(g.Me.Save(), Profile.Load(g.Me.Save()).Save());
+    }
+}

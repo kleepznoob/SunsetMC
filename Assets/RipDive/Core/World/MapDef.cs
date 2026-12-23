@@ -43,6 +43,10 @@ namespace RipDive.Core
         /// <summary>Which section each group of blocks belongs to.</summary>
         public readonly List<int> GroupChunk = new List<int> { -1 };
         public float Length;
+        /// <summary>Rooms only: the block group that opens under your feet, and where it is.</summary>
+        public int Hatch;
+        public Vector3 HatchAt;
+        public float HatchHalf;
 
         public void Measure()
         {
