@@ -116,9 +116,9 @@ namespace RipDive.Core
             Head = head;
             Velocity = Vector3.Zero;
             _moveCount = 0;
-            Quaternion q = M.Yaw(yaw);
-            Left = new HandState { Pos = Clamp(Rig + M.Rotate(q, input.Left)), Shape = -1 };
-            Right = new HandState { Pos = Clamp(Rig + M.Rotate(q, input.Right)), Shape = -1 };
+            // Hands start at the head, which is always in the open, and reach out from there. Starting them where the
+            // controllers are could leave them under the floor.
+            Left = Right = new HandState { Pos = head, Shape = -1 };
             _last = input;
             _placed = true;
             OnGround = false;

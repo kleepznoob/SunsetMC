@@ -63,15 +63,20 @@ namespace RipDive.Core
 
         private void Enter(Phase phase, Sim sim)
         {
+            _pose = Sim?.RealPose ?? default; _rigYaw = Sim?.Me.Motor.RigYaw ?? 0;
             Phase = phase; Sim = sim; RoomNumber++;
             _hatchOpen = -1; _over = -1; Fade = 1f; _padWait = 0.6f;
             Pads.Clear(); Gore.Clear();
         }
 
+        private ApeInput _pose;
+        private float _rigYaw;
+
         private Ape Join(Sim s)
         {
             Ape a = s.AddPlayer(Me.Name, Me.Fur, Me.Hat, Me.Level, Me.Class);
-            s.Place(a, s.Map.Spawn, s.Map.SpawnYaw, default);
+            s.RealPose = _pose; a.Motor.RigYaw = _rigYaw;
+            s.Place(a, s.Map.Spawn, s.Map.SpawnYaw);
             return a;
         }
 

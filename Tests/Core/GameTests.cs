@@ -475,4 +475,28 @@ public class GameTests
         foreach (Theme t in Themes.All) foreach (MapPiece p in MapMesher.Build(Stages.Build(t.Id))) Check(t.Id, p.Mesh);
         foreach (MapDef d in new[] { Rooms.Lobby(), Rooms.ShopRoom() }) foreach (MapPiece p in MapMesher.Build(d)) Check(d.Name, p.Mesh);
     }
+
+    [Fact]
+    public void Respawning_ignores_where_you_stand_in_your_real_room_and_faces_you_down_the_track()
+    {
+        Game g = New(); Vector3 off = new Vector3(0.9f, 1.55f, -0.7f); const float real = 120f;
+        PlayerInput Real()
+        {
+            // A headset only knows the play space: 0.9 m off centre, turned 120 degrees.
+            Quaternion q = M.Yaw(real); float world = real + g.Sim.Me.Motor.RigYaw;
+            return new PlayerInput { Pose = new ApeInput { Head = off, Left = off + M.Rotate(q, new Vector3(-0.3f, -0.2f, 0.2f)), Right = off + M.Rotate(q, new Vector3(0.3f, -0.2f, 0.2f)), Look = M.Rotate(M.Yaw(world), M.Forward) }, Aim = M.Forward };
+        }
+        void Check(string when)
+        {
+            Vector3 at = g.Sim.Me.Head; g.Step(Real(), Dt); Ape me = g.Sim.Me;
+            Assert.True((me.Head - at).Length() < 0.15f, when + ": thrown " + (me.Head - at).Length() + " m by the first frame");
+            Assert.True(Math.Abs(M.Wrap(M.YawOf(me.Look) - g.Sim.Map.SpawnYaw)) < 1f, when + ": facing " + M.YawOf(me.Look));
+        }
+        Run(g, 0.5f, Real);
+        g.Press("mode0"); g.Press("vote0"); Run(g, 60, Real, () => g.Phase == Phase.Stage);
+        Assert.Equal(Phase.Stage, g.Phase); Check("new stage");
+        Run(g, 4, Real); g.Sim.Me.Motor.Teleport(new Vector3(40, g.Sim.Map.WaterY + 0.2f, 0), g.Sim.Me.Motor.RigYaw, Real().Pose);
+        bool back = false; Run(g, 2, Real, () => back = g.Events.Any(e => e.Kind == EvKind.Respawn && e.Ape == 0));
+        Assert.True(back); Check("after a fall");
+    }
 }

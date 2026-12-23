@@ -80,6 +80,19 @@ namespace RipDive.Core
             return a;
         }
 
+        /// <summary>The player's last real pose. Respawns need it: nobody stands dead centre facing forward in their own room.</summary>
+        public ApeInput RealPose;
+
+        /// <summary>Stands an ape somewhere, looking along yaw no matter which way the player faces in real life.</summary>
+        public void Place(Ape a, Vector3 feet, float yaw)
+        {
+            if (a.Motor == null || a != Me) { Place(a, feet, yaw, default); return; }
+            float turned = M.Flat(RealPose.Look).LengthSquared() > 0.01f ? M.YawOf(M.Flat(RealPose.Look)) - a.Motor.RigYaw : 0;
+            Place(a, feet, M.Wrap(yaw - turned), RealPose);
+            a.Look = M.Rotate(M.Yaw(yaw), M.Forward);
+            RealPose.Look = a.Look;
+        }
+
         public void Place(Ape a, Vector3 feet, float yaw, ApeInput pose)
         {
             Vector3 head = feet + M.Up * (ApeMotor.RestHeight + 0.12f);
@@ -139,7 +152,7 @@ namespace RipDive.Core
             m.LeftOn = a.LeftArm; m.RightOn = a.RightArm;
             m.Frozen = !a.Alive || a.Finished || a.Out || (!live && !Safe) || a.LateStart > 0;
 
-            ApeInput pose = input.Pose;
+            ApeInput pose = RealPose = input.Pose;
             bool super = input.Super && a.Stamina >= SuperCost && a.Shock <= 0;
             pose.Super = super;
             m.Step(pose, dt, Time);
@@ -222,7 +235,7 @@ namespace RipDive.Core
             float along = Map.Progress(a.Head + M.Down * ApeMotor.RestHeight, out float stray);
             if (stray < 6f) { a.Distance = along; }
             if (!Safe && Map.HasWater && a.Head.Y < Map.WaterY + 0.3f && !a.IsBot) Splash(a);
-            if (Safe && a.Head.Y < -20f) Place(a, Map.Spawn, Map.SpawnYaw, default);
+            if (Safe && a.Head.Y < -20f) Place(a, Map.Spawn, Map.SpawnYaw);
 
             // Remember the last section you stood on.
             if (a.Motor != null && !Safe && (a.Motor.OnGround || a.Motor.Touching) && stray < 5f)
@@ -263,7 +276,7 @@ namespace RipDive.Core
             {
                 Vector3 face = M.Flat(next - p);
                 float yaw = face.LengthSquared() > 0.01f ? M.YawOf(face) : a.Motor.RigYaw;
-                Place(a, p, yaw, default);
+                Place(a, p, yaw);
             }
             else { a.Stop = stop; a.HopT = 1; a.Wait = 0.3f; a.Falling = false; a.Head = p + M.Up * 0.8f; a.HopFrom = p; }
             a.Safe = 1.5f;
@@ -359,7 +372,7 @@ namespace RipDive.Core
         {
             a.Alive = true; a.LeftArm = a.RightArm = true; a.Hp = Mods.Hp; a.Stamina = Mods.Stamina; a.Bleed = 0;
             if (a.IsDummy) return;
-            if (Safe) { Place(a, Map.Spawn, Map.SpawnYaw, default); Say(EvKind.Respawn, a.Head, a.Id); a.Safe = 1; }
+            if (Safe) { Place(a, Map.Spawn, Map.SpawnYaw); Say(EvKind.Respawn, a.Head, a.Id); a.Safe = 1; }
             else BackToSection(a);
             a.Safe = 2.5f;
             // The Whistle does not wait at the respawn point.

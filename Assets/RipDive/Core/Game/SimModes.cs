@@ -51,7 +51,7 @@ namespace RipDive.Core
             for (int i = 0; i < Taken.Length; i++) if (Map.Spots[i].Kind == SpotKind.Scrap || Map.Spots[i].Kind == SpotKind.ScrapBag) Taken[i] = false;
             Me.Chunk = 0; Me.Distance = 0; Front = 0; FrontAt = -1; _lapClock = 0;
             Timer += TimeLimit * 0.8f;
-            Place(Me, Map.Spawn, Map.SpawnYaw, default);
+            Place(Me, Map.Spawn, Map.SpawnYaw);
             Me.Safe = 2f;
             Say(EvKind.Go, Me.Head, 0, Lap);
         }
@@ -131,7 +131,7 @@ namespace RipDive.Core
                 Ape a = Apes[i];
                 if (a.Out) continue;
                 a.Finished = false; a.Alive = true; a.LeftArm = a.RightArm = true; a.Hp = Mods.Hp; a.Stamina = Mods.Stamina; a.Chunk = 0; a.Distance = 0; a.Bleed = 0; a.Falling = false;
-                if (a.Motor != null) Place(a, Map.Spawn, Map.SpawnYaw, default);
+                if (a.Motor != null) Place(a, Map.Spawn, Map.SpawnYaw);
                 else { a.Stop = 0; a.HopT = 1; a.Wait = Rng.Range(0, 0.6f); a.HopFrom = Route.At(0, Time); a.Head = a.HopFrom + M.Up * 0.8f; }
                 a.Safe = 2f;
             }

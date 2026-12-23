@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><style>@font-face{font-family:Marker;src:url(../../Assets/RipDive/Resources/Fonts/PermanentMarker.ttf)}</style><body><script type="module">
-import {atlas,sky,water} from './atlas.js';import {foe,icon,logo,FOES,ICONS} from './figures.js';
+import {atlas,sky,water} from './atlas.js';import {foe,icon,logo,fx,FOES,ICONS} from './figures.js';
 await document.fonts.load('40px Marker');
 const J={};const T={skies:0x1c6fe0,rust:0x5a1318,burn:0xd9531f};
-for(const k of ['skies','rust','burn','base']){J['atlas_'+k]=c=>atlas(c,k);J['sky_'+k]=c=>sky(c,k)}for(const k in T)J['water_'+k]=c=>water(c,T[k]);for(const k in FOES)J['foe_'+k]=c=>foe(c,k);for(const k in ICONS)J['Icons/'+k]=c=>icon(c,k);J.logo=logo;
+for(const k of ['skies','rust','burn','base']){J['atlas_'+k]=c=>atlas(c,k);J['sky_'+k]=c=>sky(c,k)}for(const k in T)J['water_'+k]=c=>water(c,T[k]);for(const k in FOES)J['foe_'+k]=c=>foe(c,k);for(const k in ICONS)J['Icons/'+k]=c=>icon(c,k);J.logo=logo;J.fx=fx;
 window.jobs=Object.keys(J);window.paint=k=>{const c=document.createElement('canvas');J[k](c);return c.toDataURL(k.startsWith('sky')?'image/jpeg':'image/png',.93)};
 </script></body>
