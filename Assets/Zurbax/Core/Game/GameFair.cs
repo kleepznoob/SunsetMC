@@ -29,7 +29,7 @@ namespace Zurbax.Core
         private void Judge(float dt)
         {
             if (_voided) return;
-            Ref.Watch(Sim, Sim.Me, dt);
+            if (!Helped) Ref.Watch(Sim, Sim.Me, dt); else Ref.Clear();
             _audit -= dt;
             if (_audit <= 0)
             {

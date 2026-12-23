@@ -39,11 +39,12 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 - **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 22 curses, 12 enemies, 3 classes.
 - **Every enemy has one trick:** Cubey splits in three, Disc comes back, Shreddy digs under you, Marsh spits goo, Bomby throws bombs, Corrupt takes arms, Toasty shoots toast you can catch and eat, Lootie looks like scrap and steals yours, Magno pulls you in, Ticky puts you back 3 seconds, Bulby blinds you if you look, Boxy only moves when you do not look.
 - **Your ape:** drawn fur in 10 colours, 11 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
-- **Your name** floats over your head in pixel letters. Type it on the keys next to the mirror.
-- **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. The microphone is only used for how loud and how deep the sound is. Nothing is recorded, saved or sent. The switch is on the settings board.
+- **Your name** floats over your head in pixel letters. Type it on the computer.
+- **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. The microphone is only used for how loud and how deep the sound is. Nothing is recorded, saved or sent. The switch is on the computer.
 - **The lobby** is something to play in: a tree and blocks to climb, monkey bars, a slide, tyres and ropes, a moving platform, trampolines, a hoop with a bin of loose heads and arms to throw at it, a timed gong run, a mirror, and high fives.
-- **Gore:** red, confetti or off, on the settings board.
+- **Gore:** red, confetti or off, on the computer.
 - **Voices are not sent.** There is no voice chat yet, so for now you see your own mouth in the mirror.
+- **The computer** stands next to the mirror. SERVER: type a code and join it, or go to a random server. A code nobody uses yet makes a private room. COLOR: 21 colours, all free. NAME: type yours. SETTINGS: turning, gore, tunnel vision, volume, music, talking mouth. There is a keyboard on the desk to hit.
 - **Public servers are a mock.** The list, player counts and ping are made up and the other apes are bots. `Servers.cs` and the bots in `SimBots.cs` are what real networking would replace.
 
 ## Anti-cheat
@@ -55,6 +56,15 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 **On disk.** Saves are signed, with a backup. An edited save is refused and the last good one comes back. The refused file is kept next to it as `zurbax.txt.refused`.
 
 **To switch on the repack check:** make a development build signed with your own key, find the line `this copy is signed with` in the log, and paste that value into `Signer` in `Integrity.cs`. Until then a re-signed copy of the game is not noticed.
+
+**The owner menu.** There is a small button on the right side of the computer. It asks for the owner's password. Set one in the Unity editor with **ZURBAX > Set the owner password**, then build the game again. Only a salted fingerprint of it goes into the project (`Resources/owner.txt`). With no password set, the button opens the menu in the editor and does nothing in a build. Once open, X on the left hand (M on a keyboard) hangs the menu in front of you, also in a stage:
+
+- ME: fly (hold the dive trigger and point), fast, never hurt, heal, +500 scrap.
+- APES: kick, freeze, bring here, go to.
+- WORLD: low gravity, stop the clock, lights out, no enemies, win the stage, back to lobby.
+- ENEMIES: drop any of the twelve in front of you.
+
+A run with powers in it is worth nothing: no scrap, no records, no quests. For now the other apes are bots. When there are real servers, the server has to check who the owner is before it lets anybody be kicked.
 
 **What it cannot do.** All of this runs on the player's own headset, so somebody who takes the game apart can cut it out, and good root hiders can hide. It stops ready-made cheats, not experts. Before going online for real, a server has to decide scores, scrap and ripping. `Referee.cs` has no Unity in it, so the same code can run there. Meta's Platform SDK also offers a server-side check of the headset and the app, which is stronger than anything the game can do alone.
 
@@ -75,7 +85,7 @@ After adding files under `Assets` without Unity, run `python3 Tools/Unity/meta.p
     dotnet Tools/Preview/bin/Release/net8.0/Preview.dll Tools/out/gore gore
     node Tools/Preview/shot.js Tools/out/gore 1100 620
 
-Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who ape mouth clothes names foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
+Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who ape mouth clothes names computer foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
 
 `node Tools/Art/render.js Assets/Zurbax/Resources/Art atlas_ape` draws the fur and the cloth patterns again. `dotnet run --project Tools/Export -- <folder>` writes the ape, hats and outfits as OBJ files.
 

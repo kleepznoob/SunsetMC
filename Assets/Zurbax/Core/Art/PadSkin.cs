@@ -44,7 +44,7 @@ namespace Zurbax.Core
         public static int Stamp(Pad p)
         {
             var h = new HashCode();
-            h.Add(p.Title); h.Add(p.Body); h.Add(p.Kind == PadKind.Keys && p.Flash > 0); h.Add(p.Foot); h.Add(p.Image); h.Add(p.Tint); h.Add(p.On); h.Add(p.Off);
+            h.Add(p.Title); h.Add(p.Body); h.Add(p.Kind == PadKind.Keys && p.Flash > 0); h.Add(p.Foot); h.Add(p.Image); h.Add(p.Tint); h.Add(p.On); h.Add(p.Off); h.Add(p.W);
             foreach (int d in p.Dots) h.Add(d);
             return h.ToHashCode();
         }
@@ -60,6 +60,8 @@ namespace Zurbax.Core
                 case PadKind.Swatch: Swatch(f, p); break;
                 case PadKind.Gong: Gong(f, p); break;
                 case PadKind.Keys: Keys(f, p); break;
+                case PadKind.Screen: Screen(f, p); break;
+                case PadKind.Row: Row(f, p); break;
                 default: Plain(f, p); break;
             }
             return f;
@@ -152,30 +154,60 @@ namespace Zurbax.Core
             if (two) f.Texts.Add(new PadText { Text = p.Body, At = new Vector2(0, -p.H * 0.24f), Box = new Vector2(p.W, p.H * 0.4f), Size = p.H * 0.22f, Color = ink });
         }
 
-        /// <summary>A keyboard. On top is your name, dot by dot, the way it hangs over your head.</summary>
+        /// <summary>A keyboard.</summary>
         private static void Keys(PadFace f, Pad p)
         {
-            int seed = Seed(p); float top = p.H * 0.5f;
+            int seed = Seed(p);
             Slab(f.Mesh, 0, 0, p.W, p.H, 0, p.Tint, seed, true); Slab(f.Mesh, 0, 0, p.W - 0.07f, p.H - 0.07f, -0.006f, Board, seed + 1, false);
-            Slab(f.Mesh, 0, top - Pad.KeyTop * 0.5f - 0.01f, p.W - 0.13f, Pad.KeyTop - 0.09f, -0.010f, 0x0C0B0E, seed + 2, false);
-            float dot = Math.Min(0.021f, (p.W - 0.24f) / (Math.Max(1, p.Title.Length) * Ascii.W)), x0 = -(p.Title.Length * Ascii.W - 1) * dot * 0.5f, y0 = top - Pad.KeyTop * 0.5f - 0.01f + dot * 3.5f; Vector3 white = Vector3.One;
-            for (int i = 0; i < p.Title.Length; i++)
-                for (int r = 0; r < 7; r++)
-                    for (int c = 0; c < 5; c++)
-                    {
-                        if (!Ascii.Dot(p.Title[i], c, r)) continue;
-                        int n = 1; while (Ascii.Dot(p.Title[i], c + n, r)) n++;
-                        float l = x0 + (i * Ascii.W + c) * dot, t = y0 - r * dot, z = -0.016f;
-                        int a = f.Mesh.Vert(new Vector3(l, t, z), white), b = f.Mesh.Vert(new Vector3(l + n * dot, t, z), white), d = f.Mesh.Vert(new Vector3(l + n * dot, t - dot, z), white), e = f.Mesh.Vert(new Vector3(l, t - dot, z), white);
-                        f.Mesh.Quad(a, b, d, e); c += n;
-                    }
             for (int i = 0; i < Pad.Keys.Length; i++)
             {
                 char k = Pad.Keys[i]; int wide = i + 1 < Pad.Keys.Length && Pad.Keys[i + 1] == k ? 2 : 1; if (i > 0 && Pad.Keys[i - 1] == k) continue;
                 Vector2 at = p.KeyAt(i % Pad.KeyCols, i / Pad.KeyCols); at.X += (wide - 1) * p.KeyW * 0.5f; bool hot = p.Flash > 0 && p.Body.Length > 0 && p.Body[0] == k;
-                Slab(f.Mesh, at.X, at.Y, p.KeyW * wide - 0.028f, p.KeyH - 0.028f, -0.012f, hot ? White : k == '<' ? 0xE23B3B : 0x3A3742, seed + 3 + i, false);
-                f.Texts.Add(new PadText { Text = k == '<' ? "RUB OUT" : k == ' ' ? "SPACE" : k.ToString(), At = at, Box = new Vector2(p.KeyW * wide, p.KeyH), Size = wide > 1 ? 0.1f : 0.17f, Color = hot ? 0 : White, Fat = true });
+                Slab(f.Mesh, at.X, at.Y, p.KeyW * wide - 0.028f, p.KeyH - 0.028f, -0.012f, hot ? White : k == '<' ? 0xE23B3B : k == '>' ? 0x5DBB3F : 0x3A3742, seed + 3 + i, false);
+                float dot = wide > 1 ? 0.0072f : 0.015f; Dots(f.Mesh, k == '<' ? "RUB OUT" : k == '>' ? "ENTER" : k == ' ' ? "SPACE" : k.ToString(), at.X, at.Y + dot * 3.5f, dot, p.KeyW * wide - 0.06f, hot || wide > 1 && k != ' ' ? 0x0D1017 : White, 0, -0.018f);
             }
+        }
+
+        /// <summary>The front of a computer: dark glass and letters made of dots.</summary>
+        private static void Screen(PadFace f, Pad p)
+        {
+            int seed = Seed(p); float l = -p.W * 0.5f + 0.1f, w = p.W - 0.2f, y = p.H * 0.5f - 0.09f;
+            Slab(f.Mesh, 0, 0, p.W, p.H, 0, 0x26232C, seed, true); Slab(f.Mesh, 0, 0, p.W - 0.09f, p.H - 0.09f, -0.004f, 0x0D1017, seed + 1, false);
+            Dots(f.Mesh, p.Title, l, y, 0.0125f, w, p.Tint, -1); Bar(f.Mesh, l, y - 0.11f, w, 0.008f, p.Tint); y -= 0.17f;
+            if (p.Body != "") foreach (string line in p.Body.Split('\n')) { Dots(f.Mesh, line, l, y, 0.0098f, w, White, -1); y -= 0.112f; }
+            if (p.Foot != "") Dots(f.Mesh, p.Foot, l, y - 0.03f, 0.02f, w, p.Tint, -1);
+        }
+
+        /// <summary>Something to touch on a screen: a line with a word at each end, or a button with one in the middle.</summary>
+        private static void Row(PadFace f, Pad p)
+        {
+            int face = p.On ? White : p.Off ? 0x1A1D26 : p.Tint, ink = p.On ? 0x0D1017 : p.Off ? 0x5B6070 : Bright(p.Tint) > 0.3f ? 0x0D1017 : White; float dot = Math.Min(p.Letter, p.H * 0.6f / 7), w = p.W - 0.05f;
+            // The ones on the case are real buttons that stick out. The rest is only on the screen.
+            if (p.H > 0.18f) Slab(f.Mesh, 0, 0, p.W, p.H, 0, face, Seed(p), true); else Bar(f.Mesh, -p.W * 0.5f, p.H * 0.5f, p.W, p.H, 0x0D1017, 0); if (p.H <= 0.18f) Bar(f.Mesh, -p.W * 0.5f + 0.006f, p.H * 0.5f - 0.006f, p.W - 0.012f, p.H - 0.012f, face, -0.003f);
+            float y = dot * 3.5f;
+            if (p.Body == "") { Dots(f.Mesh, p.Title, 0, y, dot, w, ink, 0); return; }
+            Dots(f.Mesh, p.Title, -w * 0.5f, y, dot, w * 0.6f, ink, -1); Dots(f.Mesh, p.Body, w * 0.5f, y, dot, w * 0.38f, p.Off || p.On ? ink : 0xFFC21A, 1);
+        }
+
+        private static void Bar(MeshData o, float left, float top, float w, float h, int hex, float z = -0.008f)
+        {
+            Vector3 c = MeshData.Rgb(hex);
+            int a = o.Vert(new Vector3(left, top, z), c); o.Vert(new Vector3(left + w, top, z), c); o.Vert(new Vector3(left + w, top - h, z), c); o.Vert(new Vector3(left, top - h, z), c); o.Quad(a, a + 1, a + 2, a + 3);
+        }
+
+        /// <summary>Writes a line dot by dot, smaller if it would not fit. "x" is its left end, its middle or its right end.</summary>
+        private static void Dots(MeshData o, string text, float x, float top, float dot, float room, int hex, int align, float z = -0.008f)
+        {
+            if (text.Length == 0) return;
+            float small = Math.Min(dot, room / (text.Length * Ascii.W - 1)), wide = (text.Length * Ascii.W - 1) * small; top -= (dot - small) * 3.5f; x -= align < 0 ? 0 : align > 0 ? wide : wide * 0.5f;
+            for (int i = 0; i < text.Length; i++)
+                for (int r = 0; r < 7; r++)
+                    for (int c = 0; c < 5; c++)
+                    {
+                        if (!Ascii.Dot(text[i], c, r)) continue;
+                        int n = 1; while (Ascii.Dot(text[i], c + n, r)) n++;
+                        Bar(o, x + (i * Ascii.W + c) * small, top - r * small, n * small, small, hex, z); c += n;
+                    }
         }
 
         private static void Swatch(PadFace f, Pad p)

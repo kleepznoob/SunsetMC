@@ -24,6 +24,10 @@ namespace Zurbax.Core
     {
         public static readonly Wall VoteWall = new Wall(0, 12.84f, 180), Games = new Wall(-7.7f, 8.3f, 135), ServersWall = new Wall(7.7f, 8.3f, 225),
             QuestWall = new Wall(10.99f, 3.0f, -90), LevelWall = new Wall(10.99f, -1.0f, -90), Wardrobe = new Wall(0, -8.99f, 0), CourtWall = new Wall(-18.2f, 5.42f, 180);
+        /// <summary>Front of the computer in the lobby, the middle of its keyboard, and the side of it with the button.</summary>
+        public static readonly Wall Screen = new Wall(3.95f, -8.26f, 0), Button = new Wall(2.74f, -8.68f, -90);
+        public static readonly Vector3 KeysAt = new Vector3(3.95f, 0.35f, -7.79f);
+        public const float KeysWide = 2.2f, KeysHigh = 0.9f, KeysTilt = 56f;
         /// <summary>Glass of the mirror. Behind it is a real little room where your twin lives.</summary>
         public const float MirrorZ = -9.12f, MirrorWide = 1.75f, MirrorDeep = 3.1f, LoftY = 3.5f;
         /// <summary>Middle of the hoop.</summary>
@@ -38,7 +42,7 @@ namespace Zurbax.Core
             var b = new MapBuilder(map);
             Floor(b, -11, 11, -9, 13, 7.4f, 1.7f, Mat.Tile);
             map.Spawn = new Vector3(0, 0, -1.2f); map.SpawnYaw = 0;
-            Hall(b); North(b); Panels(b); Loft(b); Mirror(b); Court(b); Outside(b); Playground(b);
+            Hall(b); North(b); Panels(b); Loft(b); Mirror(b); Computer(b); Court(b); Outside(b); Playground(b);
             map.Spots.Add(new Spot { Kind = SpotKind.Hoop, Pos = Hoop, Dir = M.Right, Size = 0.46f });
             foreach (Vector3 p in Walks) b.Path(p.X, p.Y, p.Z);
             map.Measure();
@@ -49,7 +53,7 @@ namespace Zurbax.Core
         private static readonly Vector3[] Walks =
         {
             new Vector3(0, 0, -1.2f), new Vector3(0, 0, 3.4f), new Vector3(-3.0f, 0, 5.0f), new Vector3(-3.2f, 0, 9.4f), new Vector3(-2.8f, 0, 11.3f), new Vector3(0, 0, 11.4f), new Vector3(2.8f, 0, 11.3f), new Vector3(3.2f, 0, 9.4f), new Vector3(3.0f, 0, 5.0f),
-            new Vector3(3.4f, 0, 1.8f), new Vector3(4.6f, 0, 0.2f), new Vector3(8.7f, 0, -0.6f), new Vector3(8.6f, 0, -6.4f), new Vector3(5.4f, 0, -7.0f), new Vector3(1.0f, 0, -7.2f), new Vector3(-1.0f, 0, -6.4f), new Vector3(-4.0f, 0, -7.1f), new Vector3(-7.4f, 0, -7.0f),
+            new Vector3(3.4f, 0, 1.8f), new Vector3(4.6f, 0, 0.2f), new Vector3(8.7f, 0, -0.6f), new Vector3(8.6f, 0, -6.4f), new Vector3(6.2f, 0, -6.2f), new Vector3(3.9f, 0, -6.4f), new Vector3(1.0f, 0, -7.0f), new Vector3(-1.0f, 0, -6.4f), new Vector3(-4.0f, 0, -7.1f), new Vector3(-7.4f, 0, -7.0f),
             new Vector3(-7.4f, 0, -3.2f), new Vector3(-9.9f, 0, 0.4f), new Vector3(-12.6f, 0, 0.4f), new Vector3(-17.4f, 0, 0.4f), new Vector3(-15.8f, 0, 4.2f), new Vector3(-12.6f, 0, 2.4f), new Vector3(-9.0f, 0, 3.0f), new Vector3(-6.0f, 0, 5.4f), new Vector3(-3.6f, 0, 1.6f),
             new Vector3(-8.0f, LoftY, -6.6f), new Vector3(-4.0f, LoftY, -5.9f), new Vector3(1.0f, LoftY, -5.9f), new Vector3(6.3f, LoftY, -6.3f)
         };
@@ -104,7 +108,7 @@ namespace Zurbax.Core
             // Dark plates behind the boards on the solid walls, and a post for the first gong.
             void Plate(Wall w, float right, float up, float wide, float high) { Vector3 c = w.On(right, up, 0.01f); b.Box(c.X, c.Y, c.Z, wide, high, 0.08f, Mat.Dark, ShapeFlags.Decor, w.Yaw); }
             Plate(QuestWall, 0, 1.6f, 3.8f, 2.7f); Plate(LevelWall, 0, 1.6f, 3.5f, 2.7f);
-            Plate(Wardrobe, 3.98f, 1.35f, 3.87f, 2.4f); Plate(Wardrobe, 7.42f, 1.35f, 2.95f, 2.4f); Plate(Wardrobe, 9.85f, 1.2f, 1.66f, 2.3f); Plate(Wardrobe, -5.95f, 1.35f, 3.7f, 2.1f); Plate(Wardrobe, -8.85f, 1.17f, 1.8f, 2.25f);
+            Plate(Wardrobe, 4.3f, 1.35f, 3.87f, 2.4f); Plate(Wardrobe, 8.35f, 1.35f, 2.95f, 2.4f); Plate(Wardrobe, -8.0f, 1.35f, 3.7f, 2.1f);
             Vector3 g = Gongs[0].On(0, 0, -0.16f); b.Cyl(g.X, 1.4f, g.Z, 0.1f, 2.8f, Mat.Red); b.Cyl(g.X, 0.06f, g.Z, 0.4f, 0.12f, Mat.Dark);
             foreach (int i in new[] { 1, 2, 3, 4 }) { Vector3 p = Gongs[i].On(0, GongY[i], -0.02f); b.Box(p.X, p.Y, p.Z, 0.3f, 1.3f, 0.12f, Mat.Red, ShapeFlags.None, Gongs[i].Yaw); }
         }
@@ -134,6 +138,16 @@ namespace Zurbax.Core
             b.Box(0, 2.78f, -8.95f, 3.7f, 0.24f, 0.2f, Mat.Wood); b.Box(-1.74f, 1.35f, -8.95f, 0.24f, 2.7f, 0.2f, Mat.Wood); b.Box(1.74f, 1.35f, -8.95f, 0.24f, 2.7f, 0.2f, Mat.Wood);
             for (int i = 0; i < 7; i++) b.Ball(-1.5f + i * 0.5f, 2.78f, -8.82f, 0.07f, Mat.Glow, ShapeFlags.Decor);
             for (int i = 0; i < 5; i++) for (int s = -1; s <= 1; s += 2) b.Ball(s * 1.74f, 0.5f + i * 0.48f, -8.82f, 0.07f, Mat.Glow, ShapeFlags.Decor);
+        }
+
+        /// <summary>A fat old monitor on a low desk, with the keyboard leaning against the front of it so nobody has to stand up to see the screen.</summary>
+        private static void Computer(MapBuilder b)
+        {
+            float x = Screen.At.X, z = Screen.At.Z;
+            b.Slab(x, 0.58f, -8.59f, 2.9f, 0.58f, 0.78f, Mat.Wood); b.Box(x, 1.245f, z - 0.36f, 2.38f, 1.29f, 0.7f, Mat.White); b.Box(x, 1.2f, z - 0.36f, 2.42f, 0.1f, 0.5f, Mat.Dark, ShapeFlags.Decor);
+            // The keyboard leans on a block. Its face is what the fingers land on.
+            Vector3 n = M.Rotate(M.Euler(-KeysTilt, 0, 0), M.Forward), k = KeysAt - n * 0.06f;
+            b.Box(k.X, k.Y, k.Z, KeysWide + 0.06f, KeysHigh + 0.05f, 0.1f, Mat.Dark, ShapeFlags.None, 0, -KeysTilt);
         }
 
         /// <summary>Outside: a wooden court over nothing at all. Practice apes on one side, the hoop at the far end.</summary>

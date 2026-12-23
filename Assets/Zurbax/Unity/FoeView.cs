@@ -89,28 +89,34 @@ namespace Zurbax.View
     /// <summary>Everything on the walls: the vote wall, modes, levels, quests, shop and settings boards.</summary>
     public sealed class PadView
     {
-        private sealed class Face { public GameObject Object, Picture; public Mesh Mesh, Card; public Letters Text; public int Stamp; public Pad Pad; public bool Drawn; }
+        private sealed class Face { public GameObject Object, Picture; public Mesh Mesh, Card; public Letters Text; public int Stamp; public Pad Pad; public bool Drawn; public System.Numerics.Vector3 At; public float Yaw = float.NaN; }
 
         private readonly List<Face> _faces = new List<Face>();
+        private List<Pad> _pads;
 
         public void Enter(List<Pad> pads)
         {
             foreach (Face f in _faces) { f.Text.Free(); Object.Destroy(f.Mesh); if (f.Card != null) Object.Destroy(f.Card); Object.Destroy(f.Object); }
-            _faces.Clear();
-            foreach (Pad p in pads)
-            {
-                var m = new Mesh(); GameObject o = Art.Object("Pad " + p.Id, null, m, Art.Flat(null, Art.Look.Solid));
-                o.transform.SetPositionAndRotation(Art.V(p.Pos), Quaternion.Euler(0, p.Yaw + 180, 0));
-                var t = new Letters(o.transform); t.Object.transform.localPosition = new Vector3(0, 0, PadFace.TextZ);
-                _faces.Add(new Face { Object = o, Mesh = m, Pad = p, Text = t });
-            }
+            _faces.Clear(); _pads = pads;
+        }
+
+        private void Add(Pad p)
+        {
+            var m = new Mesh(); GameObject o = Art.Object("Pad " + p.Id, null, m, Art.Flat(null, Art.Look.Solid));
+            var t = new Letters(o.transform); t.Object.transform.localPosition = new Vector3(0, 0, PadFace.TextZ);
+            _faces.Add(new Face { Object = o, Mesh = m, Pad = p, Text = t });
         }
 
         public void Tick()
         {
+            // The owner menu is only made once somebody opens it.
+            while (_faces.Count < _pads.Count) Add(_pads[_faces.Count]);
             foreach (Face f in _faces)
             {
-                int stamp = PadSkin.Stamp(f.Pad); if (!f.Drawn || stamp != f.Stamp) { f.Stamp = stamp; f.Drawn = true; Draw(f); }
+                Pad p = f.Pad; if (f.Object.activeSelf == p.Hidden) f.Object.SetActive(!p.Hidden);
+                if (p.Hidden) continue;
+                if (f.At != p.Pos || f.Yaw != p.Yaw) { f.At = p.Pos; f.Yaw = p.Yaw; f.Object.transform.SetPositionAndRotation(Art.V(p.Pos), Quaternion.LookRotation(-Art.V(p.Normal), Art.V(p.Up))); }
+                int stamp = PadSkin.Stamp(p); if (!f.Drawn || stamp != f.Stamp) { f.Stamp = stamp; f.Drawn = true; Draw(f); }
                 // A pressed board dips into the wall and springs back.
                 float pop = f.Pad.Flash > 0 ? 1 - 0.06f * Mathf.Sin(Mathf.Clamp01(f.Pad.Flash) * Mathf.PI) : 1;
                 f.Object.transform.localScale = new Vector3(pop, pop, 1);

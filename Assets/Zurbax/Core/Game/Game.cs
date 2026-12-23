@@ -64,7 +64,7 @@ namespace Zurbax.Core
         private void Enter(Phase phase, Sim sim)
         {
             _pose = Sim?.RealPose ?? default; _rigYaw = Sim?.Me.Motor.RigYaw ?? 0;
-            Phase = phase; Sim = sim; RoomNumber++;
+            Phase = phase; Sim = sim; RoomNumber++; sim.Can = Can; OwnerOpen = false; _picked = -1; if (phase == Phase.Lobby) _helped = false;
             _hatchOpen = -1; _over = -1; Fade = 1f; _padWait = 0.6f;
             Pads.Clear(); Gore.Clear();
             Ref.Clear(); _voided = false; DunkRun = 0; StopGongs();
@@ -99,7 +99,7 @@ namespace Zurbax.Core
             var s = new Sim(Rooms.Lobby(), Mode, new Mods(), _rng.Next(), true);
             Enter(Phase.Lobby, s);
             Join(s);
-            FillBots(s, M.Clamp(Server.Players - 1, 5, Servers.Max - 1));
+            if (!Server.Private) FillBots(s, M.Clamp(Server.Players - 1, 5, Servers.Max - 1));
             for (int i = 1; i < s.Apes.Count; i++) s.Drop(s.Apes[i], s.Route.At(s.Rng.Int(s.Route.Stops.Count), 0));
             foreach (Spot d in s.Map.Spots) if (d.Kind == SpotKind.Dummy) s.AddDummy(d.Pos, M.YawOf(d.Dir));
             Round = 0; Upgrades.Clear(); Curses.Clear(); _carry = 0; _spares = 2; _dailyLeg = 0; _dailyTime = 0;
@@ -217,7 +217,7 @@ namespace Zurbax.Core
         private void StepVote(float dt)
         {
             for (int i = 1; i < Votes.Length; i++)
-                if (Votes[i] < 0 && _time >= _botVoteAt[i])
+                if (Votes[i] < 0 && _time >= _botVoteAt[i] && !Sim.Apes[i].Out)
                 {
                     _botVoteAt[i] = 1e9f;
                     Vote(i, _voted >= 0 && _rng.Chance(0.45f) ? _voted : _rng.Int(3));
@@ -280,11 +280,16 @@ namespace Zurbax.Core
             Gore.Style = Me.Gore;
             Gore.Step(Sim, Events, dt);
             if (SentOff()) return;
+            StepOwner(dt);
 
             bool closing = _hatchOpen > 6.5f || Phase != Phase.Stage && Sim.Me.Head.Y < -5f || _over > 2.4f;
             if (!closing && Fade > 0) Fade = Math.Max(0, Fade - dt * 2.5f);
 
-            if (Phase == Phase.Stage) { StepStage(dt); return; }
+            if (Phase == Phase.Stage)
+            {
+                int room = RoomNumber; if (OwnerOpen) { TouchPads(dt); if (RoomNumber != room) return; _refresh -= dt; if (_refresh <= 0) { _refresh = 0.25f; RefreshOwner(); } }
+                StepStage(dt); return;
+            }
             StepVote(dt);
             if (Phase == Phase.Stage) return;
             if (Phase == Phase.Lobby) StepLobby(dt);
@@ -298,7 +303,7 @@ namespace Zurbax.Core
             if (!Sim.Over) return;
             if (_over < 0)
             {
-                if (Sim.Won && Sim.Clock < Referee.Fastest(Sim.Map)) { ThrowOut(Foul.Early); return; }
+                if (!Helped && Sim.Won && Sim.Clock < Referee.Fastest(Sim.Map)) { ThrowOut(Foul.Early); return; }
                 _over = 0; Settle();
             }
             _over += dt;
@@ -312,6 +317,7 @@ namespace Zurbax.Core
         /// <summary>Works out what a finished stage was worth.</summary>
         private void Settle()
         {
+            if (Helped) { SettleHelped(); return; }
             Me.RunsPlayed++;
             int kept = Sim.Scrap;
             Ape me = Sim.Me;
@@ -408,7 +414,7 @@ namespace Zurbax.Core
                 case EvKind.Scrap: if (Phase == Phase.Stage) Bump(Stat.Scrap, 2); break;
                 case EvKind.Bag: if (Phase == Phase.Stage && e.Arg >= 0) Bump(Stat.Scrap, 15); break;
                 case EvKind.Parry: if (me) Bump(Stat.Parries, 1); break;
-                case EvKind.FoeRip: if (me) { Bump(Stat.FoeRips, 1); Me.Rips++; } break;
+                case EvKind.FoeRip: if (me) { Bump(Stat.FoeRips, 1); if (!Helped) Me.Rips++; } break;
                 case EvKind.Dunk: Dunked(e); break;
                 case EvKind.Miss: DunkRun = 0; break;
                 case EvKind.Clap: Bump(Stat.HighFives, 1); break;
@@ -420,7 +426,7 @@ namespace Zurbax.Core
                 case EvKind.RipArm:
                 case EvKind.RipHead:
                 case EvKind.RipHalf:
-                    if (Phase == Phase.Stage && Sim.Me.IsBeast && !me) { Bump(Stat.BeastRips, 1); Me.Rips++; }
+                    if (Phase == Phase.Stage && Sim.Me.IsBeast && !me) { Bump(Stat.BeastRips, 1); if (!Helped) Me.Rips++; }
                     break;
                 case EvKind.FoeJoin: if (Phase == Phase.Stage && Sim.Timer > 0 && Sim.Clock > 1f) Say(Sim.FoeNames[e.Arg] + " " + Sim.FoeSkills[e.Arg], 3.5f); break;
                 case EvKind.Rewind: if (e.Ape == 0) Fade = 1; break;
@@ -432,6 +438,7 @@ namespace Zurbax.Core
 
         private void Bump(Stat s, int n)
         {
+            if (Helped) return;
             int slot = Quests.Count(Me, s, n);
             if (slot < 0) return;
             Tell(EvKind.Quest, Sim.Me.Head, 0, slot);

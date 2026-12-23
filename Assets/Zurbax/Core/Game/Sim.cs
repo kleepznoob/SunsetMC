@@ -125,7 +125,7 @@ namespace Zurbax.Core
                 else if ((int)Math.Ceiling(Countdown) != before) Say(EvKind.Count, Me.Head, -1, (int)Math.Ceiling(Countdown));
             }
             bool live = Countdown <= 0 && !Over;
-            if (live) { Clock += dt; if (!Safe) Timer -= dt; }
+            if (live) { Clock += dt; if (!Safe && !Can.StopClock) Timer -= dt; }
 
             StepPlayer(Me, input, dt, live);
             StepPunch(Me, dt);
@@ -152,6 +152,7 @@ namespace Zurbax.Core
             if (a.Rush > 0) { t.MaxPush *= 1.3f; t.MaxFlow *= 1.35f; t.PushMul *= 1.15f; }
             if (a.Float > 0) { t.Gravity *= 0.3f; t.AirSteer *= 2f; }
             if (a.Sticky > 0) { t.MaxPush *= 0.68f; t.MaxFlow *= 0.6f; }
+            OwnerTuning(a, ref t);
             return t;
         }
 
@@ -164,7 +165,7 @@ namespace Zurbax.Core
 
             ApeInput pose = RealPose = input.Pose;
             bool super = input.Super && a.Stamina >= SuperCost;
-            pose.Super = super;
+            pose.Super = super; OwnerFly(a, input, dt);
             m.Step(pose, dt, Time);
             a.Head = m.Head; a.Vel = m.Velocity; a.HandL = m.Left.Pos; a.HandR = m.Right.Pos;
             if (M.Flat(pose.Look).LengthSquared() > 0.01f) a.Look = pose.Look;
@@ -183,7 +184,7 @@ namespace Zurbax.Core
                     m.Kick(new Vector3(m.Velocity.X, Math.Max(m.Velocity.Y, 0) * 0.3f + 6.2f, m.Velocity.Z));
                     Say(EvKind.Launch, a.Head, a.Id, 1);
                 }
-                if (input.Dive && !_diveHeld) UseAbility(a, M.Norm(input.Aim, a.Look));
+                if (input.Dive && !_diveHeld && !Can.Fly) UseAbility(a, M.Norm(input.Aim, a.Look));
                 TouchCrumble(m);
             }
             _diveHeld = input.Dive; _superHeld = input.Super;
@@ -238,6 +239,7 @@ namespace Zurbax.Core
 
             a.Hp = Math.Min(Mods.Hp, a.Hp + Mods.Regen * dt);
             a.Stamina = Math.Min(Mods.Stamina, a.Stamina + Mods.StaminaRegen * (a.Volt > 0 ? 3f : 1f) * dt);
+            OwnerBody(a);
             if (a.Bleed > 0) { a.Bleed -= dt; a.Hp -= 2.2f * dt; if (a.Hp <= 0) { Die(a, Cause.Bleed, Vector3.Zero); return; } }
 
             StepHeld(a, dt);
@@ -270,6 +272,7 @@ namespace Zurbax.Core
         private void Splash(Ape a)
         {
             Say(EvKind.Splash, new Vector3(a.Head.X, Map.WaterY, a.Head.Z), a.Id);
+            if (Untouchable(a)) { BackToSection(a); return; }
             a.Hp -= Mods.FallHurt; a.LastHurt = Cause.Water;
             LosePockets(a);
             if (a.Hp <= 0) { Die(a, Cause.Water, M.Up * 4f); return; }
@@ -302,7 +305,7 @@ namespace Zurbax.Core
         public bool Hurt(Ape a, float damage, Cause cause, Vector3 push, out bool parried)
         {
             parried = false;
-            if (!a.Alive || a.Finished || Over) return false;
+            if (!a.Alive || a.Finished || Over || Untouchable(a)) return false;
             if (a.Parry > 0 && cause != Cause.TimeUp && cause != Cause.Collapse) { parried = true; Parried(a); return false; }
             if (a.Safe > 0) return false;
             a.Hp -= damage; a.Safe = 0.7f; a.LastHurt = cause; a.Yell = 0.7f;
@@ -341,7 +344,7 @@ namespace Zurbax.Core
         /// <summary>Tears an arm off. The arm becomes something you can pick up, and put back.</summary>
         public void RipArm(Ape a, bool left, Cause cause, Vector3 pull)
         {
-            if (!a.Alive || (left ? !a.LeftArm : !a.RightArm)) return;
+            if (!a.Alive || Untouchable(a) || (left ? !a.LeftArm : !a.RightArm)) return;
             Vector3 at = a.Shoulder(left);
             if (left) a.LeftArm = false; else a.RightArm = false;
             a.StretchL = left ? 0 : a.StretchL; a.StretchR = left ? a.StretchR : 0;
@@ -353,7 +356,7 @@ namespace Zurbax.Core
 
         public void Die(Ape a, Cause cause, Vector3 push, bool half = false)
         {
-            if (!a.Alive) return;
+            if (!a.Alive || Untouchable(a) && cause != Cause.Cut) return;
             a.Alive = false; a.Hp = 0; a.LastHurt = cause; a.HeldBy = -1; a.StretchL = a.StretchR = a.StretchHead = a.StretchBody = 0;
             Vector3 c = a.Chest;
             Toss(Part.Head, a, a.Head, push * 0.5f + M.Up * 4f + Spray(1.5f));
@@ -438,7 +441,7 @@ namespace Zurbax.Core
 
         public void Grabbed(Ape a, int by, bool left, Vector3 at)
         {
-            if (!a.Alive || a.HeldBy != -1 || a.Finished) return;
+            if (!a.Alive || a.HeldBy != -1 || a.Finished || Untouchable(a)) return;
             if (left ? !a.LeftArm : !a.RightArm) left = !left;
             a.HeldBy = by; a.HeldLeft = left; a.HeldFor = 0; a.HeldAt = at;
             Say(EvKind.Grabbed, at, a.Id, by);

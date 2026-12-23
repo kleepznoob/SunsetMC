@@ -62,7 +62,7 @@ namespace Zurbax.View
             for (int i = 0; i < Sfx.Names.Length; i++) { if (i % Batch == 0) yield return "PRACTISING THE SCREAMS"; _sfx.Clip(Sfx.Names[i]); }
             yield return "FILLING THE BLOOD BUCKET"; _gore = new GoreView(); _gibs = new GibView();
             yield return "WAKING UP THE ENEMIES"; _foes = new FoeView(); _night = new NightView(); _map = new MapView(); _pads = new PadView(); _hud = new Hud();
-            yield return "OPENING THE LOBBY"; _game = new Core.Game(_me, Today, (uint)Environment.TickCount | 1u);
+            yield return "OPENING THE LOBBY"; _game = new Core.Game(_me, Today, (uint)Environment.TickCount | 1u) { Owner = OwnerFile(), OwnerFree = Application.isEditor };
             yield return "OPENING THE LOBBY"; Enter();
             if (_saved == SaveState.Restored) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. BACK TO THE LAST GOOD ONE.", 9f);
             else if (_saved == SaveState.Refused) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. STARTING AGAIN.", 9f);
@@ -100,6 +100,9 @@ namespace Zurbax.View
 
         private static string Text(string path) { try { return File.Exists(path) ? File.ReadAllText(path) : null; } catch (Exception e) { Debug.LogWarning("ZURBAX: could not read " + path + ". " + e.Message); return null; } }
 
+        /// <summary>The fingerprint of the owner's password, put there by ZURBAX > Set the owner password.</summary>
+        private static OwnerLock OwnerFile() { var t = Resources.Load<TextAsset>("owner"); return new OwnerLock(t != null ? t.text : null); }
+
         private Profile Open()
         {
             Profile p; try { p = SaveFile.Open(Text(SavePath), Text(SavePath + ".bak"), out _saved); } catch (Exception e) { Debug.LogWarning("ZURBAX: could not read the save. " + e.Message); p = new Profile(); _saved = SaveState.Refused; }
@@ -132,7 +135,7 @@ namespace Zurbax.View
             _game.CheckClock(dt, (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds);
             if (_game.Today != Today) _game.NewDay(Today);
 
-            PlayerInput now = _rig.Read(_game, dt);
+            PlayerInput now = _rig.Read(_game, dt); if (_rig.Menu) _game.ToggleOwner();
             // The core takes at most a twentieth of a second at a time. A long frame becomes a few short ones.
             int steps = Mathf.CeilToInt(dt / 0.034f);
             for (int i = 1; i <= steps; i++)

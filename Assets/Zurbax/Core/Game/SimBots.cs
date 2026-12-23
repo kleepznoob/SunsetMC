@@ -48,6 +48,7 @@ namespace Zurbax.Core
             Vector3 before = a.Head;
             if (a.IsDummy) { PoseDummy(a); return; }
             if (!a.Alive || a.Finished || a.Out) return;
+            if (a.Frozen) { a.Vel = Vector3.Zero; return; }
             if (Safe) { Loiter(a, dt); a.Vel = (a.Head - before) / dt; return; }
             if (!live || a.LateStart > 0) { Pose(a, StopFor(a, a.Stop), StopFor(a, a.Stop), 1, 0); return; }
 

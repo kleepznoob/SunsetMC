@@ -7,8 +7,8 @@ namespace Zurbax.Core
     /// <summary>Fur colours (free), hats and outfits (bought with scrap) and what each level opens up.</summary>
     public static class Looks
     {
-        public static readonly string[] FurNames = { "CLEMENTINE", "SKY", "MOSS", "BUBBLEGUM", "GRAPE", "BANANA", "SMOKE", "CHERRY", "SNOW", "MIDNIGHT" };
-        public static readonly int[] Furs = { 0xFF8A2B, 0x3FA9F5, 0x5DBB3F, 0xFF7AB8, 0x8E5BE0, 0xFFD23C, 0x8C929C, 0xE23B3B, 0xF2F0E8, 0x39406B };
+        public static readonly string[] FurNames = { "CLEMENTINE", "SKY", "MOSS", "BUBBLEGUM", "GRAPE", "BANANA", "SMOKE", "CHERRY", "SNOW", "MIDNIGHT", "MINT", "LAVA", "PEACH", "COFFEE", "LIME", "OCEAN", "SWAMP", "HOT PINK", "TEAL", "LAVENDER", "VOID" };
+        public static readonly int[] Furs = { 0xFF8A2B, 0x3FA9F5, 0x5DBB3F, 0xFF7AB8, 0x8E5BE0, 0xFFD23C, 0x8C929C, 0xE23B3B, 0xF2F0E8, 0x39406B, 0x8FF0C4, 0xFF5A1F, 0xFFC29E, 0x6B4430, 0xB8F02C, 0x1566C0, 0x4C5A22, 0xFF2FA0, 0x13A89E, 0xC9A6FF, 0x1A1720 };
 
         public static readonly HatInfo[] Hats =
         {

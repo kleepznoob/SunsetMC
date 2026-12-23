@@ -24,10 +24,12 @@ namespace Zurbax.View
         public bool Demo { get; private set; }
         /// <summary>Seconds the "go back to the lobby" button has been held.</summary>
         public float Leaving { get; private set; }
+        /// <summary>True on the frame the owner menu was asked for: X on the left hand, or M.</summary>
+        public bool Menu { get; private set; }
         /// <summary>True for a moment after a turn, for the comfort vignette.</summary>
         public float Turned;
 
-        private readonly InputAction _headPos, _headRot, _stick, _leave;
+        private readonly InputAction _headPos, _headRot, _stick, _leave, _menu;
         private readonly InputAction[] _pos = new InputAction[2], _aim = new InputAction[2], _grip = new InputAction[2], _pull = new InputAction[2];
         private readonly List<XRDisplaySubsystem> _displays = new List<XRDisplaySubsystem>();
         private readonly List<XRInputSubsystem> _inputs = new List<XRInputSubsystem>();
@@ -38,7 +40,7 @@ namespace Zurbax.View
         private Quaternion _headTurn = Quaternion.identity;
         private readonly Vector3[] _hand = new Vector3[2];
         private readonly Quaternion[] _hold = { Quaternion.identity, Quaternion.identity };
-        private bool _placed, _recentre, _turning;
+        private bool _placed, _recentre, _turning, _menuHeld;
         private float _yaw, _pitch, _reach, _nextLook;
         private int _pilotRoom = -1;
 
@@ -62,13 +64,14 @@ namespace Zurbax.View
             }
             _stick = New("<XRController>{RightHand}/{Primary2DAxis}", control: "Vector2");
             _leave = New("<XRController>/{SecondaryButton}", InputActionType.Button);
+            _menu = New("<XRController>{LeftHand}/{PrimaryButton}", InputActionType.Button);
             InputSystem.onAfterUpdate += JustBeforeDrawing;
         }
 
         public void Free()
         {
             InputSystem.onAfterUpdate -= JustBeforeDrawing;
-            foreach (InputAction a in new[] { _headPos, _headRot, _stick, _leave, _pos[0], _pos[1], _aim[0], _aim[1], _grip[0], _grip[1], _pull[0], _pull[1] }) a.Dispose();
+            foreach (InputAction a in new[] { _headPos, _headRot, _stick, _leave, _menu, _pos[0], _pos[1], _aim[0], _aim[1], _grip[0], _grip[1], _pull[0], _pull[1] }) a.Dispose();
         }
 
         private void LookForHeadset()
@@ -123,7 +126,7 @@ namespace Zurbax.View
             else if (Mathf.Abs(x) > 0.7f) { if (!_turning) { _motor.Turn(Mathf.Sign(x) * step); Turned = 0.15f; } _turning = true; }
             else if (Mathf.Abs(x) < 0.4f) _turning = false;
 
-            Leaving = _leave.IsPressed() ? Leaving + dt : 0;
+            Leaving = _leave.IsPressed() ? Leaving + dt : 0; bool menu = _menu.IsPressed(); Menu = menu && !_menuHeld; _menuHeld = menu;
             _usedHead = _head;
             return new PlayerInput
             {
@@ -159,6 +162,7 @@ namespace Zurbax.View
             Keyboard k = Keyboard.current; Mouse m = Mouse.current; Ape me = game.Sim.Me;
             if (k == null || m == null) return new PlayerInput { Pose = _arms.Step(_motor, null, me.Look, dt), Aim = me.Look };
             if (k.tKey.wasPressedThisFrame) Demo = !Demo;
+            Menu = k.mKey.wasPressedThisFrame;
             if (k.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             Leaving = k.backspaceKey.isPressed ? Leaving + dt : 0;
             bool locked = Cursor.lockState == CursorLockMode.Locked, click = m.leftButton.wasPressedThisFrame;
@@ -193,12 +197,15 @@ namespace Zurbax.View
             bool dive = locked && m.leftButton.isPressed;
             if (click && locked)
             {
+                Pad on = null; float near = 6f;
                 foreach (Pad p in game.Pads)
                 {
-                    float n = N3.Dot(f, p.Normal); if (n > -0.05f || !p.Touchable) continue;
-                    float t = N3.Dot(p.Pos - me.Head, p.Normal) / n; if (t < 0 || t > 6f) continue;
-                    if (p.Hit(me.Head + f * t)) { game.Press(p.Id); dive = false; _held = true; break; }
+                    float n = N3.Dot(f, p.Normal); if (n > -0.05f || p.Hidden) continue;
+                    float t = N3.Dot(p.Pos - me.Head, p.Normal) / n; if (t < 0 || t > near || !p.Hit(me.Head + f * t)) continue;
+                    // What is pressed stands a little in front of the board it is on.
+                    if (p.Touchable) { on = p; near = t; } else if (t + 0.06f < near) { on = null; near = t + 0.06f; }
                 }
+                if (on != null) { if (on.Kind == PadKind.Keys) game.Type(on.KeyUnder(me.Head + f * near)); else game.Press(on.Id); dive = false; _held = true; }
             }
             if (!m.leftButton.isPressed) _held = false;
             for (int i = 0; i < 2; i++) HandRot[i] = look * Quaternion.Euler(20, 0, i == 0 ? 30 : -30);

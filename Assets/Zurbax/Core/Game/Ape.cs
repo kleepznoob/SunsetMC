@@ -13,6 +13,8 @@ namespace Zurbax.Core
         public bool IsBot, IsBeast;
         /// <summary>A stuffed practice ape. Stands still and grows its arms back.</summary>
         public bool IsDummy;
+        /// <summary>Held still by the owner menu.</summary>
+        public bool Frozen;
 
         public float Hp = 100, Stamina = 100;
         public bool LeftArm = true, RightArm = true, Alive = true, Finished, Out;

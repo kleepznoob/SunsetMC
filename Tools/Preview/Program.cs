@@ -46,7 +46,7 @@ static void Play(string what)
             Zurbax.View.Integrity.Pretend = Inspector.Check(new Evidence { Assemblies = new[] { "MelonLoader" } }); Boot(null, false); Run(2f); Shot("boot_mods"); Zurbax.View.Integrity.Pretend = default; break;
         case "boards":
             Boot(null); Run(1.5f);
-            foreach (string id in new[] { "vote1", "mode0,mode3", "levels,buyall", "server2", "quest1", "fur4,outfit4", "hat2", "class1,vol", "keys", "records" })
+            foreach (string id in new[] { "vote1", "mode0,mode3", "levels,buyall", "server2", "quest1", "outfit4", "hat2", "class1", "records" })
             {
                 Pad[] l = id.Split(',').Select(n => Now.Pads.First(p => p.Id == n)).ToArray(); Vector3 mid = default; foreach (Pad p in l) mid += U(p.Pos) / l.Length;
                 Shot("board_" + l[0].Id, mid + U(l[0].Normal) * (id == "vote1" ? 4.2f : id.StartsWith("mode") ? 3.6f : 2.1f), mid, 66, "Messages,Wrist,Bars");
@@ -106,12 +106,28 @@ static void Play(string what)
             }
             break;
         case "names":
-            Boot(null); Run(1.2f); foreach (char c in "BANANAMAN") { Now.Type(c); Run(0.05f); } Now.Me.Outfit = Now.Sim.Me.Outfit = 3; Now.Me.Hat = Now.Sim.Me.Hat = 9;
+            Boot(null); Run(1.2f); Now.Press("tab2"); foreach (char c in "BANANAMAN") { Now.Type(c); Run(0.05f); } Now.Me.Outfit = Now.Sim.Me.Outfit = 3; Now.Me.Hat = Now.Sim.Me.Hat = 9;
             {
                 Pad k = Now.Find("keys"); Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(-0.9f, 0, -7.1f), 180); Click(); Turn(196, 6); Microphone.Talking = true; Run(0.42f); Shot("names_mirror");
                 Shot("names_keys", U(k.Pos) + new Vector3(0, 0.1f, 1.5f), U(k.Pos), 66, "Messages,Wrist,Bars"); Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(0, 0, -7.7f), 180); Turn(180, 4);
                 for (int i = 0; i < 3; i++) { Run(0.13f); Shot("names_talk" + i); } Console.WriteLine($"      mouth {Now.Sim.Me.Talk:0.00}, name {Now.Me.Name}, note \"{Now.MicNote}\""); Microphone.Talking = false; Run(1); Console.WriteLine($"      quiet again: {Now.Sim.Me.Talk:0.00}");
                 Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(0, 0, -3f), 0); Turn(0, 2); Run(1.5f); Shot("names_lobby"); Shot("names_wall", new Vector3(6.2f, 1.6f, -4.4f), new Vector3(6.2f, 1.5f, -9), 80, "Messages,Wrist,Bars"); Shot("names_left", new Vector3(-5.6f, 1.6f, -4.4f), new Vector3(-5.6f, 1.5f, -9), 80, "Messages,Wrist,Bars");
+            }
+            break;
+        case "computer":
+            // The computer in the lobby, page by page, then the owner menu in the lobby and in a stage.
+            Boot(null); Run(1.2f);
+            {
+                Pad pc = Now.Find("pc"); Vector3 c = U(pc.Pos); void Page(string n) { Run(0.4f); Shot("pc_" + n, new Vector3(c.x + 0.2f, 0.95f, c.z + 1.75f), new Vector3(c.x + 0.2f, 0.92f, c.z), 74, "Messages,Wrist,Bars"); }
+                Shot("pc_room", new Vector3(6.4f, 1.5f, -4.6f), new Vector3(3.6f, 0.9f, -9), 72, "Messages,Wrist,Bars");
+                foreach (char k in "MO7") Now.Type(k); Page("server"); Now.Press("tab1"); Now.Press("fur17"); Page("color"); Now.Press("tab2"); foreach (char k in "BANANAMAN") Now.Type(k); Page("name"); Now.Press("tab3"); Page("settings");
+                Shot("pc_side", new Vector3(1.9f, 1.2f, -7.6f), new Vector3(3.0f, 1.0f, -8.8f), 66, "Messages,Wrist,Bars");
+                Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(3.95f, 0, -6.6f), 180); Click(); Turn(180, -8); Run(0.5f); Shot("pc_eyes"); Turn(180, 20); Run(0.3f); Shot("pc_hands");
+                // Typed with real clicks on the keys.
+                Now.Press("tab0"); while (Now.Find("pc").Foot != "_") Now.Type('<'); foreach (char k in "GGWP>") { Look(U(Now.Find("keys").KeySpot(k))); Run(0.1f); Button(true); Frame(); Button(false); Run(0.12f); } Run(1); Console.WriteLine($"      typed my way to {Now.Server.Name}, {Now.Sim.Apes.Count(a => !a.IsDummy)} ape, mode {Now.Mode}"); Shot("pc_private");
+                Now.Owner = new OwnerLock(OwnerLock.Make("BANANA-42", new byte[16], 1000)); Now.Press("button"); Page("owner"); foreach (char k in "BANANA-41>") Now.Type(k); Run(3, () => Now.Owner.Wrong); Page("wrong"); foreach (char k in "BANANA-42>") Now.Type(k); Run(3, () => Now.Owner.Open); Page("open");
+                Now.Press("tab0"); Now.Press("random"); Run(1.2f); Console.WriteLine($"      now in {Now.Server.Name} with {Now.Sim.Apes.Count(a => !a.IsDummy)}"); Click(); Turn(20, 0); Run(0.3f); Tap('m'); Run(0.4f); Shot("own_me"); Now.Press("ownp1"); Now.Press("own2"); Run(0.3f); Shot("own_apes"); Now.Press("own5"); Run(0.6f); Now.Press("ownx"); Run(0.2f); Shot("own_brought");
+                Demo(0, Mode.DiveRun, 3, false); Now.Owner = new OwnerLock(); Now.Owner.Unlock(); Tap('m'); Run(0.3f); Now.Press("ownp3"); Run(0.3f); Shot("own_foes"); Now.Press("own6"); Now.Press("own11"); Now.Press("ownx"); Run(1.0f); Shot("own_spawned"); Now.ToggleOwner(); Now.Press("ownp0"); Now.Press("own0"); Now.Press("own2"); Now.Press("ownp2"); Run(0.3f); Shot("own_world"); Now.Press("own4"); Run(1); Console.WriteLine($"      helped {Now.Helped}, over {Now.Sim.Over}");
             }
             break;
         case "icons":

@@ -58,15 +58,11 @@ namespace Zurbax.Core
             On(l, "buynext", PadKind.Button, 0, 0.86f, 1.02f, 0.56f, "NEXT LEVEL", "", "", 0x5DBB3F);
             On(l, "buyall", PadKind.Button, 1.09f, 0.86f, 1.02f, 0.56f, "SPEND ALL", "", "", 0xE23B3B);
 
-            // Looks on the right of the mirror, how you move and settings on the left.
-            for (int k = 0; k < Looks.HatOrder.Length; k++) { int i = Looks.HatOrder[k]; On(w, "hat" + i, PadKind.Card, 3.98f + (k % 4 - 1.5f) * 0.92f, 2.05f - (k / 4) * 0.72f, 0.88f, 0.68f, Looks.Hats[i].Name, "", "hat_" + Looks.Hats[i].Id, 0xFF7AB8); }
-            for (int i = 0; i < Looks.Outfits.Length; i++) On(w, "outfit" + i, PadKind.Card, 7.42f + (i % 3 - 1) * 0.92f, 2.05f - (i / 3) * 0.72f, 0.88f, 0.68f, Looks.Outfits[i].Name, "", "outfit_" + Looks.Outfits[i].Id, 0x3FA9F5);
-            for (int i = 0; i < Looks.Furs.Length; i++) On(w, "fur" + i, PadKind.Swatch, 9.85f + (i == 9 ? 0 : i % 3 - 1) * 0.44f, 1.62f - (i / 3) * 0.44f, 0.4f, 0.4f, "", "", "", Looks.Furs[i]);
-            On(w, "furs", PadKind.Board, 9.85f, 2.08f, 1.5f, 0.34f, "FUR (FREE)", "", "", 0xFFFFFF, false);
-            On(w, "keys", PadKind.Keys, -2.92f, 1.31f, 1.8f, 1.77f, "", "", "", 0xFFC21A);
-            for (int i = 0; i < 3; i++) On(w, "class" + i, PadKind.Card, -5.95f + (i - 1) * 1.18f, 1.35f, 1.12f, 1.7f, Looks.ClassNames[i], Looks.ClassText[i], "class_" + i, new[] { 0x3FA9F5, 0xE23B3B, 0x8E5BE0 }[i]);
-            string[] knobs = { "turn", "gore", "vig", "vol", "mic" };
-            for (int i = 0; i < knobs.Length; i++) On(w, knobs[i], PadKind.Button, -8.85f, 2.0f - i * 0.42f, 1.6f, 0.37f, "", "", "", 0x4A505C);
+            // Hats and clothes on one side of the mirror, the computer and the classes on the other.
+            for (int k = 0; k < Looks.HatOrder.Length; k++) { int i = Looks.HatOrder[k]; On(w, "hat" + i, PadKind.Card, 4.3f + (k % 4 - 1.5f) * 0.92f, 2.05f - (k / 4) * 0.72f, 0.88f, 0.68f, Looks.Hats[i].Name, "", "hat_" + Looks.Hats[i].Id, 0xFF7AB8); }
+            for (int i = 0; i < Looks.Outfits.Length; i++) On(w, "outfit" + i, PadKind.Card, 8.35f + (i % 3 - 1) * 0.92f, 2.05f - (i / 3) * 0.72f, 0.88f, 0.68f, Looks.Outfits[i].Name, "", "outfit_" + Looks.Outfits[i].Id, 0x3FA9F5);
+            for (int i = 0; i < 3; i++) On(w, "class" + i, PadKind.Card, -8.0f + (i - 1) * 1.18f, 1.35f, 1.12f, 1.7f, Looks.ClassNames[i], Looks.ClassText[i], "class_" + i, new[] { 0x3FA9F5, 0xE23B3B, 0x8E5BE0 }[i]);
+            ComputerPads();
 
             On(new Wall(-7.0f, 3.4f, 122), "run", PadKind.Board, 0, 2.95f, 2.1f, 1.05f, "LAST RUN", "", "", 0xFFFFFF, false, 0.52f);
             On(Rooms.Gongs[0], "gongs", PadKind.Board, 0, 2.4f, 2.0f, 1.0f, "GONG RUN", "", "", 0xE23B3B, false, 0);
@@ -104,7 +100,7 @@ namespace Zurbax.Core
                 sign.Title = _hatchOpen >= 0 ? "GO GO GO. INTO THE HOLE." : Mode == Mode.Daily && Phase == Phase.Lobby ? (VoteClock < 0 ? "DAILY: TOUCH ANY MAP TO START" : "DROPPING IN " + (int)Math.Ceiling(VoteClock)) :
                     VoteClock < 0 ? "TOUCH A MAP TO VOTE" : Phase == Phase.Shop && _cursePicked == "" ? "VOTE, THEN TAKE A CURSE   " + (int)Math.Ceiling(VoteClock) : "DROPPING IN " + (int)Math.Ceiling(VoteClock);
 
-            if (Phase == Phase.Shop) RefreshShop(); else RefreshLobby();
+            RefreshOwner(); if (Phase == Phase.Shop) RefreshShop(); else if (Phase == Phase.Lobby) RefreshLobby();
         }
 
         private void RefreshShop()
@@ -165,7 +161,7 @@ namespace Zurbax.Core
                 Pad p = Find("server" + i); ServerInfo s = list[i];
                 p.On = s.Name == Server.Name; p.Off = s.Players >= s.Max && !p.On;
                 // Count who is really here, not what the made-up list says.
-                if (p.On) { s.Players = 0; foreach (Ape x in Sim.Apes) if (!x.IsDummy) s.Players++; }
+                if (p.On) { s.Players = 0; foreach (Ape x in Sim.Apes) if (!x.IsDummy && !x.Out) s.Players++; }
                 p.Title = s.Name; p.Body = Servers.ModeNames[(int)s.Mode] + "   " + s.Players + "/" + s.Max + "   " + s.Ping + " MS";
                 p.Foot = p.On ? "HERE" : p.Off ? "FULL" : "JOIN";
             }
@@ -179,7 +175,6 @@ namespace Zurbax.Core
                 p.Foot = p.Off ? "DONE" : p.On ? "TOUCH: +" + q.Pay : q.Pay + " SCRAP";
             }
 
-            for (int i = 0; i < Looks.Furs.Length; i++) Find("fur" + i).On = Me.Fur == i;
             for (int i = 0; i < Looks.Hats.Length; i++)
             {
                 Pad p = Find("hat" + i); HatInfo h = Looks.Hats[i];
@@ -191,17 +186,11 @@ namespace Zurbax.Core
                 p.On = on; p.Off = !owned && (Me.Level < h.Level || Me.Scrap < h.Cost);
                 p.Foot = on ? "ON" : owned ? "WEAR" : Me.Level < h.Level ? "LEVEL " + h.Level : h.Cost + " SCRAP";
             }
-            Find("keys").Title = Me.Name;
+            RefreshComputer();
             for (int i = 0; i < 3; i++) { Pad p = Find("class" + i); p.On = (int)Me.Class == i; p.Off = Me.Level < Looks.ClassLevel[i]; p.Foot = p.On ? "YOU" : p.Off ? "LEVEL " + Looks.ClassLevel[i] : "PICK"; }
 
-            Find("turn").Title = Me.SnapTurn == 0 ? "TURN: SMOOTH" : "TURN: SNAP " + Me.SnapTurn;
-            Find("gore").Title = Me.Gore == 0 ? "GORE: RED" : Me.Gore == 1 ? "GORE: CONFETTI" : "GORE: OFF";
-            Find("vig").Title = Me.Vignette ? "TUNNEL VISION: ON" : "TUNNEL VISION: OFF";
-            Find("mic").Title = !Me.Mic ? "TALKING MOUTH: OFF" : MicNote == "" ? "TALKING MOUTH: ON" : "MOUTH: " + MicNote; Find("mic").Off = Me.Mic && MicNote != "";
-            Find("vol").Title = "VOLUME: " + (int)Math.Round(Me.Volume * 100);
-
             var b = new StringBuilder();
-            for (int i = 0; i < Sim.Apes.Count; i++) if (!Sim.Apes[i].IsDummy) b.Append("LV ").Append(Sim.Apes[i].Level).Append("   ").Append(Sim.Apes[i].Name).Append(i == 0 ? "  (YOU)\n" : "\n");
+            for (int i = 0; i < Sim.Apes.Count; i++) if (!Sim.Apes[i].IsDummy && !Sim.Apes[i].Out) b.Append("LV ").Append(Sim.Apes[i].Level).Append("   ").Append(Sim.Apes[i].Name).Append(i == 0 ? "  (YOU)\n" : "\n");
             Find("records").Body = b.ToString();
             Find("run").Body = _lastRun;
 
@@ -219,22 +208,26 @@ namespace Zurbax.Core
         {
             if (_padWait > 0) _padWait -= dt;
             Ape me = Sim.Me;
-            Pad hit = null;
+            Pad hit = null; char left = '\0', right = '\0';
             foreach (Pad p in Pads)
             {
                 if (p.Flash > 0) p.Flash -= dt;
+                if (p.Hidden) { p.Inside = true; continue; }
                 if (p.Kind == PadKind.Keys)
                 {
                     // Each finger types on its own, and has to come off the keys before it can type again.
                     bool l = me.Alive && me.LeftArm && p.Hit(me.HandL), r = me.Alive && me.RightArm && p.Hit(me.HandR);
-                    if (l && !p.InsideL) Type(p.KeyUnder(me.HandL)); if (r && !p.InsideR) Type(p.KeyUnder(me.HandR));
+                    if (l && !p.InsideL) left = p.KeyUnder(me.HandL); if (r && !p.InsideR) right = p.KeyUnder(me.HandR);
                     p.InsideL = l; p.InsideR = r; continue;
                 }
                 bool inside = p.Touchable && me.Alive && (me.LeftArm && p.Hit(me.HandL) || me.RightArm && p.Hit(me.HandR));
-                if (inside && !p.Inside && _padWait <= 0 && hit == null) hit = p;
+                if (inside && !p.Inside && _padWait <= 0 && (hit == null || OwnerOpen && p.Kind == PadKind.Row)) hit = p;
                 p.Inside = inside;
             }
-            if (hit != null) Press(hit.Id);
+            // Joining a server swaps every board in the room, so nothing happens until they have all been looked at.
+            int room = RoomNumber;
+            if (left != '\0') Type(left); if (right != '\0' && RoomNumber == room) Type(right);
+            if (hit != null && RoomNumber == room) Press(hit.Id);
         }
 
         private static int Num(string id, string head) => id.StartsWith(head, StringComparison.Ordinal) && int.TryParse(id.Substring(head.Length), out int n) ? n : -1;
@@ -243,27 +236,23 @@ namespace Zurbax.Core
         public void Press(string id)
         {
             Pad p = Find(id);
-            if (p == null || !p.Touchable) return;
+            if (p == null || !p.Touchable || p.Hidden || p.Kind == PadKind.Keys) return;
             _padWait = 0.22f; p.Flash = 0.25f;
             bool ok = true; int n;
-            if ((n = Num(id, "vote")) >= 0) Vote(0, n);
+            if (PressComputer(id, out ok, out bool left)) { if (left) return; }
+            else if (id.StartsWith("own", StringComparison.Ordinal)) { ok = PressOwner(id, out left); if (left) return; }
+            else if ((n = Num(id, "vote")) >= 0) Vote(0, n);
             else if ((n = Num(id, "mode")) >= 0) { if (_hatchOpen < 0) { Mode = (Mode)n; } }
             else if (id == "buy100") ok = Buy(100);
             else if (id == "buynext") ok = Me.Scrap >= Me.ToNext && Buy(Me.ToNext);
             else if (id == "buyall") ok = Buy(Me.Scrap);
             else if ((n = Num(id, "server")) >= 0) { ok = !p.Off; if (ok && !p.On) { JoinServer(Servers.List(_serverPage, _time)[n]); return; } }
-            else if (id == "more") _serverPage = (_serverPage + 1) % 4;
+            else if (id == "more") _serverPage = (_serverPage + 1) % Servers.Pages;
             else if ((n = Num(id, "quest")) >= 0) { int pay = Quests.Claim(Me, n); ok = pay > 0; if (ok) { Say("+" + pay + " SCRAP", 2f); Tell(EvKind.Buy, p.Pos, 0); } }
-            else if ((n = Num(id, "fur")) >= 0) { Me.Fur = n; Sim.Me.Fur = n; }
             else if ((n = Num(id, "hat")) >= 0) ok = Wear(n);
             else if ((n = Num(id, "outfit")) >= 0) ok = Dress(n);
-            else if (id == "mic") { Me.Mic = !Me.Mic; MicNote = ""; }
             else if ((n = Num(id, "class")) >= 0) { ok = Me.Level >= Looks.ClassLevel[n]; if (ok) { Me.Class = (ApeClass)n; Sim.Me.Class = Me.Class; } }
             else if ((n = Num(id, "gong")) >= 0) ok = HitGong(n);
-            else if (id == "turn") Me.SnapTurn = Me.SnapTurn == 0 ? 30 : Me.SnapTurn == 30 ? 45 : Me.SnapTurn == 45 ? 60 : 0;
-            else if (id == "gore") Me.Gore = (Me.Gore + 1) % 3;
-            else if (id == "vig") Me.Vignette = !Me.Vignette;
-            else if (id == "vol") Me.Volume = Me.Volume >= 0.99f ? 0f : Math.Min(1f, (float)Math.Round(Me.Volume * 5 + 1) / 5f);
             else if ((n = Num(id, "up")) >= 0) ok = BuyUpgrade(n);
             else if ((n = Num(id, "curse")) >= 0) { ok = _cursePicked == ""; if (ok) PickCurse(n); }
             else if (id == "ready") { ok = _cursePicked != ""; if (ok) { _ready = true; if (VoteClock > 4f) VoteClock = 4f; } }
@@ -307,26 +296,6 @@ namespace Zurbax.Core
             return true;
         }
 
-        /// <summary>Why the mouth is not listening, if it is not. The client fills this in.</summary>
-        public string MicNote = "";
-
-        /// <summary>One key of the board next to the mirror. The name over your head changes with every letter.</summary>
-        public void Type(char key)
-        {
-            Pad p = Find("keys"); if (p == null || key == '\0') return;
-            string s = Me.Name; bool ok = true;
-            // Nobody wants to rub out the name they never chose.
-            bool fresh = s == Profile.NoName && !_typed;
-            if (key == '<') { ok = !fresh; if (ok) s = s.Substring(0, s.Length - 1); }
-            else if (fresh) { ok = key != ' '; if (ok) s = key.ToString(); }
-            else if (s.Length >= Profile.NameMax || key == ' ' && s.EndsWith(" ")) ok = false;
-            else s += key;
-            _typed = s.Length > 0 && (ok || !fresh); if (s.Trim() == "") s = Profile.NoName;
-            Me.Name = s; Sim.Me.Name = s.TrimEnd(); p.Body = key.ToString(); p.Flash = 0.25f;
-            Tell(ok ? EvKind.Press : EvKind.Deny, p.KeySpot(key), 0); Refresh();
-        }
-        private bool _typed;
-
         private bool BuyUpgrade(int i)
         {
             Upgrade u = _offer[i];
@@ -344,13 +313,12 @@ namespace Zurbax.Core
             Say(_curses[i].Name, 3f);
         }
 
-        /// <summary>Walks into another public server. For now that means a different set of bots.</summary>
+        /// <summary>Walks into another room. For now a public one is a different set of bots, and a private one is empty until friends can join.</summary>
         public void JoinServer(ServerInfo s)
         {
             if (Boxed) { Say("PENALTY BOX UNTIL TOMORROW", 3f); Tell(EvKind.Deny, Sim.Me.Head, 0); return; }
             Server = s; Mode = s.Mode;
-            Say("JOINED " + s.Name, 3f);
-            GoLobby();
+            GoLobby(); Say(s.Private ? "PRIVATE ROOM.  TELL YOUR FRIENDS THE CODE: " + s.Code : "JOINED " + s.Name, 4f);
         }
     }
 }

@@ -48,8 +48,8 @@ namespace Zurbax.Core
             Tell(EvKind.Gong, Find("gong" + n).Pos, 0, n == 0 ? 5 : n);
             if (n != 0) { GongNext = (n + 1) % Rooms.Gongs.Length; return true; }
             float t = GongTime; StopGongs();
-            if (t < GongFastest) { Ref.Suspect(Foul.Early, 1f); return true; }
-            bool best = !Boxed && (Me.GongBest <= 0 || t < Me.GongBest);
+            if (t < GongFastest && !Helped) { Ref.Suspect(Foul.Early, 1f); return true; }
+            bool best = !Boxed && !Helped && (Me.GongBest <= 0 || t < Me.GongBest);
             if (best) Me.GongBest = t;
             Tell(EvKind.GongsDone, Sim.Me.Head, 0, best ? 1 : 0);
             Say(Clock(t) + (best ? "   NEW BEST" : "   BEST " + Clock(Me.GongBest)), 4f);
@@ -59,6 +59,7 @@ namespace Zurbax.Core
 
         private void Dunked(in Ev e)
         {
+            if (Helped) { Say("IN", 1f); return; }
             if (Me.DunkDay < Today) { Me.DunkDay = Today; Me.DunksPaid = 0; }
             Me.Dunks++; DunkRun++; if (DunkRun > Me.DunkBest) Me.DunkBest = DunkRun;
             string what = e.Arg == 1 ? "SLAM" : e.Power > 6f ? "FROM DOWNTOWN" : e.Power > 3f ? "NICE THROW" : "IN";

@@ -66,7 +66,7 @@ namespace Zurbax.View
         {
             Sim s = g.Sim; Ape me = s.Me; Transform eye = rig.Eye; bool stage = g.Phase == Phase.Stage;
             _gaze = Quaternion.Slerp(_gaze, Quaternion.LookRotation(eye.forward, Vector3.up), 1 - Mathf.Exp(-dt * (rig.Vr ? 5f : 60f)));
-            _ahead.SetPositionAndRotation(eye.position, _gaze);
+            _ahead.SetPositionAndRotation(eye.position, _gaze); Show(_ahead.gameObject, !g.OwnerOpen);
 
             // The clock.
             string clock = "", line = ""; int color = 0xFFFFFF;

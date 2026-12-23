@@ -193,11 +193,13 @@ namespace UnityEngine
         public void Apply(bool mips, bool done) { }
     }
 
+    public class TextAsset : Object { public readonly string text; public TextAsset(string t) { text = t; } }
     public static class Resources
     {
         internal static string Root; internal static readonly HashSet<string> Missing = new HashSet<string>();
         public static T Load<T>(string path) where T : Object
         {
+            if (typeof(T) == typeof(TextAsset)) { string f = Path.Combine(Root, path + ".txt"); return File.Exists(f) ? (T)(Object)new TextAsset(File.ReadAllText(f)) : null; }
             string[] ends = typeof(T) == typeof(Texture2D) ? new[] { ".png", ".jpg" } : typeof(T) == typeof(AudioClip) ? new[] { ".ogg" } : typeof(T) == typeof(Shader) ? new[] { ".shader" } : new[] { ".ttf" };
             foreach (string e in ends)
             {
@@ -366,6 +368,6 @@ namespace UnityEngine.InputSystem
     public sealed class Keyboard
     {
         public static Keyboard current { get; internal set; } = new Keyboard(); private readonly Dictionary<char, KeyControl> _k = new Dictionary<char, KeyControl>(); internal KeyControl K(char c) { if (!_k.TryGetValue(c, out KeyControl k)) _k[c] = k = new KeyControl(); return k; } internal IEnumerable<KeyControl> All => _k.Values;
-        public KeyControl aKey => K('a'); public KeyControl dKey => K('d'); public KeyControl fKey => K('f'); public KeyControl f8Key => K('8'); public KeyControl sKey => K('s'); public KeyControl tKey => K('t'); public KeyControl wKey => K('w'); public KeyControl spaceKey => K(' '); public KeyControl leftShiftKey => K('^'); public KeyControl escapeKey => K('!'); public KeyControl backspaceKey => K('<');
+        public KeyControl aKey => K('a'); public KeyControl dKey => K('d'); public KeyControl fKey => K('f'); public KeyControl f8Key => K('8'); public KeyControl sKey => K('s'); public KeyControl mKey => K('m'); public KeyControl tKey => K('t'); public KeyControl wKey => K('w'); public KeyControl spaceKey => K(' '); public KeyControl leftShiftKey => K('^'); public KeyControl escapeKey => K('!'); public KeyControl backspaceKey => K('<');
     }
 }

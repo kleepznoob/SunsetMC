@@ -248,9 +248,9 @@ public class GameTests
     }
 
     [Fact]
-    public void The_keys_by_the_mirror_write_your_name_over_your_head()
+    public void The_keyboard_writes_your_name_over_your_head()
     {
-        var p = new Profile(); Game g = New(p); Assert.Equal(Profile.NoName, p.Name);
+        var p = new Profile(); Game g = New(p); g.Press("tab2"); Assert.Equal(Profile.NoName, p.Name);
         g.Type('<'); Assert.Equal(Profile.NoName, p.Name);
         foreach (char c in "MO 7") g.Type(c); Assert.Equal("MO 7", p.Name); Assert.Equal("MO 7", g.Sim.Me.Name);
         foreach (char c in "ABCDEFGHIJKL") g.Type(c); Assert.Equal(Profile.NameMax, p.Name.Length); Assert.Equal(p.Name, Profile.Load(p.Save()).Name);
