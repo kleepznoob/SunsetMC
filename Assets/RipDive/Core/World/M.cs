@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace SunsetApes.Core
+namespace RipDive.Core
 {
     /// <summary>Small math helpers. Y is up, Z is forward, left-handed: the same axes Unity uses.</summary>
     public static class M

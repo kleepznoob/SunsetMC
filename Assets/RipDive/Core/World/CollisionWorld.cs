@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace SunsetApes.Core
+namespace RipDive.Core
 {
     public struct Hit
     {
@@ -17,8 +17,8 @@ namespace SunsetApes.Core
     }
 
     /// <summary>
-    /// Collision for one map. The headset uses it to move and the server uses the same code to check that
-    /// movement, so both always agree on where the walls are. Not thread safe: use one per room.
+    /// Collision for one map. It is plain C#, so the same code runs on the headset, in tests, and on a
+    /// server later. Not thread safe.
     /// </summary>
     public sealed class CollisionWorld
     {
@@ -35,7 +35,7 @@ namespace SunsetApes.Core
         private readonly int[] _stamp;
         private int _stampId;
         private readonly List<int> _found = new List<int>(64);
-        private int _openGates;
+        private bool[] _gone = new bool[8];
 
         public double Time { get; private set; }
 
@@ -101,13 +101,15 @@ namespace SunsetApes.Core
             return m.Offset(to) - m.Offset(from);
         }
 
-        public void SetGate(int gate, bool open)
+        /// <summary>Removes a group of shapes from the world, or puts it back.</summary>
+        public void SetGone(int group, bool gone)
         {
-            if (gate <= 0 || gate > 30) return;
-            if (open) _openGates |= 1 << gate; else _openGates &= ~(1 << gate);
+            if (group <= 0) return;
+            if (group >= _gone.Length) Array.Resize(ref _gone, Math.Max(group + 1, _gone.Length * 2));
+            _gone[group] = gone;
         }
 
-        public bool IsGateOpen(int gate) => gate > 0 && gate <= 30 && (_openGates & (1 << gate)) != 0;
+        public bool IsGone(int group) => group > 0 && group < _gone.Length && _gone[group];
 
         private void Bound(int i)
         {
@@ -124,7 +126,7 @@ namespace SunsetApes.Core
 
         private static int Index(float v, int n) => M.Clamp((int)Math.Floor(M.Clamp(v / Cell, -1f, 100000f)), 0, n - 1);
 
-        private bool Solid(int i) => _shapes[i].Gate == 0 || !IsGateOpen(_shapes[i].Gate);
+        private bool Solid(int i) => !IsGone(_shapes[i].Group);
 
         private List<int> Gather(Vector3 lo, Vector3 hi)
         {

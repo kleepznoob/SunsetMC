@@ -1,13 +1,14 @@
 using System;
 using System.Numerics;
 
-namespace SunsetApes.Core
+namespace RipDive.Core
 {
     /// <summary>What a surface is made of. Drives grip, sound, colour and hazards.</summary>
     public enum Mat : byte
     {
-        Grass, Dirt, Rock, DarkRock, Wood, DarkWood, Leaf, LeafWarm, Metal, DarkMetal,
-        Ice, Bounce, Lava, Water, Gold, Gem, Cloth, Sand, Plaster, Glow, GlowCool, Glass, Black, White,
+        Ground, Dirt, Rock, Wood, Leaf, Metal, Hazard, Concrete, Tile, Crate,
+        Ice, Bounce, Volt, Crumble, Water, Scrap, Beacon, Thorn, Trunk, Accent,
+        Glass, Ink, White, Dark, Red, Blue, Yellow, Pipe, Gore, Bone, Sign, Glow,
         Count
     }
 
@@ -22,7 +23,9 @@ namespace SunsetApes.Core
         /// <summary>Solid but does not block sight, such as leaves and glass.</summary>
         SeeThrough = 2,
         /// <summary>Collided with but never drawn.</summary>
-        Hidden = 4
+        Hidden = 4,
+        /// <summary>Drawn without an ink outline.</summary>
+        NoInk = 8
     }
 
     public struct Shape
@@ -32,8 +35,8 @@ namespace SunsetApes.Core
         public ShapeFlags Flags;
         /// <summary>Index into MapDef.Movers, or -1 for shapes that stay put.</summary>
         public int Mover;
-        /// <summary>Group id used by doors that open. Zero is always solid.</summary>
-        public int Gate;
+        /// <summary>Shapes in a group vanish together: collapsing track, crumbling tiles, the lobby hatch. Zero never does.</summary>
+        public int Group;
         public Vector3 Pos;
         public Quaternion Rot;
         /// <summary>Box: half size. Sphere: X is the radius. Cylinder: X is the radius and Y is half the height.</summary>

@@ -1,7 +1,7 @@
 {
-    "name": "SunsetApes.Core",
-    "rootNamespace": "SunsetApes.Core",
-    "references": [ "LiteNetLib" ],
+    "name": "RipDive.Core",
+    "rootNamespace": "RipDive.Core",
+    "references": [],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

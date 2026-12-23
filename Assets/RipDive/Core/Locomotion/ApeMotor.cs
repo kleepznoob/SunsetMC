@@ -1,35 +1,38 @@
 using System;
 using System.Numerics;
 
-namespace SunsetApes.Core
+namespace RipDive.Core
 {
-    /// <summary>How strong an ape is. The server works this out from role and mode, so clients cannot raise it.</summary>
+    /// <summary>How strong an ape is. Upgrades, curses and classes change these numbers and nothing else.</summary>
     public struct MoveTuning
     {
-        /// <summary>Fastest speed a push can leave you with, in metres per second.</summary>
-        public float MaxJump;
+        /// <summary>Fastest speed a single push can leave you with, in metres per second.</summary>
+        public float MaxPush;
         /// <summary>How much of your hand speed turns into launch speed.</summary>
-        public float JumpMul;
+        public float PushMul;
+        /// <summary>Fastest speed you can build up by chaining clean pushes.</summary>
+        public float MaxFlow;
+        /// <summary>Speed each clean push adds on top of what you already had.</summary>
+        public float FlowGain;
         public float ArmLength;
         public float Gravity;
+        /// <summary>How fast your flight bends toward where you look, in degrees per second.</summary>
+        public float AirSteer;
 
-        public static readonly MoveTuning Ape = new MoveTuning { MaxJump = 6.5f, JumpMul = 1.12f, ArmLength = 1.3f, Gravity = 9.81f };
-        /// <summary>Taggers are a little faster so a chase always closes.</summary>
-        public static readonly MoveTuning Ember = new MoveTuning { MaxJump = 7.4f, JumpMul = 1.2f, ArmLength = 1.3f, Gravity = 9.81f };
-        public static readonly MoveTuning Beast = new MoveTuning { MaxJump = 7.9f, JumpMul = 1.25f, ArmLength = 1.7f, Gravity = 9.81f };
-
-        public MoveTuning Slowed(float amount)
+        public static readonly MoveTuning Ape = new MoveTuning
         {
-            MoveTuning t = this;
-            t.MaxJump *= M.Clamp(1f - amount, 0.4f, 1f);
-            return t;
-        }
+            MaxPush = 8.2f, PushMul = 1.3f, MaxFlow = 12.5f, FlowGain = 0.7f, ArmLength = 1.3f, Gravity = 9.81f, AirSteer = 40f
+        };
     }
 
     /// <summary>Where the headset and controllers are, relative to the play space.</summary>
     public struct ApeInput
     {
         public Vector3 Head, Left, Right;
+        /// <summary>Where the player is looking, in world space. Bends flight a little.</summary>
+        public Vector3 Look;
+        /// <summary>Held to spend stamina on a much harder push.</summary>
+        public bool Super;
     }
 
     public struct HandState
@@ -42,11 +45,13 @@ namespace SunsetApes.Core
         public float LandSpeed;
         public Mat Mat;
         internal int Shape;
+        internal float Age;
     }
 
     /// <summary>
     /// Two-handed ape movement. There are no legs and no thumbstick walking. A hand that touches something
     /// sticks to it, so moving that hand moves the body the other way. Let go mid-push and you keep the speed.
+    /// Quick pushes in the direction you are already going stack up into flow, which is how you get really fast.
     /// </summary>
     public sealed class ApeMotor
     {
@@ -57,9 +62,13 @@ namespace SunsetApes.Core
         public const float HipDrop = 0.42f;
         /// <summary>Height of the head above the floor when resting.</summary>
         public const float RestHeight = HipDrop + BodyRadius;
-        public const float MaxHandDrive = 11f;
+        public const float MaxHandDrive = 14f;
         public const float MaxFall = 32f;
-        public const float BounceSpeed = 10f;
+        public const float BounceSpeed = 10.5f;
+        public const float SuperMul = 1.45f;
+        public const float DiveTime = 0.6f;
+        private const float WallShove = 2.2f;
+        private const float WallGripDepth = 0.32f;
         private const float SpeedWindow = 0.085f;
         private const float LaunchThreshold = 0.4f;
         private const float UnstickDistance = 0.9f;
@@ -75,6 +84,18 @@ namespace SunsetApes.Core
         public bool OnGround { get; private set; }
         public bool Bounced { get; private set; }
         public bool Frozen;
+        /// <summary>A torn-off arm cannot push, grab or touch anything.</summary>
+        public bool LeftOn = true, RightOn = true;
+        /// <summary>Seconds of dive left. Zero when not diving.</summary>
+        public float Diving;
+        /// <summary>True on the step a push let go of the ground.</summary>
+        public bool Launched { get; private set; }
+        /// <summary>True on the step a super push was used.</summary>
+        public bool SuperUsed { get; private set; }
+        public float Speed => Velocity.Length();
+        /// <summary>How long the hands have been in contact. Pushes sooner than this keep your speed.</summary>
+        public float Contact => Touching ? _touchTime : 0;
+        public const float CleanPush = 0.3f;
         public bool Touching => Left.Touching || Right.Touching;
 
         private readonly Vector3[] _move = new Vector3[24];
@@ -82,6 +103,8 @@ namespace SunsetApes.Core
         private int _moveAt, _moveCount;
         private ApeInput _last;
         private bool _placed;
+        private Vector3 _entry;
+        private float _touchTime;
 
         public ApeMotor(CollisionWorld world) { World = world; }
 
@@ -99,9 +122,38 @@ namespace SunsetApes.Core
             _last = input;
             _placed = true;
             OnGround = false;
+            Diving = 0;
+            _entry = Vector3.Zero;
+            _touchTime = 0;
+        }
+
+        /// <summary>Throws the body in a direction. Gravity is weak and steering is strong until it runs out.</summary>
+        public void StartDive(Vector3 dir, float speed)
+        {
+            Velocity = M.Norm(dir, M.Forward) * speed;
+            Diving = DiveTime;
+            Left.Touching = Right.Touching = false;
+            _moveCount = 0;
+        }
+
+        /// <summary>Changes speed at once, for knockback and boosts.</summary>
+        public void Kick(Vector3 velocity)
+        {
+            Velocity = velocity;
+            Left.Touching = Right.Touching = false;
+            _moveCount = 0;
         }
 
         /// <summary>Turns on the spot, keeping the head where it is.</summary>
+        /// <summary>Moves the whole body without touching its speed. Used when something has hold of you.</summary>
+        public void Shift(Vector3 d)
+        {
+            Rig += d; Head += d; Left.Pos += d; Right.Pos += d;
+        }
+
+        /// <summary>The block a hand or the body is resting on, or -1.</summary>
+        public int SurfaceOf(int which) => which == 0 ? (Left.Touching ? Left.Shape : -1) : which == 1 ? (Right.Touching ? Right.Shape : -1) : (OnGround ? _groundShape : -1);
+
         public void Turn(float degrees)
         {
             Quaternion q = M.Yaw(degrees);
@@ -120,7 +172,7 @@ namespace SunsetApes.Core
             dt = M.Clamp(dt, 0.0005f, 0.1f);
             // Long frames are split so fast hands cannot skip through thin surfaces.
             int parts = Math.Max(1, (int)Math.Ceiling(dt / 0.0171f));
-            Bounced = false;
+            Bounced = false; Launched = false; SuperUsed = false;
             bool ll = false, rl = false; float ls = 0, rs = 0;
             ApeInput start = _last;
             double t0 = World.Time;
@@ -132,7 +184,8 @@ namespace SunsetApes.Core
                 {
                     Head = Vector3.Lerp(start.Head, input.Head, f),
                     Left = Vector3.Lerp(start.Left, input.Left, f),
-                    Right = Vector3.Lerp(start.Right, input.Right, f)
+                    Right = Vector3.Lerp(start.Right, input.Right, f),
+                    Look = input.Look, Super = input.Super
                 };
                 SubStep(part, dt / parts, t0 + (worldTime - t0) * f);
                 if (Left.Landed) { ll = true; ls = Math.Max(ls, Left.LandSpeed); }
@@ -170,7 +223,7 @@ namespace SunsetApes.Core
             if (Frozen) Velocity = Vector3.Zero;
             else if (!wasTouching)
             {
-                Velocity.Y -= Tuning.Gravity * dt;
+                Fly(input.Look, dt);
                 if (Velocity.Y < -MaxFall) Velocity.Y = -MaxFall;
                 Vector3 at = Head;
                 MoveBody(Velocity * dt, dt, true);
@@ -181,13 +234,14 @@ namespace SunsetApes.Core
             Vector3 press = M.Down * (2f * Tuning.Gravity * dt * dt);
             Vector3 lTarget = Clamp(Rig + M.Rotate(q, input.Left));
             Vector3 rTarget = Clamp(Rig + M.Rotate(q, input.Right));
-            bool lHit = Reach(ref Left, lTarget, press, out Vector3 lEnd, out Hit lh);
-            bool rHit = Reach(ref Right, rTarget, press, out Vector3 rEnd, out Hit rh);
+            Vector3 lEnd = lTarget, rEnd = rTarget;
+            Hit lh = default, rh = default;
+            bool lHit = LeftOn && Reach(ref Left, lTarget, press, out lEnd, out lh);
+            bool rHit = RightOn && Reach(ref Right, rTarget, press, out rEnd, out rh);
 
-            Vector3 push = Vector3.Zero;
-            if (lHit && rHit) push = ((lEnd - lTarget) + (rEnd - rTarget)) * 0.5f;
-            else if (lHit) push = lEnd - lTarget;
-            else if (rHit) push = rEnd - rTarget;
+            Vector3 lPush = lHit ? Grip(lEnd - lTarget, lh.Normal, M.Rotate(q, input.Left - _last.Left), Left.Age, dt) : Vector3.Zero;
+            Vector3 rPush = rHit ? Grip(rEnd - rTarget, rh.Normal, M.Rotate(q, input.Right - _last.Right), Right.Age, dt) : Vector3.Zero;
+            Vector3 push = lHit && rHit ? (lPush + rPush) * 0.5f : lPush + rPush;
 
             if ((lHit || rHit) && !Frozen)
             {
@@ -197,26 +251,94 @@ namespace SunsetApes.Core
                 Rig += Head - at;
             }
 
-            Settle(ref Left, Clamp(Rig + M.Rotate(q, input.Left)), lHit, lh, dt);
-            Settle(ref Right, Clamp(Rig + M.Rotate(q, input.Right)), rHit, rh, dt);
+            if (LeftOn) Settle(ref Left, Clamp(Rig + M.Rotate(q, input.Left)), lHit, lh, dt);
+            else Left = new HandState { Pos = Clamp(Rig + M.Rotate(q, input.Left)), Shape = -1 };
+            if (RightOn) Settle(ref Right, Clamp(Rig + M.Rotate(q, input.Right)), rHit, rh, dt);
+            else Right = new HandState { Pos = Clamp(Rig + M.Rotate(q, input.Right)), Shape = -1 };
 
             Record(Rig - rigStart, dt);
 
             if (!Frozen && Touching)
             {
-                Vector3 avg = Average();
-                Velocity = avg.Length() > LaunchThreshold ? M.ClampMag(avg * Tuning.JumpMul, Tuning.MaxJump) : Vector3.Zero;
-                if ((Left.Touching && Left.Mat == Mat.Bounce) || (Right.Touching && Right.Mat == Mat.Bounce))
-                    Bounce(Left.Touching && Left.Mat == Mat.Bounce ? lh.Normal : rh.Normal);
+                if (!wasTouching) { _entry = Velocity; _touchTime = 0; Diving = 0; }
+                _touchTime += dt;
+                Velocity = Push(input.Super, out bool super);
+                _superReady = super;
+                if (Left.Touching && Left.Mat == Mat.Bounce) Bounce(lh.Normal);
+                else if (Right.Touching && Right.Mat == Mat.Bounce) Bounce(rh.Normal);
+            }
+            else if (wasTouching && !Frozen)
+            {
+                Launched = Velocity.Length() > 1f;
+                if (Launched && _superReady) SuperUsed = true;
+                _superReady = false;
             }
             _last = input;
         }
 
         private int _groundShape = -1;
+        private bool _superReady;
+
+        private void Fly(Vector3 look, float dt)
+        {
+            float gravity = Tuning.Gravity, steer = Tuning.AirSteer;
+            if (Diving > 0) { Diving = Math.Max(0, Diving - dt); gravity *= 0.25f; steer *= 3f; }
+            Velocity.Y -= gravity * dt;
+
+            Vector3 flat = M.Flat(Velocity), want = M.Flat(look);
+            float speed = flat.Length();
+            if (steer <= 0 || speed < 1f || want.LengthSquared() < 0.01f) return;
+            float turn = M.YawOf(want) - M.YawOf(flat);
+            while (turn > 180f) turn -= 360f;
+            while (turn < -180f) turn += 360f;
+            // Looking behind you should not swing you around.
+            if (Math.Abs(turn) > 100f) return;
+            turn = M.Clamp(turn, -steer * dt, steer * dt);
+            flat = M.Rotate(M.Yaw(turn), flat);
+            Velocity = new Vector3(flat.X, Velocity.Y, flat.Z);
+        }
+
+        /// <summary>Speed the body would leave with if both hands let go right now.</summary>
+        private Vector3 Push(bool wantSuper, out bool super)
+        {
+            super = false;
+            Vector3 avg = Average();
+            float power = avg.Length();
+            if (power <= LaunchThreshold) return Vector3.Zero;
+            float max = Tuning.MaxPush, mul = Tuning.PushMul;
+            if (wantSuper && power > 2f) { max *= SuperMul; mul *= SuperMul; super = true; }
+            Vector3 v = M.ClampMag(avg * mul, max);
+
+            // A clean push the way you were already moving keeps that speed and adds to it.
+            Vector3 entry = M.Flat(_entry), flat = M.Flat(v);
+            float had = entry.Length(), now = flat.Length();
+            if (_touchTime < CleanPush && had > 2f && now > 1.5f && Vector3.Dot(entry / had, flat / now) > 0.7f)
+            {
+                float keep = Math.Min(had + Tuning.FlowGain, Math.Max(Tuning.MaxFlow, max));
+                if (keep > now) v = flat / now * keep + M.Up * v.Y;
+            }
+            return v;
+        }
 
         private Vector3 Clamp(Vector3 hand) => Head + M.ClampMag(hand - Head, Tuning.ArmLength);
 
-        public static float SlipOf(Mat m) => m == Mat.Ice ? 0.93f : 0.03f;
+        /// <summary>
+        /// On a wall, a gentle press holds on instead of shoving you away, so you can climb hand over hand.
+        /// A hard shove still throws you off, which is how you wall jump.
+        /// </summary>
+        private static Vector3 Grip(Vector3 push, Vector3 normal, Vector3 handMove, float age, float dt)
+        {
+            if (Math.Abs(normal.Y) > 0.55f) return push;
+            float depth = Vector3.Dot(push, normal);
+            if (depth <= 0) return push;
+            float shove = -Vector3.Dot(handMove, normal);
+            // The first moment of contact is the hand arriving, not a shove.
+            float away = shove > WallShove * dt && age > 0.05f ? shove : 0f;
+            if (depth > WallGripDepth) away = Math.Max(away, depth - WallGripDepth);
+            return push - normal * (depth - Math.Min(depth, away));
+        }
+
+        public static float SlipOf(Mat m) => m == Mat.Ice ? 0.86f : 0.03f;
 
         private bool Reach(ref HandState hand, Vector3 target, Vector3 press, out Vector3 end, out Hit hit)
         {
@@ -251,6 +373,7 @@ namespace SunsetApes.Core
             hand.Landed = touched && !was;
             hand.LandSpeed = hand.Landed ? (target - from).Length() / dt + Math.Abs(Vector3.Dot(Velocity, hit.Normal)) : 0f;
             hand.Touching = touched;
+            hand.Age = touched ? hand.Age + dt : 0f;
             hand.Pos = end;
             if (touched) { hand.Mat = hit.Mat; hand.Shape = hit.Shape; } else hand.Shape = -1;
         }
