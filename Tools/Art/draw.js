@@ -13,7 +13,7 @@ export class Pen {
   fill(c) { this.g.fillStyle = hex(c); this.g.fill(); return this }
   line(c, w) { this.g.strokeStyle = hex(c ?? this.ink); this.g.lineWidth = w ?? this.w; this.g.stroke(); return this }
   shape(p, c, w) { this.trace(p, true); if (c != null) this.fill(c); if (w !== 0) this.line(null, w); return this }
-  poly(p, c, w) { this.hard(p); if (c != null) this.fill(c); if (w !== 0) this.line(null, w); return this }
+  poly(p, c, w, ink) { this.hard(p); if (c != null) this.fill(c); if (w !== 0) this.line(ink, w); return this }
   rect(x, y, w, h, c, lw) { return this.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], c, lw) }
   round(x, y, w, h, r, c, lw) { return this.shape([[x + r, y], [x + w / 2, y], [x + w - r, y], [x + w, y], [x + w, y + r], [x + w, y + h / 2], [x + w, y + h - r], [x + w, y + h], [x + w - r, y + h], [x + w / 2, y + h], [x + r, y + h], [x, y + h], [x, y + h - r], [x, y + h / 2], [x, y + r], [x, y]], c, lw) }
   oval(x, y, rx, ry, c, lw, rot = 0) { const j0 = this.j; this.j *= Math.min(1, Math.min(rx, ry) / 34); const p = [], n = 14; for (let i = 0; i < n; i++) { const a = i * 2 * Math.PI / n, u = Math.cos(a) * rx * 1.026, v = Math.sin(a) * ry * 1.026; p.push([x + u * Math.cos(rot) - v * Math.sin(rot), y + u * Math.sin(rot) + v * Math.cos(rot)]) } this.shape(p, c, lw); this.j = j0; return this }

@@ -29,10 +29,10 @@ namespace RipDive.Core
             // Left wall: what to play, then levels.
             string[] text =
             {
-                "Race to the shop before time runs out.\nBuy upgrades. Take a curse. Go again.",
-                "3 laps, 6 apes. The slowest get cut\nwhile the track falls apart.",
-                "One ape is the beast.\nGrab a limb and pull.",
-                "Same 3 stages and curses for everyone today.\nOne clock."
+                "Beat the clock to the shop. Buy upgrades, take a curse, go again.",
+                "3 laps, 6 apes. The slowest get cut and the track falls apart.",
+                "One ape is the beast. Grab a limb and pull.",
+                "Same 3 stages and curses for everyone today. One clock."
             };
             for (int i = 0; i < 4; i++) Add("mode" + i, PadKind.Card, -8.93f, 1.35f, 6.6f - i * 1.72f, 90, 1.6f, 1.5f, Servers.ModeNames[i], text[i], "mode_" + i, new[] { 0x3FA9F5, 0xFF8A2B, 0xE23B3B, 0xFFC21A }[i]);
 
@@ -96,6 +96,8 @@ namespace RipDive.Core
 
         private void RefreshShop()
         {
+            string left = VoteClock > 0 ? "   " + (int)Math.Ceiling(VoteClock) : "";
+            Find("upsign").Title = "BUY SOMETHING NICE" + left; Find("cursesign").Title = (_cursePicked == "" ? "TAKE ONE. YOU HAVE TO." : "NO TAKING IT BACK.") + left;
             for (int i = 0; i < _offer.Count; i++)
             {
                 Pad p = Find("up" + i); bool sold = _sold.Contains(_offer[i].Id);

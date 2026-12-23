@@ -39,6 +39,16 @@ namespace RipDive.View
 
         public void Free() { All.Remove(this); UnityEngine.Object.Destroy(_mesh); if (Object != null) UnityEngine.Object.Destroy(Object); }
 
+        /// <summary>Play mode can start again without a reload, and by then everything made last time is gone.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Fresh() { All.Clear(); Fonts[0] = Fonts[1] = null; Font.textureRebuilt -= Rebuilt; }
+
+        private static void Rebuilt(Font f)
+        {
+            for (int i = 0; i < 4; i++) if (Fonts[i % 2] == f) Inks[i].mainTexture = f.material.mainTexture;
+            foreach (Letters l in All) l._dirty = true;
+        }
+
         private static void Prepare()
         {
             if (Fonts[0] != null) return;
@@ -55,11 +65,7 @@ namespace RipDive.View
                     m.mainTexture = Fonts[i].material.mainTexture;
                 }
             }
-            Font.textureRebuilt += f =>
-            {
-                for (int i = 0; i < 4; i++) if (Fonts[i % 2] == f) Inks[i].mainTexture = f.material.mainTexture;
-                foreach (Letters l in All) l._dirty = true;
-            };
+            Font.textureRebuilt += Rebuilt;
         }
 
         /// <summary>Call once a frame: writes again whatever a font rebuild made wrong.</summary>

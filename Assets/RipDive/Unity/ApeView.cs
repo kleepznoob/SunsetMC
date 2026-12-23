@@ -19,6 +19,10 @@ namespace RipDive.View
         private static readonly Dictionary<string, Mesh> Insides = new Dictionary<string, Mesh>();
         private static Mesh _soak;
 
+        /// <summary>Play mode can start again without a reload, and by then everything made last time is gone.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Fresh() { Bodies.Clear(); Hats.Clear(); Insides.Clear(); _soak = null; }
+
         public static int ColorOf(int fur) => Looks.Furs[M.Clamp(fur, 0, Looks.Furs.Length - 1)];
 
         /// <summary>A whole ape as one mesh on nine stiff bones, so a full room of them stays cheap.</summary>
@@ -73,7 +77,8 @@ namespace RipDive.View
         private readonly GameObject _headStump, _headWound, _chestStump, _chestWound, _hipsStump, _socketL, _socketR, _neck, _upperL, _upperR, _ice;
         private GameObject _hat;
         private Letters _tag;
-        private int _color = -1, _hatNow = -1;
+        private int _color = -1, _hatNow = -1, _tagLevel = -1;
+        private string _tagText;
 
         public ApeView(Ape ape)
         {
@@ -154,9 +159,10 @@ namespace RipDive.View
             if (a.IsBeast && !mine) fx.Sign(at + Vector3.up * 0.95f, 0.45f, 14, Color.white);
 
             if (_tag == null) return;
-            Vector3 to = at - rig.Eye.position; bool near = to.sqrMagnitude < 14f * 14f;
+            Vector3 to = at - rig.Eye.position; bool near = to.sqrMagnitude < 14f * 14f && to.sqrMagnitude > 1.6f * 1.6f;
             Show(_tag.Object, near); if (!near) return;
-            _tag.Set(a.Name + "  " + a.Level, 0.1f, a.IsBeast ? 0xFF4A3A : 0xFFFFFF, true, true, 3f);
+            if (_tagLevel != a.Level) { _tagLevel = a.Level; _tagText = a.Name + "  " + a.Level; }
+            _tag.Set(_tagText, 0.1f, a.IsBeast ? 0xFF4A3A : 0xFFFFFF, true, true, 3f);
             _tag.Object.transform.SetPositionAndRotation(at + Vector3.up * 0.46f, Quaternion.LookRotation(new Vector3(to.x, to.y * 0.5f, to.z)));
         }
     }
@@ -169,6 +175,7 @@ namespace RipDive.View
         private readonly Dictionary<Gib, Bit> _bits = new Dictionary<Gib, Bit>();
         private readonly List<Gib> _old = new List<Gib>();
         private static readonly Dictionary<string, Mesh> Skins = new Dictionary<string, Mesh>();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Fresh() => Skins.Clear();
         private static readonly int[] JunkColors = { 0x3A3F4C, 0xE24B3B, 0x9FE3FF, 0x6B7487, 0xFFC21A, 0xB98CE0, 0x7A4A2A };
 
         public void Clear() { foreach (Bit b in _bits.Values) Object.Destroy(b.Object); _bits.Clear(); }

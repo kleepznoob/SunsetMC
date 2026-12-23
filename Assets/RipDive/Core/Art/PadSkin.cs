@@ -123,7 +123,7 @@ namespace RipDive.Core
         {
             int seed = Seed(p);
             bool dark = Bright(p.Tint) < 0.35f;
-            int face = p.On && dark ? 0x3B5A2C : p.Off ? Darker(p.Tint, dark ? 0.7f : 0.45f) : p.Tint, ink = p.Off ? (dark ? 0x77747E : 0x25222A) : dark ? White : 0x000000;
+            int face = p.On && dark ? 0x3B5A2C : p.Off ? Darker(p.Tint, dark ? 0.7f : 0.45f) : p.Tint, ink = p.Off ? (dark ? 0x77747E : 0xB9B4C0) : dark ? White : 0x000000;
             if (p.On && !dark) { face = White; ink = 0; }
             Slab(f.Mesh, 0, 0, p.W, p.H, 0, face, seed, true);
             if (p.W > 2.5f)
@@ -168,8 +168,8 @@ namespace RipDive.Core
             int rows = Lines(p.Body, 100, 1) + (p.Foot != "" ? 1 : 0);
             float head = Math.Min(0.24f, h * 0.36f), rest = h - head * 1.25f, bs = Math.Min(0.17f, rest / Math.Max(1, rows) * 0.84f), y = h * 0.5f - head * 0.62f;
             f.Texts.Add(new PadText { Text = p.Title, At = new Vector2(0, y), Box = new Vector2(w, head * 1.3f), Size = head, Color = p.Tint, Align = -1, Fat = true });
-            float low = p.Foot != "" ? bs * 1.25f : 0;
-            f.Texts.Add(new PadText { Text = p.Body, At = new Vector2(0, h * 0.5f - head * 1.25f - (rest - low) * 0.5f), Box = new Vector2(w, rest - low), Size = bs, Color = White, Align = -1 });
+            float low = p.Foot != "" ? bs * 1.25f : 0, tall = Math.Min(rest - low, Lines(p.Body, w, bs) * bs * 1.22f + 0.02f);
+            f.Texts.Add(new PadText { Text = p.Body, At = new Vector2(0, h * 0.5f - head * 1.3f - tall * 0.5f), Box = new Vector2(w, tall), Size = bs, Color = White, Align = -1 });
             if (p.Foot != "") f.Texts.Add(new PadText { Text = p.Foot, At = new Vector2(0, -h * 0.5f + bs * 0.6f), Box = new Vector2(w, bs * 1.3f), Size = bs * 0.86f, Color = 0xFFC21A, Align = -1 });
         }
 

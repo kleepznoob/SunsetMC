@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the real client scripts on a small stand-in for Unity, to catch crashes and take pictures without it. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><AllowUnsafeBlocks>true</AllowUnsafeBlocks><NoWarn>0649;0169;0414;0067;0660;0661;0108;0109</NoWarn>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../Assets/RipDive/Core/**/*.cs" />
+    <Compile Include="../../Assets/RipDive/Unity/**/*.cs" />
+  </ItemGroup>
+</Project>

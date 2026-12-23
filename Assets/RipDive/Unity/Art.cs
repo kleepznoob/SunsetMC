@@ -17,6 +17,10 @@ namespace RipDive.View
         private static readonly Dictionary<string, Material> Shared = new Dictionary<string, Material>();
         private static Shader _toon, _wet;
 
+        /// <summary>Play mode can start again without a reload, and by then everything made last time is gone.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Fresh() { Pictures.Clear(); Shared.Clear(); _toon = _wet = null; }
+
         public static Vector3 V(N3 v) => new Vector3(v.X, v.Y, v.Z);
         public static N3 N(Vector3 v) => new N3(v.x, v.y, v.z);
         public static Quaternion Q(NQ q) => new Quaternion(q.X, q.Y, q.Z, q.W);

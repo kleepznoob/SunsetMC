@@ -48,7 +48,7 @@ namespace RipDive.Core
         private int _serverPage, _carry, _spares = 2, _dailyLeg, _voted = -1;
         private float _dailyTime;
         private bool _fell;
-        private string _lastRun = "Touch a map on the wall ahead to start.";
+        private string _lastRun = "Your last run shows up here.";
         private double _time;
 
         public Game(Profile me, int today, uint seed)

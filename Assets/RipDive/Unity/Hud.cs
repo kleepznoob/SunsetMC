@@ -24,7 +24,7 @@ namespace RipDive.View
         {
             _ahead = new GameObject("Messages").transform; _wrist = new GameObject("Wrist").transform; Object.DontDestroyOnLoad(_ahead.gameObject); Object.DontDestroyOnLoad(_wrist.gameObject);
             Letters At(Transform p, float x, float y, float z) { var l = new Letters(p, true); l.Object.transform.localPosition = new Vector3(x, y, z); return l; }
-            _timer = At(_ahead, 0, 0.47f, 1.5f); _line = At(_ahead, 0, 0.365f, 1.5f); _banner = At(_ahead, 0, 0.2f, 1.5f); _big = At(_ahead, 0, 0.02f, 1.5f); _help = At(_ahead, 0, -0.55f, 1.5f);
+            _timer = At(_ahead, 0, 0.56f, 1.5f); _line = At(_ahead, 0, 0.455f, 1.5f); _banner = At(_ahead, 0, 0.2f, 1.5f); _big = At(_ahead, 0, 0.02f, 1.5f); _help = At(_ahead, 0, -0.8f, 1.5f);
             Material plain = Art.NewFlat(null, Art.Look.Over, false); plain.renderQueue = 4005; Art.Object("Bars", _wrist, _bars, plain);
             _scrap = At(_wrist, 0, -0.045f, -0.002f);
 
@@ -80,7 +80,7 @@ namespace RipDive.View
                 else if (g.Mode == Mode.Hunt) line = me.IsBeast ? "CATCH THEM" : "REACH THE HATCH";
                 else if (g.Mode == Mode.Daily) line = "DAILY DIVE";
             }
-            else if (g.VoteClock > 0) { clock = Mathf.CeilToInt(g.VoteClock).ToString(); line = g.Phase == Phase.Shop ? "SHOP CLOSES" : "VOTE CLOSES"; }
+            else if (g.VoteClock > 0 && !Reading(g, eye)) { clock = Mathf.CeilToInt(g.VoteClock).ToString(); line = g.Phase == Phase.Shop ? "SHOP CLOSES" : "VOTE CLOSES"; }
             _timer.Set(clock, 0.13f, color, true, true, 2f); _line.Set(line, 0.05f, 0xFFFFFF, true, true, 2f);
 
             string say = g.BannerTime > 0 ? g.Banner : ""; if (stage && !me.Alive) say = Core.Game.Why(me.LastHurt);
@@ -95,7 +95,7 @@ namespace RipDive.View
                 Quaternion hr = rig.HandRot[leftWrist ? 0 : 1]; Vector3 at = hand - hr * Vector3.forward * 0.1f + Vector3.up * 0.09f;
                 _wrist.SetPositionAndRotation(at, Quaternion.LookRotation(at - eye.position)); _wrist.localScale = Vector3.one;
             }
-            else { _wrist.SetPositionAndRotation(eye.TransformPoint(new Vector3(-0.5f, -0.34f, 0.8f)), eye.rotation); _wrist.localScale = Vector3.one * 1.7f; }
+            else { _wrist.SetPositionAndRotation(eye.TransformPoint(new Vector3(-0.72f, -0.36f, 0.8f)), eye.rotation); _wrist.localScale = Vector3.one * 1.4f; }
             Show(_wrist.gameObject, me.Alive || !stage);
             float hp = Mathf.Clamp01(me.Hp / Mathf.Max(1, s.Mods.Hp)), st = Mathf.Clamp01(me.Stamina / Mathf.Max(1, s.Mods.Stamina));
             if (Mathf.Abs(hp - _shownHp) > 0.004f || Mathf.Abs(st - _shownStamina) > 0.004f)
@@ -111,6 +111,18 @@ namespace RipDive.View
             float want = !g.Me.Vignette || !rig.Vr ? 0 : Mathf.Max(rig.Turned > 0 ? 0.75f : 0, Mathf.InverseLerp(7f, 15f, me.Vel.Length()) * 0.7f);
             _tunnelNow = Mathf.MoveTowards(_tunnelNow, want, dt * 5f); _tunnel.transform.SetPositionAndRotation(eye.position, eye.rotation); _tunnelMat.color = new Color(1, 1, 1, _tunnelNow); Show(_tunnel, _tunnelNow > 0.01f);
             float lens = g.Gore.Style == 0 ? Mathf.Clamp01(g.Gore.Lens) : 0; _lens.transform.SetPositionAndRotation(eye.position, eye.rotation); _lensMat.color = new Color(1, 1, 1, lens * 0.85f); Show(_lens, lens > 0.02f);
+        }
+
+        /// <summary>The signs show the same clock, so it only floats in front of you while you are not looking at a board.</summary>
+        private static bool Reading(Core.Game g, Transform eye)
+        {
+            Vector3 at = eye.position, f = eye.forward;
+            for (int i = 0; i < g.Pads.Count; i++)
+            {
+                Pad p = g.Pads[i]; Vector3 to = Art.V(p.Pos) - at; float d = to.magnitude;
+                if (d < (p.Id == "sign" ? 30f : 3.2f) && Vector3.Dot(f, to) > 0.8f * d) return true;
+            }
+            return false;
         }
 
         private void Bar(float y, float h, float fill, int color)

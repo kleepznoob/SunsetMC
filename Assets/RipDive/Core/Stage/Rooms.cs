@@ -48,7 +48,7 @@ namespace RipDive.Core
             // Things to climb and to hang around on.
             b.Shelf(6.6f, 0, 9.6f, 3.6f, 0, 3); b.Crate(-7.7f, 0, 9.6f, 1.5f, 6); b.Crate(-6.3f, 0, 10.0f, 1.2f, -10); b.Crate(-7.5f, 1.5f, 9.7f, 1.1f, 22); b.Crate(-7.8f, 0, 8.0f, 1.0f, 33);
             b.PipeAcross(0, 3.9f, 2.6f, 0.2f, 18, Mat.Pipe); b.PipeAcross(0, 4.3f, 3.2f, 0.13f, 18, Mat.Red); b.PipeAlong(-6.2f, 4.2f, 1, 0.18f, 19.5f, Mat.Blue); b.PipeAlong(6.4f, 4.0f, 1, 0.18f, 19.5f, Mat.Pipe);
-            b.Cyl(8.2f, 0.62f, 6.4f, 0.45f, 1.24f, Mat.Red); b.Cyl(8.3f, 0.62f, 5.3f, 0.45f, 1.24f, Mat.Blue);
+            b.Cyl(8.35f, 0.62f, 7.5f, 0.45f, 1.24f, Mat.Red); b.Cyl(-8.35f, 0.62f, -4.75f, 0.45f, 1.24f, Mat.Red);
             b.Slab(0, 0.45f, -4.6f, 2.6f, 0.45f, 0.8f, Mat.Accent); b.Slab(0, 0.95f, -4.95f, 2.6f, 0.6f, 0.25f, Mat.Accent); // The couch.
 
             // Practice corner: a stuffed ape to tear up, and the machine that eats the bits.

@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><title>wait</title><style>html,body{margin:0;background:#222;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style><canvas id="c"></canvas>
+<script type="module">
+// Draws one scene written by the preview program, with the same formulas as Toon.shader and Wet.shader.
+// view.html?name  (scenes in /out, pictures in /res)
+const name = decodeURIComponent(location.search.slice(1)), cv = document.getElementById('c');
+const W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio;
+const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+const S = await (await fetch('out/' + name + '.json')).json(), bin = await (await fetch('out/' + name + '.bin')).arrayBuffer();
+const VS = `#version 300 es
+precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 u; layout(location=3) in vec4 c;
+uniform mat4 M, VP; uniform vec4 tint; uniform vec2 scroll; uniform float useColor, behind; out vec4 col; out vec2 uv; out vec3 ws, nw;
+vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s)); }
+void main() { vec4 w = M * vec4(p, 1.); ws = w.xyz; mat3 m = mat3(M); nw = transpose(inverse(m + mat3(1e-9))) * n; gl_Position = VP * w; if (behind > 0.) gl_Position.z = gl_Position.w * 0.99999; uv = u + scroll; col = mix(vec4(1.), vec4(lin(c.rgb), c.a), useColor) * tint; }`;
+const HEAD = `#version 300 es
+precision highp float; in vec4 col; in vec2 uv; in vec3 ws, nw; out vec4 o; uniform sampler2D map, bmp; uniform float cut, alphaOnly, fogAmount, wet, coverage; uniform vec3 eye, fog; uniform vec2 range;
+float fogAt(float away) { return clamp((away - range.x) * range.y, 0., 1.) * fogAmount; }
+`;
+const TOON = HEAD + `void main() { vec4 c = texture(map, uv); c.rgb = max(c.rgb, alphaOnly); c *= col; if (cut > 0.) { c.a = clamp((c.a - cut) / max(fwidth(c.a), 1e-4) + .5, 0., 1.); if (c.a < .01) discard; } c.rgb = mix(c.rgb, fog, fogAt(distance(ws, eye))); o = c; }`;
+const WET = HEAD + `
+#define sat(x) clamp(x, 0., 1.)
+vec3 room(vec3 r, float bl) { float up = smoothstep(.90 - bl, .95 + bl * .5, r.y), sd = smoothstep(.93 - bl, .97 + bl * .5, dot(r, vec3(.93, .36, .05))); vec3 d = mix(vec3(.030, .034, .042), vec3(.085, .095, .115), sat(r.y * .5 + .5)); return d + vec3(1., .98, .94) * (up * 1.6 + sd * 1.4); }
+void main() {
+  vec4 c = texture(map, uv) * col; if (cut > 0.) { if (c.a < cut) discard; c.a = 1.; }
+  vec3 n = normalize(nw) * (gl_FrontFacing ? 1. : -1.), dx = dFdx(ws), dy = dFdy(ws); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 px = cross(dy, n), py = cross(n, dx), t = px * ux.x + py * uy.x, b = px * ux.y + py * uy.y;
+  float sc = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20)), hd = dot(cross(dx, dy), n) < 0. ? -1. : 1.; vec3 m = texture(bmp, uv).xyz * 2. - 1.; n = normalize((t * m.x + b * m.y) * sc * hd + n * m.z);
+  vec3 e = eye - ws; float away = length(e); vec3 v = e / max(away, 1e-4); const vec3 L = vec3(.392, .840, -.448) * .9529;
+  float w = sat(dot(n, L) * .9 + .1); vec3 li = vec3(1., .95, .88) * w * .83 + mix(vec3(.13, .10, .10), vec3(.25, .25, .27), sat(n.y * .5 + .5)); float ed = pow(1. - max(dot(n, v), .12), 5.); vec3 h = normalize(L + v); float g = exp2(5. + 6. * wet), s = pow(sat(dot(n, h)), g) * (g + 8.) * .012 * step(0., dot(n, L)), mi = (.035 + .22 * ed) * mix(.25, 1., wet);
+  vec3 rgb = c.rgb * li + room(reflect(-v, n), .30 * (1. - wet) + .03) * mi * col.g + min(s, 3.) * vec3(1., .96, .9) * .55 * col.g; o = vec4(mix(rgb, fog, fogAt(away)), c.a); }`;
+const FULL = `#version 300 es
+precision highp float; uniform sampler2D map; uniform vec2 size; out vec4 o; void main() { vec3 c = texture(map, gl_FragCoord.xy / size).rgb; o = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)), 1.); }`;
+function prog(v, f) { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) console.log('SHADER', gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; }
+const P = { Toon: prog(VS, TOON), Wet: prog(VS, WET) }, copy = prog(`#version 300 es
+void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2. - 1., 0., 1.); }`, FULL);
+
+// ---------------------------------------------------------------- pictures
+const ani = gl.getExtension('EXT_texture_filter_anisotropic'), T = {};
+function upload(img, srgb, clampU, clampV, flip) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, flip); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  if (img.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, img.data); else gl.texImage2D(gl.TEXTURE_2D, 0, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, clampU ? gl.CLAMP_TO_EDGE : gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, clampV ? gl.CLAMP_TO_EDGE : gl.REPEAT); if (ani) gl.texParameterf(gl.TEXTURE_2D, ani.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t; }
+async function load(n) {
+  if (n in T) return; T[n] = null;
+  if (n.startsWith('font:')) { // One letter in each cell, at the places Font in Engine.cs says they are.
+    const f = n.slice(5), F = new FontFace(f.replace('.ttf', ''), 'url(res/Fonts/' + f + ')'); await F.load(); document.fonts.add(F); const c = new OffscreenCanvas(1280, 1280), x = c.getContext('2d'); x.font = '72px "' + F.family + '"'; x.fillStyle = '#fff'; for (let i = 0; i < 95; i++) x.fillText(String.fromCharCode(32 + i), i % 10 * 128 + 24, (i / 10 | 0) * 128 + 92); T[n] = upload(c, false, 1, 1, true); return; }
+  const b = await createImageBitmap(await (await fetch('res/' + n)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' }), base = n.split('/').pop(), tiles = /^(atlas_|water_|soak|flesh|blood)/.test(base), sky = base.startsWith('sky_'); T[n] = upload(b, !/_n\./.test(n), !tiles && !sky, !tiles, false); }
+await Promise.all([...new Set(S.draws.flatMap(d => [d.tex, d.bump]).filter(Boolean))].map(load));
+const white = upload({ data: new Uint8Array([255, 255, 255, 255]) }, 0, 0, 0, false), flat = upload({ data: new Uint8Array([128, 128, 255, 255]) }, 0, 0, 0, false);
+
+// ---------------------------------------------------------------- drawing
+const rb = f => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, f, W, H); return r; }, ms = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, ms); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb(gl.SRGB8_ALPHA8)); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb(gl.DEPTH_COMPONENT24));
+const [qx, qy, qz, qw] = S.rot, rot = (x, y, z) => { const ux = -qx, uy = -qy, uz = -qz, a = 2 * (ux * x + uy * y + uz * z), b = qw * qw - ux * ux - uy * uy - uz * uz, c = 2 * qw; return [ux * a + x * b + (uy * z - uz * y) * c, uy * a + y * b + (uz * x - ux * z) * c, uz * a + z * b + (ux * y - uy * x) * c]; };
+const X = rot(1, 0, 0), Y = rot(0, 1, 0), Z = rot(0, 0, 1), O = rot(-S.eye[0], -S.eye[1], -S.eye[2]), f = 1 / Math.tan(S.fov * Math.PI / 360), a = f * H / W, n = S.near, r = S.far, A = (r + n) / (r - n), B = -2 * r * n / (r - n), col = v => [v[0] * a, v[1] * f, v[2] * A, v[2]], vp = new Float32Array([...col(X), ...col(Y), ...col(Z), O[0] * a, O[1] * f, O[2] * A + B, O[2]]);
+const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, bin, gl.STATIC_DRAW); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+gl.viewport(0, 0, W, H); const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; gl.clearColor(...S.back.map(lin), 1); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW); for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
+for (const d of S.draws) {
+  const p = P[d.sh], u = p.u, F = d.f; gl.useProgram(p.p); const g = (k, v) => F[k] ?? v;
+  gl.uniformMatrix4fv(u.M, false, d.m); gl.uniformMatrix4fv(u.VP, false, vp); gl.uniform4fv(u.tint, d.tint); gl.uniform2f(u.scroll, d.scroll[0] * S.time % 1, d.scroll[1] * S.time % 1); gl.uniform1f(u.useColor, d.sh == 'Wet' ? g('_UseColor', 1) : 1); gl.uniform1f(u.behind, g('_Behind', 0));
+  gl.uniform1f(u.cut, g('_Cutoff', 0)); gl.uniform1f(u.alphaOnly, g('_AlphaOnly', 0)); gl.uniform1f(u.fogAmount, g('_FogAmount', 1)); gl.uniform1f(u.wet, g('_Wet', .8)); gl.uniform3fv(u.eye, S.eye); gl.uniform3f(u.fog, ...S.fog.slice(0, 3)); gl.uniform2f(u.range, S.fog[3], S.fog[4]); gl.uniform1i(u.map, 0); gl.uniform1i(u.bmp, 1);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, d.bump ? T[d.bump] : flat); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, d.tex ? T[d.tex] : white);
+  const cull = g('_Cull', 2); cull ? gl.enable(gl.CULL_FACE) : gl.disable(gl.CULL_FACE); gl.cullFace(cull == 1 ? gl.FRONT : gl.BACK); const src = g('_SrcBlend', 1), dst = g('_DstBlend', 0); src == 1 && dst == 0 ? gl.disable(gl.BLEND) : (gl.enable(gl.BLEND), gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE));
+  gl.depthMask(g('_ZWrite', 1) > 0); gl.depthFunc(g('_ZTest', 4) == 8 ? gl.ALWAYS : gl.LEQUAL); g('_Coverage', 0) ? gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE) : gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); g('_Push', 0) ? (gl.enable(gl.POLYGON_OFFSET_FILL), gl.polygonOffset(-1, -1)) : gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, d.v); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, d.v + 12); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 36, d.v + 24); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 36, d.v + 32);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(bin, d.i, d.c), gl.STREAM_DRAW); gl.drawElements(gl.TRIANGLES, d.c, gl.UNSIGNED_INT, 0);
+}
+// Smooth the edges, then turn linear light into screen colours.
+const out = gl.createTexture(), of = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, out); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.SRGB8_ALPHA8, W, H); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, of); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
+gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, of); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+for (const s of [gl.DEPTH_TEST, gl.CULL_FACE, gl.BLEND, gl.POLYGON_OFFSET_FILL]) gl.disable(s); gl.depthMask(true); gl.useProgram(copy.p); gl.uniform1i(copy.u.map, 0); gl.uniform2f(copy.u.size, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3); const e = gl.getError(); if (e) console.log('GL error', e);
+document.title = 'ok';
+</script>

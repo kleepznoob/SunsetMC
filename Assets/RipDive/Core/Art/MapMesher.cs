@@ -45,12 +45,28 @@ namespace RipDive.Core
             return new Vector2((x + u) / Cells, 1f - (y + 1 - v) / Cells);
         }
 
+        /// <summary>
+        /// The block as it is drawn: trims a few millimetres bigger than what they sit on. Blocks may then share a plane
+        /// without their faces fighting over it, and collisions do not change.
+        /// </summary>
+        public static Shape Drawn(Shape s)
+        {
+            int rank = s.Mat switch
+            {
+                Mat.Hazard => 5, Mat.Yellow => 4, Mat.Accent => 4, Mat.White => 4, Mat.Dark => 3, Mat.Ink => 3, Mat.Ice => 2, Mat.Metal => 2, Mat.Crate => 2,
+                Mat.Tile => 1, Mat.Wood => 1, Mat.Red => 1, Mat.Blue => 1, Mat.Rock => 1, Mat.Dirt => 1, _ => 0
+            };
+            s.Half += new Vector3(rank * 0.004f);
+            return s;
+        }
+
         private static bool Glowing(Mat m) => m == Mat.Glow || m == Mat.Bounce || m == Mat.Volt || m == Mat.Beacon;
 
         public static void Add(MeshData o, Shape s)
         {
             bool ink = (s.Flags & ShapeFlags.NoInk) == 0 && s.Mat != Mat.Glow;
             // Far scenery is huge, so its line has to be too.
+            s = Drawn(s);
             float line = InkWidth * M.Clamp(Math.Max(s.Half.X, s.Half.Z) / 4f, 1f, 3.2f);
             Vector3 P(Vector3 l) => s.Pos + s.Ax * l.X + s.Ay * l.Y + s.Az * l.Z;
             if (s.Kind == ShapeKind.Box) { Box(o, s, P); if (ink) BoxInk(o, s, P, line); }
