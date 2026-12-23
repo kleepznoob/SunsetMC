@@ -28,7 +28,7 @@ namespace Zurbax.Core
         public readonly Blast[] Blasts;
 
         public double Time;
-        /// <summary>Seconds left before the Whistle comes. Below zero is overtime.</summary>
+        /// <summary>Seconds left before Corrupt comes for you. Below zero is overtime.</summary>
         public float Timer = 1e9f;
         public float TimeLimit = 1e9f;
         /// <summary>Time since GO.</summary>
@@ -146,7 +146,7 @@ namespace Zurbax.Core
             if (a.IsBeast) { t.MaxPush *= 1.18f; t.MaxFlow *= 1.12f; t.PushMul *= 1.1f; }
             if (a.Rush > 0) { t.MaxPush *= 1.3f; t.MaxFlow *= 1.35f; t.PushMul *= 1.15f; }
             if (a.Float > 0) { t.Gravity *= 0.3f; t.AirSteer *= 2f; }
-            if (a.Frozen > 0) { t.MaxPush *= 0.68f; t.MaxFlow *= 0.6f; }
+            if (a.Sticky > 0) { t.MaxPush *= 0.68f; t.MaxFlow *= 0.6f; }
             return t;
         }
 
@@ -158,7 +158,7 @@ namespace Zurbax.Core
             m.Frozen = !a.Alive || a.Finished || a.Out || (!live && !Safe) || a.LateStart > 0;
 
             ApeInput pose = RealPose = input.Pose;
-            bool super = input.Super && a.Stamina >= SuperCost && a.Shock <= 0;
+            bool super = input.Super && a.Stamina >= SuperCost;
             pose.Super = super;
             m.Step(pose, dt, Time);
             a.Head = m.Head; a.Vel = m.Velocity; a.HandL = m.Left.Pos; a.HandR = m.Right.Pos;
@@ -218,7 +218,7 @@ namespace Zurbax.Core
         private void StepBody(Ape a, float dt)
         {
             float D(float t) => t > 0 ? t - dt : 0;
-            a.Safe = D(a.Safe); a.Parry = D(a.Parry); a.ParryWait = D(a.ParryWait); a.Frozen = D(a.Frozen); a.Shock = D(a.Shock);
+            a.Safe = D(a.Safe); a.Parry = D(a.Parry); a.ParryWait = D(a.ParryWait); a.Sticky = D(a.Sticky);
             a.Stun = D(a.Stun); a.Rush = D(a.Rush); a.Float = D(a.Float); a.Volt = D(a.Volt); a.Five = D(a.Five);
             if (Countdown <= 0) a.LateStart = D(a.LateStart);
 
@@ -232,7 +232,7 @@ namespace Zurbax.Core
             if (a.Finished) return;
 
             a.Hp = Math.Min(Mods.Hp, a.Hp + Mods.Regen * dt);
-            if (a.Shock <= 0) a.Stamina = Math.Min(Mods.Stamina, a.Stamina + Mods.StaminaRegen * (a.Volt > 0 ? 3f : 1f) * dt);
+            a.Stamina = Math.Min(Mods.Stamina, a.Stamina + Mods.StaminaRegen * (a.Volt > 0 ? 3f : 1f) * dt);
             if (a.Bleed > 0) { a.Bleed -= dt; a.Hp -= 2.2f * dt; if (a.Hp <= 0) { Die(a, Cause.Bleed, Vector3.Zero); return; } }
 
             StepHeld(a, dt);
@@ -298,7 +298,7 @@ namespace Zurbax.Core
         {
             parried = false;
             if (!a.Alive || a.Finished || Over) return false;
-            if (a.Parry > 0 && cause != Cause.Whistle && cause != Cause.Collapse) { parried = true; Parried(a); return false; }
+            if (a.Parry > 0 && cause != Cause.TimeUp && cause != Cause.Collapse) { parried = true; Parried(a); return false; }
             if (a.Safe > 0) return false;
             a.Hp -= damage; a.Safe = 0.7f; a.LastHurt = cause; a.Yell = 0.7f;
             LosePockets(a);
@@ -357,13 +357,13 @@ namespace Zurbax.Core
             if (a.LeftArm) Toss(Part.ArmL, a, a.Shoulder(true), push * 0.4f + Spray(3f) + M.Up * 2.5f);
             if (a.RightArm) Toss(Part.ArmR, a, a.Shoulder(false), push * 0.4f + Spray(3f) + M.Up * 2.5f);
             a.LeftArm = a.RightArm = false;
-            Spill(c, push, half ? 5 : 3, cause == Cause.Bomb || cause == Cause.Whistle || cause == Cause.Chunk);
+            Spill(c, push, half ? 5 : 3, cause == Cause.Bomb || cause == Cause.Bomby || cause == Cause.TimeUp);
             Say(half ? EvKind.RipHalf : EvKind.Death, c, a.Id, (int)cause, 1, push);
             a.Respawn = 2.6f;
 
             if (a.IsDummy) a.Respawn = 4f;
             if (Mode == Mode.Hunt && !Safe) a.Out = true;
-            if (cause == Cause.Cut || (Mode == Mode.LastLap && (cause == Cause.Collapse || cause == Cause.Whistle))) a.Out = true;
+            if (cause == Cause.Cut || (Mode == Mode.LastLap && (cause == Cause.Collapse || cause == Cause.TimeUp))) a.Out = true;
             if (a == Me && !Safe && (Mode == Mode.DiveRun || Mode == Mode.Daily))
             {
                 if (Spares > 0) Spares--;
@@ -380,8 +380,8 @@ namespace Zurbax.Core
             if (Safe) { Place(a, Map.Spawn, Map.SpawnYaw); Say(EvKind.Respawn, a.Head, a.Id); a.Safe = 1; }
             else BackToSection(a);
             a.Safe = 2.5f;
-            // The Whistle does not wait at the respawn point.
-            for (int i = 0; i < Enemies.Count; i++) if (Enemies[i].Kind == Foe.Whistle && a == Me) Enemies[i].Pos = a.Head - M.Norm(M.Flat(a.Look), M.Forward) * 22f + M.Up * 4f;
+            // It does not wait at the respawn point.
+            for (int i = 0; i < Enemies.Count; i++) if (Enemies[i].Late && a == Me) Enemies[i].Pos = a.Head - M.Norm(M.Flat(a.Look), M.Forward) * 22f + M.Up * 4f;
         }
 
         // ---------------------------------------------------------------- being held
@@ -415,7 +415,7 @@ namespace Zurbax.Core
             if (a.HeldFor < need) return;
 
             Vector3 pull = M.Norm(d, M.Down) * 5f;
-            Cause why = foe ? Cause.Mitts : Cause.Beast;
+            Cause why = foe ? Cause.Shreddy : Cause.Beast;
             bool left = a.HeldLeft;
             a.HeldBy = -1; a.HeldFor = 0;
             if (beast != null)
@@ -605,7 +605,7 @@ namespace Zurbax.Core
                     Vector3 to = b.Pos + b.Vel * dt;
                     if (World.SphereCast(b.Pos, to, 0.2f, out Hit h)) { b.Pos = h.Center; b.Vel = Vector3.Reflect(b.Vel, h.Normal) * 0.45f; }
                     else b.Pos = to;
-                    for (int e = 0; e < Enemies.Count; e++) if (!Enemies[e].Gone && (Enemies[e].Pos - b.Pos).Length() < Enemies[e].Size + 0.3f) b.Fuse = 0;
+                    for (int e = 0; e < Enemies.Count; e++) if (Enemies[e].Here && (Enemies[e].Pos - b.Pos).Length() < Enemies[e].Size + 0.3f) b.Fuse = 0;
                     if (b.Pos.Y < Map.WaterY) { b.Gone = true; continue; }
                 }
                 if (!b.Lit)
@@ -623,7 +623,7 @@ namespace Zurbax.Core
             }
         }
 
-        public void Boom(Vector3 at)
+        public void Boom(Vector3 at, Cause cause = Cause.Bomb)
         {
             Say(EvKind.Boom, at);
             for (int k = 0; k < Apes.Count; k++)
@@ -634,9 +634,9 @@ namespace Zurbax.Core
                 float f = 1f - l / 2.8f * 0.6f;
                 Vector3 push = M.Norm(d + M.Up * 0.7f, M.Up) * (11f * f * (Mods.BlastHurt < 1 ? 1.3f : 1f));
                 // Blast jumps are allowed: even a dodged bomb still throws you.
-                if (!Hurt(a, 40f * f * Mods.BlastHurt, Cause.Bomb, push, out bool parried) && !parried && a.Alive) Knock(a, push);
+                if (!Hurt(a, 40f * f * Mods.BlastHurt, cause, push, out bool parried) && !parried && a.Alive) Knock(a, push);
             }
-            for (int e = 0; e < Enemies.Count; e++) if (!Enemies[e].Gone && Enemies[e].Kind != Foe.Whistle && (Enemies[e].Pos - at).Length() < 3f) StunFoe(e);
+            for (int e = 0; e < Enemies.Count; e++) if (!Enemies[e].Late && (Enemies[e].Pos - at).Length() < 3f) StunFoe(e);
         }
 
         // ---------------------------------------------------------------- body parts
@@ -722,7 +722,7 @@ namespace Zurbax.Core
                     if (SellSpot(g.Pos)) { Sell(i); continue; }
                     for (int e = 0; e < Enemies.Count; e++)
                     {
-                        if (Enemies[e].Gone || Enemies[e].Kind == Foe.Whistle || (Enemies[e].Pos - g.Pos).Length() > Enemies[e].Size + 0.2f) continue;
+                        if (!Enemies[e].Here || Enemies[e].Late || (Enemies[e].Pos - g.Pos).Length() > Enemies[e].Size + 0.2f) continue;
                         StunFoe(e); g.Thrown = 0; break;
                     }
                     for (int k = 1; k < Apes.Count && g.Thrown > 0; k++)

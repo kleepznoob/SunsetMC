@@ -160,8 +160,10 @@ namespace Zurbax.Core
                     s.Timer = s.TimeLimit = Math.Max(45f, fair * Math.Max(0.62f, 1f - 0.05f * (Round - 1)) + mods.Time);
                     int foes = Mode == Mode.Daily ? 2 : Round == 1 ? 1 : 1 + Math.Min(3, Round / 3);
                     var pick = new Rng(seed + 5u);
-                    var kinds = new List<Foe> { Foe.Nap, Foe.Slushy, Foe.Chunk, Foe.Stormy, Foe.Buzz, Foe.Mitts };
-                    for (int i = 0; i < foes; i++) { int k = pick.Int(Round == 1 ? 3 : kinds.Count); s.AddFoe(kinds[k]); kinds.RemoveAt(k); }
+                    // Easy ones first. The medium ones join from stage 2 and the hard ones from stage 4.
+                    var kinds = new List<Foe> { Foe.Cubey, Foe.Disc, Foe.Shreddy, Foe.Marsh, Foe.Bomby, Foe.Corrupt };
+                    int deep = Mode == Mode.Daily || Round >= 4 ? 6 : Round >= 2 ? 4 : 2; kinds.RemoveRange(deep, kinds.Count - deep);
+                    for (int i = 0; i < foes; i++) { int k = pick.Int(kinds.Count); s.AddFoe(kinds[k]); kinds.RemoveAt(k); }
                     foreach (string id in Curses) { Curse c = Shop.CurseOf(id); if (c != null && c.Foe != Foe.Count) s.AddFoe(c.Foe); }
                     Say(map.Name + (run ? "  -  STAGE " + Round : "  -  LEG " + (_dailyLeg + 1) + " OF 3"), 3.5f);
                     break;
@@ -373,13 +375,13 @@ namespace Zurbax.Core
                 case Cause.Water: return "You are not a strong swimmer.";
                 case Cause.Thorn: return "Hugged a plant.";
                 case Cause.Bomb: return "Stood next to a bomb.";
-                case Cause.Buzz: return "BUZZ got a clean line.";
-                case Cause.Slushy: return "SLUSHY froze you solid.";
-                case Cause.Stormy: return "STORMY was having a bad day.";
-                case Cause.Chunk: return "CHUNK did not say sorry.";
-                case Cause.Nap: return "You woke NAP.";
-                case Cause.Mitts: return "MITTS wanted a hug.";
-                case Cause.Whistle: return "THE WHISTLE blew.";
+                case Cause.Cubey: return "CUBEY rolled a six.";
+                case Cause.Disc: return "DISC hit every note.";
+                case Cause.Shreddy: return "SHREDDY was hungry.";
+                case Cause.Marsh: return "MARSH got you all sticky.";
+                case Cause.Bomby: return "BOMBY just wanted a hug.";
+                case Cause.Corrupt: return "CORRUPT needed a hand.";
+                case Cause.TimeUp: return "Time was up. CORRUPT was not late.";
                 case Cause.Beast: return "Torn up by the beast.";
                 case Cause.Bleed: return "Ran out of blood.";
                 case Cause.Collapse: return "The ground left without you.";
@@ -416,8 +418,8 @@ namespace Zurbax.Core
                 case EvKind.RipHalf:
                     if (Phase == Phase.Stage && Sim.Me.IsBeast && !me) { Bump(Stat.BeastRips, 1); Me.Rips++; }
                     break;
-                case EvKind.FoeJoin: if (Phase == Phase.Stage && e.Arg != (int)Foe.Whistle && Sim.Clock > 1f) Say(Sim.FoeNames[e.Arg] + " JOINS", 3f); break;
-                case EvKind.Whistle: Say("TIME IS UP. IT IS COMING.", 5f); break;
+                case EvKind.FoeJoin: if (Phase == Phase.Stage && Sim.Timer > 0 && Sim.Clock > 1f) Say(Sim.FoeNames[e.Arg] + " JOINS", 3f); break;
+                case EvKind.TimeUp: Say("TIME IS UP. CORRUPT IS COMING.", 5f); break;
                 case EvKind.Cut: if (Mode == Mode.LastLap && !me) Say(Sim.Apes[e.Ape].Name + " IS OUT", 2.5f); break;
                 case EvKind.Go: if (Mode == Mode.LastLap) Say("LAP " + Sim.Lap + " OF " + Sim.LapsToWin, 2f); break;
             }

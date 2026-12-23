@@ -110,20 +110,8 @@ namespace Zurbax.View
         public void Bang(Vector3 at, float size) { Add(5, at, Vector3.zero, size * 0.6f, size * 4f, 0.16f, Color.white); Add(4, at, Vector3.zero, size * 0.5f, size * 2f, 0.1f, Color.white); }
         public void Smoke(Vector3 at, int count, float size) { for (int i = 0; i < count; i++) Add(6, at + Any(size * 0.5f), Any(3f) + Vector3.up * 1.5f, size * Random.Range(0.4f, 0.8f), size * 0.8f, Random.Range(0.5f, 1f), Color.white, -1.5f, Random.Range(-60f, 60f)); }
         public void Drops(Vector3 at, int count) { for (int i = 0; i < count; i++) Add(9, at + Any(0.4f), Any(3f) + Vector3.up * Random.Range(3f, 7f), Random.Range(0.12f, 0.3f), 0, Random.Range(0.5f, 0.9f), Color.white, 14f); }
-        public void Ice(Vector3 at, int count) { for (int i = 0; i < count; i++) Add(11, at, Any(4f), Random.Range(0.1f, 0.25f), 0, Random.Range(0.3f, 0.6f), Color.white, 8f, Random.Range(-400f, 400f)); }
+        public void Goo(Vector3 at, int count) { for (int i = 0; i < count; i++) Add(9, at, Any(3f) + Vector3.up * 1.5f, Random.Range(0.1f, 0.26f), 0, Random.Range(0.35f, 0.7f), new Color(1, 0.72f, 0.82f), 8f); }
         public void Paper(Vector3 at, int count, Color c) { for (int i = 0; i < count; i++) Add(13, at, Any(4f) + Vector3.up * 3f, Random.Range(0.06f, 0.14f), 0, Random.Range(0.7f, 1.4f), Color.HSVToRGB(Random.value, 0.75f, 1f), 7f, Random.Range(-500f, 500f)); }
         public void Ripple(Vector3 at, float size, Color c) => Add(8, at, Vector3.zero, size * 0.2f, size * 3f, 0.3f, c);
-        public void Bolt(Vector3 from, Vector3 to)
-        {
-            Vector3 last = from; for (int i = 1; i <= 7; i++) { Vector3 p = Vector3.Lerp(from, to, i / 7f); if (i < 7) p += Any(0.35f); _bolts.Add((last, p, Time.time + 0.18f)); last = p; }
-            Bang(to + Vector3.up * 0.2f, 1.6f); Dust(to, Vector3.up, 5, 0.4f);
-        }
-
-        private readonly List<(Vector3 A, Vector3 B, float Until)> _bolts = new List<(Vector3, Vector3, float)>();
-
-        public void Bolts()
-        {
-            for (int i = _bolts.Count - 1; i >= 0; i--) { if (_bolts[i].Until < Time.time) { _bolts.RemoveAt(i); continue; } Line(_bolts[i].A, _bolts[i].B, 0.14f, new Color(1, 0.95f, 0.55f)); }
-        }
     }
 }

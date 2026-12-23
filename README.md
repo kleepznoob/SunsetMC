@@ -36,7 +36,7 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 - **3 hand-built stages:** BLUE SKIES (floating islands), RUSTWORKS (an abandoned base), SUNBURN (desert). Ten sections each. Nothing is generated.
 - **4 modes:** DIVE RUN (endless rounds), LAST LAP (3 laps, the slowest get cut, the track falls apart), HUNT (one ape is the beast and rips the rest), DAILY (the same three stages and curses for everybody, one clock).
 - **The vote wall:** three pictures, one per map. Touch one: its frame turns white and your dot appears under the picture. Everyone's dots show.
-- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 16 curses, 7 enemies, 3 classes.
+- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 16 curses, 6 enemies, 3 classes.
 - **Your ape:** drawn fur in 10 colours, 11 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
 - **Your name** floats over your head in pixel letters. Type it on the keys next to the mirror.
 - **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. The microphone is only used for how loud and how deep the sound is. Nothing is recorded, saved or sent. The switch is on the settings board.

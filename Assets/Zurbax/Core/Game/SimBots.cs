@@ -83,7 +83,7 @@ namespace Zurbax.Core
                 if (next >= Route.Stops.Count) { if (!a.IsBeast) Finish(a); return; }
                 while (Route.Stops[next].Ring >= 0 && next < Route.Stops.Count - 1 && next > 0) next += back ? -1 : 1;
                 Vector3 goal = StopFor(a, next);
-                float d = (goal - here).Length(), pace = a.Speed * (a.Arms < 2 ? 0.6f : 1f) * (a.Frozen > 0 ? 0.6f : 1f);
+                float d = (goal - here).Length(), pace = a.Speed * (a.Arms < 2 ? 0.6f : 1f) * (a.Sticky > 0 ? 0.6f : 1f);
                 // Wait for a lift that is out of reach.
                 if (Route.Stops[next].Rides >= 0 && goal.Y - here.Y > 2.6f) { a.Wait = 0.1f; return; }
                 a.HopFrom = here; a.Stop = next; a.HopT = 0; a.HopTime = Math.Max(0.32f, d / (d > 8f ? 12f : pace));

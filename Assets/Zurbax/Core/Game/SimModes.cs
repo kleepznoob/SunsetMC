@@ -19,7 +19,7 @@ namespace Zurbax.Core
         public bool Won;
         /// <summary>Pause between laps while the losers are taken care of.</summary>
         public float Intermission;
-        private bool _whistled;
+        private bool _late;
         private float _lapClock;
         private int _placed;
 
@@ -63,7 +63,7 @@ namespace Zurbax.Core
             {
                 case Mode.DiveRun:
                 case Mode.Daily:
-                    if (Timer <= 0 && !_whistled) { _whistled = true; AddFoe(Foe.Whistle); Say(EvKind.Whistle, Me.Head); }
+                    if (Timer <= 0 && !_late) { _late = true; AddFoe(Foe.Corrupt, true); Say(EvKind.TimeUp, Me.Head); }
                     if (Lap > 1) Collapse(dt, 10f, 2.6f);
                     break;
                 case Mode.LastLap: StepLaps(dt); break;

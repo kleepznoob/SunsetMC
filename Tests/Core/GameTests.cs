@@ -264,7 +264,7 @@ public class GameTests
     {
         Game g = New(); Ape me = g.Sim.Me; Run(g, 0.2f); Assert.Equal(0, me.Mouth);
         me.Talk = 0.6f; Assert.Equal(0.6f, me.Mouth, 3); me.Talk = 0; Assert.Equal(0, me.Mouth);
-        me.Safe = 0; Assert.True(g.Sim.Hurt(me, 5, Cause.Buzz, Vector3.Zero, out _)); Assert.True(me.Mouth > 0.4f, me.Mouth.ToString()); Run(g, 1f); Assert.Equal(0, me.Mouth);
+        me.Safe = 0; Assert.True(g.Sim.Hurt(me, 5, Cause.Disc, Vector3.Zero, out _)); Assert.True(me.Mouth > 0.4f, me.Mouth.ToString()); Run(g, 1f); Assert.Equal(0, me.Mouth);
     }
 
     [Fact]
@@ -316,7 +316,7 @@ public class GameTests
     public void Your_own_torn_arm_can_be_stuck_back_on_and_you_can_move_without_it()
     {
         Game g = New(); Run(g, 0.5f); Sim s = g.Sim; Ape me = s.Me;
-        s.RipArm(me, true, Cause.Mitts, M.Up);
+        s.RipArm(me, true, Cause.Shreddy, M.Up);
         Assert.False(me.LeftArm); Assert.True(me.Bleed > 0);
         Gib arm = s.Gibs.Single(x => x.Part == Part.ArmL && x.Owner == 0);
         Run(g, 1.5f);
@@ -341,7 +341,7 @@ public class GameTests
     public void Diving_into_an_attack_parries_it_and_a_stunned_enemy_can_be_torn_in_half()
     {
         Sim s = Arena(); Ape me = s.Me;
-        s.AddFoe(Foe.Buzz); Enemy e = s.Enemies[0];
+        s.AddFoe(Foe.Corrupt); Enemy e = s.Enemies[0];
         e.Pos = me.Chest + M.Forward * 1.5f; e.Aim = -M.Forward; e.Go(FoeState.Strike);
         var dive = Idle; dive.Dive = true;
         for (int i = 0; i < 20 && e.Stun <= 0; i++) s.Step(dive, Dt);
@@ -356,16 +356,73 @@ public class GameTests
             e.Pos = me.Head + M.Forward * 0.5f;
             s.Step(Reach(me, e.Pos - M.Right * w, e.Pos + M.Right * w, i > 5, i > 5), Dt);
         }
-        Assert.True(e.Gone); Assert.Equal(scrap + 40, s.Scrap); Assert.Contains(s.Events, x => x.Kind == EvKind.FoeRip);
+        Assert.True(e.Gone); Assert.Equal(scrap + Sim.FoePay[(int)Foe.Corrupt], s.Scrap); Assert.Contains(s.Events, x => x.Kind == EvKind.FoeRip);
     }
 
     [Fact]
-    public void A_missed_parry_hurts_and_buzz_takes_an_arm()
+    public void A_missed_parry_hurts_and_corrupt_takes_an_arm()
     {
-        Sim s = Arena(); s.AddFoe(Foe.Buzz); Enemy e = s.Enemies[0];
+        Sim s = Arena(); s.AddFoe(Foe.Corrupt); Enemy e = s.Enemies[0];
         e.Pos = s.Me.Chest + M.Forward * 1.5f; e.Aim = -M.Forward; e.Go(FoeState.Strike);
         for (int i = 0; i < 20 && s.Me.Hp >= 100; i++) s.Step(Idle, Dt);
         Assert.InRange(s.Me.Hp, 50, 70); Assert.Equal(1, s.Me.Arms); Assert.Contains(s.Gibs, g => g.Part == Part.ArmL || g.Part == Part.ArmR);
+    }
+
+    [Fact]
+    public void Easy_enemies_hurt_less_than_hard_ones_and_leave_your_arms_on()
+    {
+        foreach (Foe f in new[] { Foe.Cubey, Foe.Disc })
+        {
+            Sim s = Arena(); Enemy e = s.AddFoe(f); e.Pos = s.Me.Chest + M.Forward * 1.5f; e.Aim = -M.Forward; e.Go(FoeState.Strike);
+            for (int i = 0; i < 20 && s.Me.Hp >= 100; i++) s.Step(Idle, Dt);
+            Assert.InRange(s.Me.Hp, 80, 95); Assert.Equal(2, s.Me.Arms);
+        }
+    }
+
+    [Fact]
+    public void Disc_comes_back_the_way_it_came()
+    {
+        Sim s = Arena(); Enemy e = s.AddFoe(Foe.Disc); e.Pos = s.Me.Chest + new Vector3(5, 3, -4); Vector3 from = e.Pos; e.Aim = M.Forward; e.Go(FoeState.Strike); float far = 0;
+        for (int i = 0; i < 400 && e.State != FoeState.Drift; i++) { s.Step(Idle, Dt); far = Math.Max(far, (e.Pos - from).Length()); }
+        Assert.True(far > 10, "flew " + far); Assert.True((e.Pos - from).Length() < 1f, "ended " + (e.Pos - from).Length());
+    }
+
+    [Fact]
+    public void Standing_still_brings_shreddy_up_and_it_takes_an_arm_unless_you_dive()
+    {
+        foreach (bool dive in new[] { false, true })
+        {
+            Sim s = Arena(); Enemy e = s.AddFoe(Foe.Shreddy); e.Next = 0; bool held = false;
+            for (int i = 0; i < 72 * 12 && s.Me.Arms == 2 && !(dive && held && s.Me.HeldBy == -1); i++) { var p = Idle; p.Dive = dive && s.Me.HeldFor > 0.3f; s.Step(p, Dt); held |= s.Me.HeldBy == 0; s.Me.Hp = 100; }
+            Assert.True(held, "never bit"); Assert.Equal(dive ? 2 : 1, s.Me.Arms);
+        }
+    }
+
+    [Fact]
+    public void Marsh_goo_slows_you_and_wears_off()
+    {
+        Sim s = Arena(); s.Shots.Add(new Shot { Pos = s.Me.Chest + M.Forward * 2, Vel = -M.Forward * 12, Life = 2 });
+        for (int i = 0; i < 20; i++) s.Step(Idle, Dt);
+        Assert.True(s.Me.Sticky > 1.5f); Assert.Equal(88, s.Me.Hp); for (int i = 0; i < 72 * 3; i++) s.Step(Idle, Dt); Assert.True(s.Me.Sticky <= 0);
+    }
+
+    [Fact]
+    public void Bomby_runs_up_goes_off_and_comes_back_and_a_hit_puts_its_fuse_out()
+    {
+        Sim s = Arena(); Enemy e = s.AddFoe(Foe.Bomby); e.Next = 0; e.Pos = s.Me.Chest + M.Forward * 6; bool lit = false, boom = false;
+        for (int i = 0; i < 72 * 6 && !boom; i++) { s.Step(Idle, Dt); lit |= e.State == FoeState.Warn; boom = s.Events.Any(x => x.Kind == EvKind.Boom); s.Events.Clear(); }
+        Assert.True(lit && boom); Assert.True(s.Me.Hp < 100); Assert.False(e.Here); for (int i = 0; i < 72 * 7; i++) s.Step(Idle, Dt); Assert.True(e.Here, "back again");
+
+        s = Arena(); e = s.AddFoe(Foe.Bomby); e.Next = 0; e.Pos = s.Me.Chest + M.Forward * 2; for (int i = 0; i < 40; i++) s.Step(Idle, Dt); Assert.Equal(FoeState.Warn, e.State);
+        s.StunFoe(0); for (int i = 0; i < 72 * 3; i++) s.Step(Idle, Dt); Assert.DoesNotContain(s.Events, x => x.Kind == EvKind.Boom); Assert.Equal(100, s.Me.Hp);
+    }
+
+    [Fact]
+    public void Every_enemy_model_is_whole_and_small_enough()
+    {
+        var all = new Dictionary<string, MeshData> { ["cubey"] = ApeModel.Cubey(), ["disc"] = ApeModel.Disc(), ["marsh"] = ApeModel.Marsh(), ["bomby"] = ApeModel.Bomby(), ["shreddy"] = ApeModel.ShreddyHead(), ["grin"] = ApeModel.Grin(1), ["fire"] = ApeModel.Fire(0.4f, 0.7f, 12, 1, 2, 3), ["goo"] = ApeModel.Goo(), ["coat"] = ApeModel.Coat(), ["body"] = ApeModel.CorruptBody().Rest, ["loose"] = ApeModel.CorruptLimb(true, true).Rest };
+        foreach (var (name, m) in all) { Assert.NotEmpty(m.Tris); Assert.True(m.Tris.Count / 3 < 12000, name + " " + m.Tris.Count / 3); Assert.All(m.Tris, i => Assert.InRange(i, 0, m.Pos.Count - 1)); Assert.All(m.Pos, p => Assert.True(M.Finite(p), name)); }
+        var w = new MeshData(); var line = Enumerable.Range(0, 15).Select(i => new Vector3(0, i * 0.2f, 0)).ToArray(); ApeModel.WormBody(w, line, Enumerable.Repeat(0.4f, 15).ToArray(), 0.02f); Assert.All(w.Tris, i => Assert.InRange(i, 0, w.Pos.Count - 1));
     }
 
     [Fact]
@@ -379,12 +436,12 @@ public class GameTests
     }
 
     [Fact]
-    public void Running_out_of_time_brings_the_whistle_and_nothing_stops_it()
+    public void Running_out_of_time_brings_corrupt_and_nothing_stops_it()
     {
         Sim s = Arena(); s.Timer = 0.01f; s.Spares = 0;
         for (int i = 0; i < 72 * 60 && !s.Over; i++) { var d = Idle; d.Dive = i % 20 < 10; s.Step(d, Dt); }
-        Assert.True(s.Over); Assert.Equal(Cause.Whistle, s.OverCause);
-        Assert.Contains(s.Enemies, e => e.Kind == Foe.Whistle);
+        Assert.True(s.Over); Assert.Equal(Cause.TimeUp, s.OverCause);
+        Assert.Contains(s.Enemies, e => e.Kind == Foe.Corrupt && e.Late);
     }
 
     [Fact]
@@ -510,7 +567,7 @@ public class GameTests
     [Fact]
     public void Blood_flies_lands_sticks_and_an_arm_stump_keeps_spurting()
     {
-        Gore g = Slaughter(0, out Sim s, x => x.RipArm(x.Me, true, Cause.Mitts, M.Right * 3), 2f);
+        Gore g = Slaughter(0, out Sim s, x => x.RipArm(x.Me, true, Cause.Shreddy, M.Right * 3), 2f);
         Assert.True(g.Stains.Count > 40, "stains " + g.Stains.Count); Assert.True(s.Me.Soak > 0.3f); Assert.True(g.Lens >= 0);
         foreach (Gore.Stain t in g.Stains) { Assert.True(s.World.Nearest(t.Pos, 0.2f, out _) < 0.05f, "a stain is floating"); Assert.InRange(t.Normal.Length(), 0.99f, 1.01f); }
         int before = g.Stains.Count + g.Drops.Count; for (int i = 0; i < 72; i++) { g.Step(s, s.Events, Dt); s.Events.Clear(); s.Step(Idle, Dt); }

@@ -79,7 +79,7 @@ namespace Zurbax.Core
             VoteWall(new Wall(0, 6.84f, 180), 2.6f, 2.25f, 2.0f, 1.35f);
             for (int i = 0; i < _offer.Count; i++) Add("up" + i, PadKind.Card, -6.84f, 1.35f, 3.2f - i * 1.95f, 90, 1.75f, 1.7f, _offer[i].Name, _offer[i].Text, "up_" + _offer[i].Id, 0x5DBB3F);
             Add("upsign", PadKind.Board, -6.84f, 2.55f, 0.25f, 90, 5.0f, 0.45f, "BUY SOMETHING NICE", "", "", 0x5DBB3F, false);
-            for (int i = 0; i < _curses.Count; i++) Add("curse" + i, PadKind.Card, 6.84f, 1.35f, -1.75f + i * 1.95f, -90, 1.75f, 1.7f, _curses[i].Name, _curses[i].Text, _curses[i].Foe != Foe.Count ? "foe_" + (int)_curses[i].Foe : "curse_" + _curses[i].Id, 0xE23B3B);
+            for (int i = 0; i < _curses.Count; i++) Add("curse" + i, PadKind.Card, 6.84f, 1.35f, -1.75f + i * 1.95f, -90, 1.75f, 1.7f, _curses[i].Name, _curses[i].Text, _curses[i].Foe != Foe.Count ? "foe_" + Sim.FoeNames[(int)_curses[i].Foe].ToLowerInvariant() : "curse_" + _curses[i].Id, 0xE23B3B);
             Add("cursesign", PadKind.Board, 6.84f, 2.55f, 0.2f, -90, 5.0f, 0.45f, "TAKE ONE. YOU HAVE TO.", "", "", 0xE23B3B, false);
             Add("ready", PadKind.Button, 0, 1.55f, -4.33f, 0, 1.8f, 0.6f, "READY", "", "", 0xFFC21A);
             Add("wallet", PadKind.Board, 0, 0.85f, -4.33f, 0, 2.6f, 0.6f, "", "", "", 0xFFFFFF, false);

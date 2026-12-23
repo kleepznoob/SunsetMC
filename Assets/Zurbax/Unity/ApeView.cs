@@ -87,6 +87,10 @@ namespace Zurbax.View
             return m;
         }
 
+        private static Mesh _sticky;
+        /// <summary>What Marsh leaves on you.</summary>
+        public static Mesh Sticky => _sticky != null ? _sticky : _sticky = Art.Make(ApeModel.Coat(), false, "Goo");
+
         public static Mesh Hat(int hat) => Hat(hat, out _);
 
         /// <summary>Also says how high above the eyes it reaches.</summary>
@@ -120,7 +124,7 @@ namespace Zurbax.View
         private readonly Transform[] _bones = new Transform[(int)Bone.Count];
         private readonly SkinnedMeshRenderer _body, _soak;
         private readonly Material _soakMat;
-        private readonly GameObject _headStump, _headWound, _chestStump, _chestWound, _hipsStump, _socketL, _socketR, _neck, _upperL, _upperR, _ice;
+        private readonly GameObject _headStump, _headWound, _chestStump, _chestWound, _hipsStump, _socketL, _socketR, _neck, _upperL, _upperR, _goo;
         private readonly MeshFilter _mouth;
         private GameObject _hat;
         private float _hatTop = 0.19f, _mouthRound;
@@ -143,10 +147,8 @@ namespace Zurbax.View
             _socketL = Art.Object("Socket", B(Bone.Chest), ApeParts.Inside("socketL", () => ApeModel.Socket(true)), f); _socketR = Art.Object("Socket", B(Bone.Chest), ApeParts.Inside("socketR", () => ApeModel.Socket(false)), f);
             _neck = Art.Object("Neck", B(Bone.Chest), ApeParts.Inside("neck", ApeModel.NeckStump), f);
             _upperL = Art.Object("Torn arm", B(Bone.UpperL), ApeParts.Inside("upper", () => ApeParts.Upper.Stump), f); _upperR = Art.Object("Torn arm", B(Bone.UpperR), ApeParts.Inside("upper", () => ApeParts.Upper.Stump), f);
-            MeshData cube = MeshData.Block(N3.Zero, new N3(0.95f, 1.15f, 0.8f), 0xBFF0FF);
-            Material frost = Art.Flat("Art/none", Art.Look.Clear); frost.color = new Color(1, 1, 1, 0.38f);
-            _ice = Art.Object("Ice", B(Bone.Chest), Art.Make(cube), frost); _ice.transform.localPosition = new Vector3(0, -0.12f, 0);
-            foreach (GameObject o in new[] { _headStump, _headWound, _chestStump, _chestWound, _hipsStump, _socketL, _socketR, _neck, _upperL, _upperR, _ice }) o.SetActive(false);
+            _goo = Art.Object("Goo", B(Bone.Head), ApeParts.Sticky, Art.Flat(null, Art.Look.Solid));
+            foreach (GameObject o in new[] { _headStump, _headWound, _chestStump, _chestWound, _hipsStump, _socketL, _socketR, _neck, _upperL, _upperR, _goo }) o.SetActive(false);
             // Yours hangs over your head too. The mirror is where you get to see it.
             if ((ape.Id != 0 || twin) && !ape.IsDummy) _tag = new NameTag();
         }
@@ -217,7 +219,7 @@ namespace Zurbax.View
             Show(_socketL, blood && (!armL || pullL > open)); Show(_socketR, blood && (!armR || pullR > open));
             Show(_upperL, blood && armL && pullL > open); Show(_upperR, blood && armR && pullR > open);
             Show(_headWound, blood && !mine && a.Hp < 40); Show(_chestWound, blood && a.Hp < 40);
-            Show(_ice, a.Frozen > 0 && !mine);
+            Show(_goo, a.Sticky > 0 && !mine);
             bool soaked = blood && a.Soak > 0.03f; if (_soak.enabled != soaked) _soak.enabled = soaked;
             if (soaked) _soakMat.SetFloat("_Cutoff", Mathf.Max(0.02f, 1 - a.Soak * 0.8f));
 
@@ -230,7 +232,6 @@ namespace Zurbax.View
                 float high = Mathf.Clamp01((at.y - hit.Center.Y) / 14f);
                 fx.Shadow(Art.V(hit.Center - hit.Normal * 0.1f), Art.V(hit.Normal), 0.34f + high * 0.5f, 0.9f - high * 0.55f);
             }
-            if (a.Shock > 0 && Random.value < 0.25f) fx.Sign(at + Random.insideUnitSphere * 0.45f, 0.35f, 7, Color.white, Random.Range(-40f, 40f));
             if (a.Volt > 0 && Random.value < 0.15f) fx.Sign(at + Random.insideUnitSphere * 0.6f, 0.2f, 7, new Color(0.7f, 1, 1));
             if (a.Stun > 0) for (int i = 0; i < 3; i++) { float w = Time.time * 5 + i * 2.1f; fx.Sign(at + new Vector3(Mathf.Cos(w) * 0.3f, 0.4f, Mathf.Sin(w) * 0.3f), 0.16f, 3, Color.white); }
             if (a.IsBeast && !mine) fx.Sign(at + Vector3.up * 0.95f, 0.45f, 14, Color.white);
@@ -246,7 +247,7 @@ namespace Zurbax.View
         private readonly List<Gib> _old = new List<Gib>();
         private static readonly Dictionary<string, Mesh> Skins = new Dictionary<string, Mesh>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Fresh() => Skins.Clear();
-        private static readonly int[] JunkColors = { 0x3A3F4C, 0xE24B3B, 0x9FE3FF, 0x6B7487, 0xFFC21A, 0xB98CE0, 0x7A4A2A };
+        private static readonly int[] JunkColors = { 0x8E6BFF, 0xDFE4F0, 0x86C93C, 0xFFD9E4, 0x3B3652, 0x3A2A52 };
 
         public void Clear() { foreach (Bit b in _bits.Values) Object.Destroy(b.Object); _bits.Clear(); }
 

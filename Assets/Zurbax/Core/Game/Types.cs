@@ -4,14 +4,14 @@ namespace Zurbax.Core
 {
     public enum Mode : byte { DiveRun, LastLap, Hunt, Daily }
     public enum ApeClass : byte { Diver, Rusher, Floater }
-    public enum Cause : byte { None, Water, Thorn, Bomb, Buzz, Slushy, Stormy, Chunk, Nap, Mitts, Whistle, Beast, Collapse, Bleed, Cut, Cheat }
+    public enum Cause : byte { None, Water, Thorn, Bomb, Cubey, Disc, Shreddy, Marsh, Bomby, Corrupt, TimeUp, Beast, Collapse, Bleed, Cut, Cheat }
     /// <summary>Everything that can end up on the floor. Junk is a scrap of enemy; what follows it is what was inside an ape.</summary>
     public enum Part : byte { Head, Chest, Hips, ArmL, ArmR, Junk, Heart, Guts, Meat, Bone, Eye, Brain }
 
     public enum EvKind : byte
     {
         Scrap, Bag, Hurt, RipArm, RipHead, RipHalf, Death, Parry, Dive, Launch, Super, Land, Bounce, Ring, Beacon, Checkpoint,
-        Fuse, Boom, Aim, Zap, IceShot, IceHit, Shove, FoeStun, FoeRip, FoeJoin, Whistle, NapWake, MittsUp, Grabbed, Freed,
+        Fuse, Boom, Aim, Goo, Splat, Shove, FoeStun, FoeRip, FoeJoin, TimeUp, WormUp, Grabbed, Freed,
         Respawn, Finish, Crumble, Regrow, Grab, Throw, Recycle, Splash, Volt, Go, Count, Collapse, Cut,
         Press, Vote, Buy, Deny, Quest, LevelUp, Unlock, Denied,
         Foul, Gong, GongsDone, Dunk, Miss, Clap

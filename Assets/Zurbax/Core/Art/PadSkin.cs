@@ -39,7 +39,6 @@ namespace Zurbax.Core
         public const int Board = 0x1C1A21, White = 0xFFFFFF, Grey = 0x8D8A94;
         private const float Line = 0.022f;
 
-        public static readonly string[] FoeArt = { "foe_whistle", "foe_chunk", "foe_slushy", "foe_stormy", "foe_buzz", "foe_nap", "foe_mitts" };
 
         /// <summary>Changes whenever the pad has to be drawn again.</summary>
         public static int Stamp(Pad p)
@@ -215,8 +214,7 @@ namespace Zurbax.Core
         private static void Picture(PadFace f, Pad p, float x, float y, float w, float h)
         {
             string s = p.Image;
-            if (s.StartsWith("foe_", StringComparison.Ordinal)) { f.Image = "Art/" + FoeArt[int.Parse(s.Substring(4))]; f.UvMin = new Vector2(0, 0.5f); f.UvMax = new Vector2(0.5f, 1); }
-            else f.Image = (s.StartsWith("map_", StringComparison.Ordinal) ? "Art/Posters/" : "Art/Icons/") + s;
+            f.Image = (s.StartsWith("map_", StringComparison.Ordinal) ? "Art/Posters/" : "Art/Icons/") + s;
             f.ImageAt = new Vector2(x, y); f.ImageSize = new Vector2(w, h); f.ImageLight = p.Off ? 0.72f : 1f;
         }
 

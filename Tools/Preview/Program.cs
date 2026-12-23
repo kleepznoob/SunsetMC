@@ -120,27 +120,44 @@ static void Play(string what)
             foreach (bool hat in new[] { true, false })
                 for (int i = 0; i < (hat ? Looks.Hats.Length : Looks.Outfits.Length); i++)
                 {
-                    var at = new System.Numerics.Vector3(-16, 3, 2); Rack(1, _ => new Ape { Fur = hat ? 5 : 6, Hat = hat ? i : 0, Outfit = hat ? 0 : i }, _ => at, out ApeView[] v); Only = v[0];
+                    var at = new System.Numerics.Vector3(-16, 3, 2); Rack(1, _ => new Ape { Fur = hat ? 5 : 6, Hat = hat ? i : 0, Outfit = hat ? 0 : i }, _ => at, out ApeView[] v); Only = v[0].Root;
                     if (hat) Shot("hat_" + Looks.Hats[i].Id, U(at) + new Vector3(0.62f, 0.2f, -1.25f), U(at) + new Vector3(0, i == 0 ? 0.02f : i == 5 ? 0.2f : i == 1 || i == 2 || i == 4 || i == 11 ? 0.15f : 0.09f, 0), i == 0 ? 17 : i == 5 ? 31 : i == 1 || i == 2 || i == 4 || i == 11 ? 27 : 23);
                     else Shot("outfit_" + Looks.Outfits[i].Id, U(at) + new Vector3(i == 6 ? 1.0f : 0.55f, 0.1f, i == 6 ? 1.0f : -1.3f), U(at) + new Vector3(0, -0.2f, 0), 33);
                     Only = null; v[0].Free();
                 }
             break;
+        case "foes":
+            // The six together, then each one calm, about to strike and dazed.
+            Boot(null); Run(0.2f);
+            {
+                var o = new System.Numerics.Vector3(-16, 4, 2); float[] at = { -4.6f, -2.8f, -0.9f, 0.95f, 2.7f, 4.7f };
+                FoeView v = Foes(Enumerable.Range(0, 6).Select(i => (new System.Numerics.Vector3(o.X - at[i], o.Y, o.Z), (Foe)i, FoeState.Drift, 0f)), U(o) + new Vector3(0, 0.3f, -8)); Shot("group", U(o) + new Vector3(0, 0.3f, -8), U(o), 44, "Messages,Wrist,Bars"); v.Clear(); Frame();
+                for (int k = 0; k < 6; k++) for (int s = 0; s < 3; s++)
+                {
+                    Vector3 eye = U(o) + new Vector3(s == 1 ? 1.3f : s == 2 ? -1.6f : 0, 0.4f, -2.9f); v = Foes(new[] { (o, (Foe)k, s == 1 ? k == 2 ? FoeState.Hold : FoeState.Warn : FoeState.Drift, s == 2 ? 5f : 0) }, eye); Shot(((Foe)k).ToString().ToLower() + "_" + s, eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.1f : 0), 42, "Messages,Wrist,Bars"); v.Clear(); Frame();
+                }
+            }
+            break;
+        case "foeicons":
+            // The pictures on the curse boards. node Tools/Preview/shot.js <folder> 256 256, then copy them to Resources/Art/Icons.
+            Boot(null); Run(0.2f);
+            for (int k = 0; k < 6; k++) { var o = new System.Numerics.Vector3(-16, 6, 2); Vector3 eye = U(o) + new Vector3(0, 0.1f, -3); FoeView v = Foes(new[] { (o, (Foe)k, FoeState.Drift, 0f) }, eye); Only = v.RootOf(0); Shot("foe_" + Sim.FoeNames[k].ToLower(), eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.12f : k == 2 ? -0.16f : 0), k == 5 ? 47 : k == 2 ? 38 : k == 4 || k == 0 ? 34 : 29); Only = null; v.Clear(); Frame(); }
+            break;
         case "posters":
             // The pictures on the vote wall. node Tools/Preview/shot.js <folder> 1024 800, then turn them into Resources/Art/Posters/*.jpg.
-            foreach (var (k, name, eye, at, fov, roll, me, look, fur, hat, outfit, foe, foeAt, size, cell) in new[]
+            foreach (var (k, name, eye, at, fov, roll, me, look, fur, hat, outfit, foe, foeAt, size) in new[]
             {
-                (0, "map_skies", new Vector3(-3.2f, 4.4f, 11), new Vector3(1.5f, 4.6f, 30), 58f, -5f, new System.Numerics.Vector3(-0.72f, 4.85f, 14.4f), new System.Numerics.Vector3(-0.75f, -0.15f, -1), 5, 2, 6, "slushy", new Vector3(4.4f, 3.4f, 19), 1.7f, 0),
-                (1, "map_rust", new Vector3(0.6f, -13.6f, 93), new Vector3(0, -14.2f, 113), 60f, 5f, new System.Numerics.Vector3(1.45f, -13.35f, 95.6f), new System.Numerics.Vector3(-0.35f, 0, -1), 4, 1, 3, "whistle", new Vector3(-0.9f, -13.3f, 103), 4.2f, 1),
-                (2, "map_burn", new Vector3(-1, 2.6f, 48), new Vector3(1, 2.6f, 80), 56f, -4f, new System.Numerics.Vector3(0.45f, 3.0f, 51.2f), new System.Numerics.Vector3(-0.5f, -0.1f, -1), 2, 6, 5, "buzz", new Vector3(-2.2f, 2.5f, 54), 1.7f, 1)
+                (0, "map_skies", new Vector3(-3.2f, 4.4f, 11), new Vector3(1.5f, 4.6f, 30), 58f, -5f, new System.Numerics.Vector3(-0.72f, 4.85f, 14.4f), new System.Numerics.Vector3(-0.75f, -0.15f, -1), 5, 2, 6, Foe.Marsh, new Vector3(4.4f, 3.4f, 19), 1.7f),
+                (1, "map_rust", new Vector3(0.6f, -13.6f, 93), new Vector3(0, -14.2f, 113), 60f, 5f, new System.Numerics.Vector3(1.45f, -13.35f, 95.6f), new System.Numerics.Vector3(-0.35f, 0, -1), 4, 1, 3, Foe.Corrupt, new Vector3(-0.9f, -13.3f, 103), 3.6f),
+                (2, "map_burn", new Vector3(-1, 2.6f, 48), new Vector3(1, 2.6f, 80), 56f, -4f, new System.Numerics.Vector3(0.45f, 3.0f, 51.2f), new System.Numerics.Vector3(-0.5f, -0.1f, -1), 2, 6, 5, Foe.Disc, new Vector3(-2.2f, 2.5f, 54), 1.7f)
             })
             {
                 Enter(k, Mode.DiveRun); foreach (Enemy e in Now.Sim.Enemies) e.Gone = true; foreach (Ape b in Now.Sim.Apes) if (b != Now.Sim.Me) b.Head = new System.Numerics.Vector3(0, -90, 0);
                 Ape a = Rack(1, _ => new Ape { Fur = fur, Hat = hat, Outfit = outfit }, _ => me, out ApeView[] v)[0]; System.Numerics.Vector3 f = System.Numerics.Vector3.Normalize(look), side = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(System.Numerics.Vector3.UnitY, f));
                 // Diving at you with both arms out.
                 a.Look = f; a.Vel = f * 9; a.HandL = me - side * 0.62f + f * 0.42f + new System.Numerics.Vector3(0, 0.12f, 0); a.HandR = me + side * 0.66f + f * 0.3f + new System.Numerics.Vector3(0, -0.3f, 0); for (int i = 0; i < 90; i++) v[0].Tick(Loop.Rig, Now.Sim, Loop.Field<Fx>("_fx"), 1 / 72f, true);
-                var uv = new Vector2(cell % 2 * 0.5f, cell < 2 ? 0.5f : 0); GameObject o = Art.Object("Poster", null, Art.Card(uv + Vector2.one * 0.002f, uv + Vector2.one * 0.498f), Art.Flat("Art/foe_" + foe, Art.Look.Cut, true, true)); o.transform.SetPositionAndRotation(foeAt, Quaternion.LookRotation(foeAt - eye) * Quaternion.Euler(0, 0, roll)); o.transform.localScale = new Vector3(size, size, 1);
-                Shot(name, eye, at, fov, "Messages,Wrist,Bars,Letters,Tag", roll); UnityEngine.Object.Destroy(o); v[0].Free();
+FoeView o = Foes(new[] { (new System.Numerics.Vector3(foeAt.x, foeAt.y, foeAt.z), foe, FoeState.Warn, 0f) }, eye, size / 2.4f);
+                Shot(name, eye, at, fov, "Messages,Wrist,Bars,Letters,Tag", roll); o.Clear(); v[0].Free();
             }
             break;
         case "clock":
@@ -158,6 +175,13 @@ static void Play(string what)
         case "long": for (int i = 0; i < 6; i++) { Demo(i % 3, (Mode)(i % 4), 60, false); Console.WriteLine($"      {(Mode)(i % 4)}: {Now.Phase}, apes {Now.Sim.Apes.Count}"); } break;
         default: throw new Exception("no scenario called " + what);
     }
+}
+
+/// <summary>Enemies that belong to nobody, standing still for a picture.</summary>
+static FoeView Foes(System.Collections.Generic.IEnumerable<(System.Numerics.Vector3 At, Foe Kind, FoeState State, float Stun)> who, Vector3 eye, float size = 0)
+{
+    var s = new Sim(Now.Sim.Map, Mode.DiveRun, new Mods(), 1, true); foreach (var w in who) s.Enemies.Add(new Enemy { Kind = w.Kind, Pos = w.At, State = w.State, Stun = w.Stun, Size = size > 0 ? size : Sim.SizeOf(w.Kind), Aim = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(eye.x, eye.y, eye.z) - w.At), T = 0.5f });
+    var v = new FoeView(); for (int i = 0; i < 60; i++) v.Tick(s, eye, Loop.Field<Fx>("_fx"), 1 / 72f, true); Loop.Field<Fx>("_fx").Clear(); return v;
 }
 
 /// <summary>A row of apes that belong to nobody, standing still for a picture.</summary>

@@ -68,7 +68,7 @@ namespace Zurbax.View
             else if (_saved == SaveState.Refused) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. STARTING AGAIN.", 9f);
         }
 
-        private static readonly string[] Pictures = { "atlas_ape", "atlas_base", "atlas_skies", "atlas_rust", "atlas_burn", "sky_base", "sky_skies", "sky_rust", "sky_burn", "water_skies", "water_rust", "water_burn", "fx", "flesh", "flesh_n", "blood", "blood_n", "soak", "soak_n", "foe_whistle", "foe_chunk", "foe_slushy", "foe_stormy", "foe_buzz", "foe_nap", "foe_mitts" };
+        private static readonly string[] Pictures = { "atlas_ape", "atlas_base", "atlas_skies", "atlas_rust", "atlas_burn", "sky_base", "sky_skies", "sky_rust", "sky_burn", "water_skies", "water_rust", "water_burn", "fx", "flesh", "flesh_n", "blood", "blood_n", "soak", "soak_n" };
         private static readonly int Steps = 6 + (Pictures.Length + Batch - 1) / Batch + (Sfx.Names.Length + Batch - 1) / Batch;
 
         /// <summary>True while there is no game to run: still loading, or stopped at the door.</summary>
@@ -159,8 +159,8 @@ namespace Zurbax.View
             // The question about the microphone waits until the start-up screen is gone.
             _mic.Tick(_game.Me.Mic && _boot == null, dt); s.Me.Talk = _mic.Voice.Open; s.Me.TalkRound = _mic.Voice.Round; if (_boot == null) _game.MicNote = _mic.Note;
             _rig.Follow(); Vector3 eye = _rig.Eye.position; bool blood = _game.Me.Gore == 0;
-            _fx.Begin(_rig.Eye, dt); _fx.Bolts();
-            _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx);
+            _fx.Begin(_rig.Eye, dt);
+            _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx, dt, blood);
             while (_apes.Count < s.Apes.Count) _apes.Add(new ApeView(s.Apes[_apes.Count]));
             foreach (ApeView a in _apes) a.Tick(_rig, s, _fx, dt, blood);
             if (_twin != null) _twin.Tick(_rig, s, _fx, dt, blood);
@@ -222,17 +222,15 @@ namespace Zurbax.View
                 case EvKind.Checkpoint: break;
                 case EvKind.Fuse: Sound("fuse"); break;
                 case EvKind.Boom: Sound("boom"); _fx.Bang(at, 2.4f); _fx.Smoke(at, 8, 1.3f); Both(Mathf.Clamp01(1.2f - far / 9f), 0.3f); break;
-                case EvKind.Aim: Sound("aim", 0.8f); if (me) Both(0.25f, 0.06f); break;
-                case EvKind.Zap: Sound("zap"); _fx.Bolt(dir, at); Both(Mathf.Clamp01(1 - far / 8f), 0.2f); break;
-                case EvKind.IceShot: Sound("ice"); break;
-                case EvKind.IceHit: Sound("ice_hit"); _fx.Ice(at, 8); if (me) Both(0.6f, 0.15f); break;
+                case EvKind.Aim: Sound(e.Arg == (int)Foe.Corrupt ? "corrupt" : "aim", 0.8f); if (me) Both(0.25f, 0.06f); break;
+                case EvKind.Goo: Sound("goo"); break;
+                case EvKind.Splat: Sound("goo_hit"); _fx.Goo(at, 8); if (me) Both(0.6f, 0.15f); break;
                 case EvKind.Shove: Sound("shove"); _fx.Bang(at, 0.8f); if (me) Both(0.9f, 0.15f); break;
                 case EvKind.FoeStun: Sound("stun"); _fx.Stars(at, 8, 3f); break;
                 case EvKind.FoeRip: Sound("foe_rip"); _fx.Bang(at, 1.6f); _fx.Smoke(at, 5, 0.8f); if (me) Both(1, 0.3f); break;
                 case EvKind.FoeJoin: _sfx.Play("foe_join", at, 0.8f, 1, true); break;
-                case EvKind.Whistle: _sfx.Play("whistle", at, 1, 1, true); Both(1, 0.6f); break;
-                case EvKind.NapWake: Sound("wake"); if (me) Both(0.6f, 0.3f); break;
-                case EvKind.MittsUp: Sound("mitts"); if (me) Both(0.4f, 0.3f); break;
+                case EvKind.TimeUp: _sfx.Play("whistle", at, 1, 1, true); _sfx.Play("corrupt", at, 1, 1, true); Both(1, 0.6f); break;
+                case EvKind.WormUp: Sound("worm"); if (me) Both(0.4f, 0.3f); break;
                 case EvKind.Grabbed: Sound("grab"); Sound("stretch"); if (me) Both(0.8f, 0.25f); break;
                 case EvKind.Freed: Sound("throw"); break;
                 case EvKind.Respawn: Sound("fade_in", 0.7f); _fx.Dust(at - Vector3.up * 0.5f, Vector3.up, 6, 0.4f); break;

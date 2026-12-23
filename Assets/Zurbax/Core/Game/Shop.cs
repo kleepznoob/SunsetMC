@@ -49,7 +49,7 @@ namespace Zurbax.Core
 
         public static readonly Curse[] Curses =
         {
-            Joins(Foe.Chunk), Joins(Foe.Slushy), Joins(Foe.Stormy), Joins(Foe.Buzz), Joins(Foe.Nap), Joins(Foe.Mitts),
+            Joins(Foe.Cubey), Joins(Foe.Disc), Joins(Foe.Shreddy), Joins(Foe.Marsh), Joins(Foe.Bomby), Joins(Foe.Corrupt),
             C("pockets", "LOOSE POCKETS", "Drop 10 scrap every time you are hurt", 3, m => m.LoosePockets += 10),
             C("clockless", "NO CLOCK", "You cannot see the timer", 1, m => m.HideTimer = true),
             C("heavy", "HEAVY BONES", "8% more gravity", 3, m => m.Gravity += 0.08f),

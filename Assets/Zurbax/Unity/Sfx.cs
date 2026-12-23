@@ -30,11 +30,11 @@ namespace Zurbax.View
         /// <summary>Every sound there is. All of them are loaded before the game starts, so none of them makes it stop later.</summary>
         public static readonly string[] Names =
         {
-            "ability", "aim", "bag", "beacon", "boom", "bounce", "buy", "clap", "collapse", "count", "crumble", "death", "deny", "dive",
-            "dunk", "fade_in", "finish", "foe_join", "foe_rip", "fuse", "go", "gong", "grab", "heart", "hurt", "ice", "ice_hit", "land_hard",
-            "land_metal", "land_soft", "land_wood", "launch", "level_up", "lose", "miss", "mitts", "music_base", "music_burn", "music_rust", "music_skies", "parry", "press",
+            "ability", "aim", "bag", "beacon", "boom", "bounce", "buy", "clap", "collapse", "corrupt", "count", "crumble", "death", "deny", "dive",
+            "dunk", "fade_in", "finish", "foe_join", "foe_rip", "fuse", "go", "gong", "goo", "goo_hit", "grab", "heart", "hurt", "land_hard",
+            "land_metal", "land_soft", "land_wood", "launch", "level_up", "lose", "miss", "music_base", "music_burn", "music_rust", "music_skies", "parry", "press",
             "quest", "recycle", "regrow", "ring", "rip", "rip_big", "scrap", "shove", "splash", "splat", "squish", "stretch", "stun", "super",
-            "tear", "throw", "volt", "vote", "wake", "whistle", "wind", "zap"
+            "tear", "throw", "volt", "vote", "whistle", "wind", "worm"
         };
 
         public void Hush() { _music.Stop(); _wind.Stop(); }

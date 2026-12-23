@@ -88,7 +88,7 @@ namespace Preview
             var map = Field<MapView>("_map"); var foes = Field<FoeView>("_foes"); var gibs = Field<GibView>("_gibs"); var gore = Field<GoreView>("_gore"); var pads = Field<PadView>("_pads"); var hud = Field<Hud>("_hud"); var sfx = Field<Sfx>("_sfx");
             void One(string name, Action a) { a(); a(); long b = GC.GetAllocatedBytesForCurrentThread(); for (int i = 0; i < 100; i++) a(); Console.WriteLine($"      {name}: {(GC.GetAllocatedBytesForCurrentThread() - b) / 100} bytes a frame"); }
             Zurbax.Core.PlayerInput input = default; One("read", () => input = Rig.Read(g, dt)); One("step", () => g.Step(input, dt)); One("follow", () => Rig.Follow());
-            One("fx", () => { fx.Begin(Rig.Eye, dt); fx.Bolts(); fx.End(); }); One("map", () => { fx.Begin(Rig.Eye, dt); map.Tick(eye, fx); }); One("foes", () => foes.Tick(g.Sim, eye, fx));
+            One("fx", () => { fx.Begin(Rig.Eye, dt); fx.End(); }); One("map", () => { fx.Begin(Rig.Eye, dt); map.Tick(eye, fx); }); One("foes", () => foes.Tick(g.Sim, eye, fx, dt, blood));
             One("apes", () => { foreach (ApeView a in apes) a.Tick(Rig, g.Sim, fx, dt, blood); }); { var h = g.Sim.Me.Head; One("cast", () => g.Sim.World.SphereCast(h, h + Zurbax.Core.M.Down * 14f, 0.1f, out _)); var pose = new Zurbax.Core.ApePose(); One("solve", () => pose.Solve(h, System.Numerics.Quaternion.Identity, h, h, null, null, default, dt)); var o = new GameObject("x").transform; var par = new GameObject("y").transform; o.SetParent(par, false); One("transform", () => o.SetPositionAndRotation(eye, Quaternion.identity)); var tag = new Letters(null); One("tag", () => tag.Set("abc  " + 5, 0.1f, 0xFFFFFF, true, true, 3f)); }
             One("gibs", () => gibs.Tick(g.Sim, fx, blood)); One("gore", () => gore.Tick(g.Gore, eye)); One("pads", () => pads.Tick()); One("hud", () => hud.Tick(g, Rig, dt)); One("sfx", () => sfx.Tick(g, dt)); One("tidy", Letters.Tidy);
         }
@@ -104,7 +104,7 @@ namespace Preview
         private static readonly List<object> Drawn = new List<object>();
         public static int LastDraws, LastTris;
         /// <summary>Set to draw nothing but one ape, with nothing behind it. That is how icons are made.</summary>
-        public static ApeView Only;
+        public static GameObject Only;
 
         /// <summary>Writes everything the camera sees as a list of draws. With a place to look from, the player's eyes stay where they are.</summary>
         public static void Shot(string name, Vector3? from = null, Vector3? to = null, float fov = 0, string hide = "", float roll = 0)
@@ -141,7 +141,7 @@ namespace Preview
             foreach (GameObject g in GameObject.All)
             {
                 if (!g.activeInHierarchy || hide != "" && hide.Split(',').Contains(g.name)) continue;
-                if (Only != null) { Transform up = g.transform; while (!(up.Parent is null)) up = up.Parent; if (up.gameObject != Only.Root) continue; }
+                if (Only != null) { Transform up = g.transform; while (!(up.Parent is null)) up = up.Parent; if (up.gameObject != Only) continue; }
                 foreach (Component part in g.Parts)
                 {
                     if (!(part is Renderer r) || !r.enabled) continue;

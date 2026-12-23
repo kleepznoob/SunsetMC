@@ -38,7 +38,7 @@ public class FairTests
         foreach (var (mods, name) in new[] { (new Mods(), "plain"), (all, "upgraded"), (bad, "cursed") })
             foreach (float fps in new[] { 30f, 72f, 120f })
             {
-                Sim s = Race(id, mods, cls, 7); s.Spares = 99; var pilot = new Autopilot(); var r = new Referee(); s.AddFoe(Foe.Stormy); s.AddFoe(Foe.Chunk); s.AddFoe(Foe.Mitts); float dt = 1 / fps; int hold = 0;
+                Sim s = Race(id, mods, cls, 7); s.Spares = 99; var pilot = new Autopilot(); var r = new Referee(); for (Foe f = 0; f < Foe.Count; f++) s.AddFoe(f); float dt = 1 / fps; int hold = 0;
                 while (!s.Over && s.Clock < 100f)
                 {
                     PlayerInput p = pilot.Step(s, dt);

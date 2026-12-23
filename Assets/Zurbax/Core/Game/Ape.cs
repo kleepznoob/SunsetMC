@@ -32,7 +32,7 @@ namespace Zurbax.Core
         public Vector3 Look = M.Forward;
 
         // Timers, all counting down to zero.
-        public float Safe, Parry, ParryWait, Bleed, Frozen, Shock, Stun, Rush, Float, Volt;
+        public float Safe, Parry, ParryWait, Bleed, Sticky, Stun, Rush, Float, Volt;
         public int HopsLeft;
 
         /// <summary>What has hold of an arm: an enemy index, or -2 - ape id. -1 when free.</summary>

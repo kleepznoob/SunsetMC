@@ -9,21 +9,20 @@ namespace Zurbax.EditorTools
     {
         private const string Root = "Assets/Zurbax/Resources/";
 
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         private void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(Root)) return;
             var t = (TextureImporter)assetImporter; string n = Path.GetFileNameWithoutExtension(assetPath);
             bool bumps = n.EndsWith("_n"), tiles = n.StartsWith("atlas_") || n.StartsWith("water_") || n.StartsWith("soak") || n.StartsWith("flesh") || n.StartsWith("blood"), sky = n.StartsWith("sky_");
-            bool cutout = n.StartsWith("foe_"), picture = !tiles && !sky && !bumps;
+            bool picture = !tiles && !sky && !bumps;
             t.textureType = bumps ? TextureImporterType.NormalMap : TextureImporterType.Default;
             t.sRGBTexture = !bumps; t.npotScale = TextureImporterNPOTScale.ToNearest; t.maxTextureSize = 2048; t.isReadable = false;
             t.mipmapEnabled = true; t.streamingMipmaps = false; t.filterMode = FilterMode.Trilinear; t.anisoLevel = tiles || sky ? 6 : 3;
             t.wrapModeU = tiles || sky ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; t.wrapModeV = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             // Blood and soak use alpha as a pattern, so their colours must be left alone where alpha is low.
             t.alphaIsTransparency = picture && t.DoesSourceTextureHaveAlpha();
-            t.mipMapsPreserveCoverage = cutout; if (cutout) t.alphaTestReferenceValue = 0.5f;
             t.textureCompression = TextureImporterCompression.CompressedHQ;
             t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
             {

@@ -5,6 +5,7 @@ namespace UnityEngine
 {
     public struct Vector2
     {
+        public float magnitude => Mathf.Sqrt(x * x + y * y);
         public float x, y;
         public Vector2(float x, float y) { this.x = x; this.y = y; }
         public static Vector2 one => new Vector2(1, 1); public static Vector2 zero => default;
@@ -52,6 +53,8 @@ namespace UnityEngine
         public static Quaternion operator *(Quaternion a, Quaternion b) => new Quaternion(a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y + a.y * b.w + a.z * b.x - a.x * b.z, a.w * b.z + a.z * b.w + a.x * b.y - a.y * b.x, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z);
         public static Vector3 operator *(Quaternion q, Vector3 v) { var u = new Vector3(q.x, q.y, q.z); return u * (2 * Vector3.Dot(u, v)) + v * (q.w * q.w - Vector3.Dot(u, u)) + Vector3.Cross(u, v) * (2 * q.w); }
         private static Quaternion About(Vector3 n, float deg) { float a = deg * Mathf.Deg2Rad * 0.5f, s = MathF.Sin(a); return new Quaternion(n.x * s, n.y * s, n.z * s, MathF.Cos(a)); }
+        public static Quaternion AngleAxis(float a, Vector3 axis) => About(axis.normalized, a);
+        public static Quaternion Inverse(Quaternion q) => new Quaternion(-q.x, -q.y, -q.z, q.w);
         public static Quaternion Euler(float x, float y, float z) => About(Vector3.up, y) * About(Vector3.right, x) * About(Vector3.forward, z);
         public static Quaternion LookRotation(Vector3 f) => LookRotation(f, Vector3.up);
         public static Quaternion LookRotation(Vector3 f, Vector3 up)
@@ -89,6 +92,7 @@ namespace UnityEngine
 
     public struct Color
     {
+        public static Color Lerp(Color a, Color b, float t) { t = Mathf.Clamp01(t); return new Color(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t); }
         public float r, g, b, a;
         public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
         public Color(float r, float g, float b) : this(r, g, b, 1) { }

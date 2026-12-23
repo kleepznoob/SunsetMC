@@ -181,7 +181,7 @@ namespace Zurbax.Core
             e.Gone = true; e.Stun = 0;
             for (int h = 0; h < 2; h++) if (_grip[h].Kind == Hold.Foe && _grip[h].Id == id) _grip[h].Kind = Hold.None;
             a.Rips++;
-            Earn((int)(40 * Mods.GibWorth));
+            Earn((int)(FoePay[(int)e.Kind] * Mods.GibWorth));
             Junk(e.Pos, 6, (int)e.Kind);
             Spill(e.Pos, Vector3.Zero, 3, false);
             Say(EvKind.FoeRip, e.Pos, a.Id, (int)e.Kind);

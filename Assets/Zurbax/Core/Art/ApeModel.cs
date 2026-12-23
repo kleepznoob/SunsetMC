@@ -378,6 +378,5 @@ namespace Zurbax.Core
             return m;
         }
 
-        public static MeshData IceShard() => Done(MeshData.Tube(new[] { V(0, 0, -0.18f), V(0, 0, 0.02f), V(0, 0, 0.2f) }, new[] { 0.01f, 0.075f, 0.005f }, 0xBFF0FF, 6));
     }
 }
