@@ -77,9 +77,9 @@ namespace Zurbax.Core
             => Events.Add(new Ev { Kind = k, Pos = pos, Ape = ape, Arg = arg, Power = power, Dir = dir });
 
         /// <summary>Adds the player. Must be called before any bots.</summary>
-        public Ape AddPlayer(string name, int fur, int hat, int level, ApeClass cls)
+        public Ape AddPlayer(string name, int fur, int hat, int level, ApeClass cls, int outfit = 0)
         {
-            var a = new Ape { Id = Apes.Count, Name = name, Fur = fur, Hat = hat, Level = level, Class = cls, Hp = Mods.Hp, Stamina = Mods.Stamina };
+            var a = new Ape { Id = Apes.Count, Name = name, Fur = fur, Hat = hat, Outfit = outfit, Level = level, Class = cls, Hp = Mods.Hp, Stamina = Mods.Stamina };
             a.Motor = new ApeMotor(World);
             Apes.Add(a);
             return a;
@@ -300,7 +300,7 @@ namespace Zurbax.Core
             if (!a.Alive || a.Finished || Over) return false;
             if (a.Parry > 0 && cause != Cause.Whistle && cause != Cause.Collapse) { parried = true; Parried(a); return false; }
             if (a.Safe > 0) return false;
-            a.Hp -= damage; a.Safe = 0.7f; a.LastHurt = cause;
+            a.Hp -= damage; a.Safe = 0.7f; a.LastHurt = cause; a.Yell = 0.7f;
             LosePockets(a);
             Say(EvKind.Hurt, a.Head, a.Id, (int)cause, damage / 50f, push);
             if (push != Vector3.Zero) Knock(a, push);
@@ -342,7 +342,7 @@ namespace Zurbax.Core
             a.StretchL = left ? 0 : a.StretchL; a.StretchR = left ? a.StretchR : 0;
             a.Bleed = 6f; a.LastHurt = cause;
             Toss(left ? Part.ArmL : Part.ArmR, a, at, pull * 0.6f + M.Up * 2.5f);
-            Say(EvKind.RipArm, at, a.Id, left ? 0 : 1, 1, pull);
+            a.Yell = 1.4f; Say(EvKind.RipArm, at, a.Id, left ? 0 : 1, 1, pull);
             if (a.Motor != null) a.Motor.Kick(a.Motor.Velocity);
         }
 
@@ -375,7 +375,7 @@ namespace Zurbax.Core
 
         private void Revive(Ape a)
         {
-            a.Alive = true; a.LeftArm = a.RightArm = true; a.Hp = Mods.Hp; a.Stamina = Mods.Stamina; a.Bleed = 0;
+            a.Alive = true; a.LeftArm = a.RightArm = true; a.Hp = Mods.Hp; a.Stamina = Mods.Stamina; a.Bleed = a.Yell = 0;
             if (a.IsDummy) return;
             if (Safe) { Place(a, Map.Spawn, Map.SpawnYaw); Say(EvKind.Respawn, a.Head, a.Id); a.Safe = 1; }
             else BackToSection(a);
@@ -388,6 +388,7 @@ namespace Zurbax.Core
 
         private void StepHeld(Ape a, float dt)
         {
+            a.Yell = Math.Max(0, a.Yell - dt);
             if (a.HeldBy == -1) { a.StretchL = Ease(a.StretchL, dt); a.StretchR = Ease(a.StretchR, dt); a.StretchHead = Ease(a.StretchHead, dt); a.StretchBody = Ease(a.StretchBody, dt); return; }
             bool foe = a.HeldBy >= 0;
             if (foe && (a.HeldBy >= Enemies.Count || Enemies[a.HeldBy].Stun > 0 || Enemies[a.HeldBy].Gone)) { Free(a); return; }
@@ -643,7 +644,7 @@ namespace Zurbax.Core
         private void Toss(Part part, Ape a, Vector3 at, Vector3 vel)
         {
             if (Gibs.Count > 110) { if (Gibs[0].HeldBy >= 0) DropHand(Gibs[0].HeldBy); Gibs.RemoveAt(0); }
-            Gibs.Add(new Gib { Part = part, Owner = a.Id, Fur = a.Fur, Pos = at, Vel = vel, Spin = new Vector3(Rng.Range(-9, 9), Rng.Range(-9, 9), Rng.Range(-9, 9)), Rot = M.Euler(Rng.Range(0, 360), Rng.Range(0, 360), 0) });
+            Gibs.Add(new Gib { Part = part, Owner = a.Id, Fur = a.Fur, Hat = a.Hat, Outfit = a.Outfit, Pos = at, Vel = vel, Spin = new Vector3(Rng.Range(-9, 9), Rng.Range(-9, 9), Rng.Range(-9, 9)), Rot = M.Euler(Rng.Range(0, 360), Rng.Range(0, 360), 0) });
         }
 
         /// <summary>What an ape is full of.</summary>

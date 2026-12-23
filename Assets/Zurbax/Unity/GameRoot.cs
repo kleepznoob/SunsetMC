@@ -19,6 +19,7 @@ namespace Zurbax.View
         private ApeView _twin;
         private int _room = -1;
         private float _saveIn = -1, _left;
+        private readonly Mic _mic = new Mic();
         private PlayerInput _last;
 
         private static string SavePath => Path.Combine(Application.persistentDataPath, "zurbax.txt");
@@ -67,7 +68,7 @@ namespace Zurbax.View
             else if (_saved == SaveState.Refused) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. STARTING AGAIN.", 9f);
         }
 
-        private static readonly string[] Pictures = { "atlas_base", "atlas_skies", "atlas_rust", "atlas_burn", "sky_base", "sky_skies", "sky_rust", "sky_burn", "water_skies", "water_rust", "water_burn", "fx", "flesh", "flesh_n", "blood", "blood_n", "soak", "soak_n", "foe_whistle", "foe_chunk", "foe_slushy", "foe_stormy", "foe_buzz", "foe_nap", "foe_mitts" };
+        private static readonly string[] Pictures = { "atlas_ape", "atlas_base", "atlas_skies", "atlas_rust", "atlas_burn", "sky_base", "sky_skies", "sky_rust", "sky_burn", "water_skies", "water_rust", "water_burn", "fx", "flesh", "flesh_n", "blood", "blood_n", "soak", "soak_n", "foe_whistle", "foe_chunk", "foe_slushy", "foe_stormy", "foe_buzz", "foe_nap", "foe_mitts" };
         private static readonly int Steps = 6 + (Pictures.Length + Batch - 1) / Batch + (Sfx.Names.Length + Batch - 1) / Batch;
 
         /// <summary>True while there is no game to run: still loading, or stopped at the door.</summary>
@@ -155,6 +156,8 @@ namespace Zurbax.View
             float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.0005f, 0.1f);
             if (!_ready) { _boot.Tick(_rig.Eye, dt); return; }
             Sim s = _game.Sim;
+            // The question about the microphone waits until the start-up screen is gone.
+            _mic.Tick(_game.Me.Mic && _boot == null, dt); s.Me.Talk = _mic.Voice.Open; s.Me.TalkRound = _mic.Voice.Round; if (_boot == null) _game.MicNote = _mic.Note;
             _rig.Follow(); Vector3 eye = _rig.Eye.position; bool blood = _game.Me.Gore == 0;
             _fx.Begin(_rig.Eye, dt); _fx.Bolts();
             _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx);

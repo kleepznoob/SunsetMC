@@ -45,6 +45,42 @@ namespace Zurbax.Core
             return o;
         }
 
+        // ---------------------------------------------------------------- with a black edge, for names over heads
+
+        private const int EdgeW = 8, EdgeH = 10;
+        public const int EdgeSheetW = EdgeW * 16 * Zoom, EdgeSheetH = EdgeH * 8 * Zoom;
+
+        /// <summary>Sixteen letters a row: the letters in the top half, the same ones a dot fatter all round in the bottom half.</summary>
+        public static byte[] EdgeSheet()
+        {
+            var o = new byte[EdgeSheetW * EdgeSheetH];
+            bool Fat(char c, int x, int y) { for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) if (Dot(c, x + a, y + b)) return true; return false; }
+            for (int c = 0; c < 128; c++)
+                for (int y = 0; y < 9; y++)
+                    for (int x = 0; x < 7; x++)
+                    {
+                        char l = (char)(' ' + c % 64); if (!(c < 64 ? Dot(l, x - 1, y - 1) : Fat(l, x - 1, y - 1))) continue;
+                        int px = (c % 16 * EdgeW + x) * Zoom, py = EdgeSheetH - (c / 16 * EdgeH + y + 1) * Zoom;
+                        for (int k = 0; k < Zoom * Zoom; k++) o[(py + k / Zoom) * EdgeSheetW + px + k % Zoom] = 255;
+                    }
+            return o;
+        }
+
+        /// <summary>A line with its middle at x and its top at y, black edge included. Size is one dot.</summary>
+        public static void Tag(MeshData o, string text, float x, float y, float size, Vector3 color)
+        {
+            x -= (text.Length * W + 1) * size * 0.5f;
+            // All of the black first, or the edge of one letter would cover the one before it.
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < text.Length; i++)
+                {
+                    char c = text[i]; if (c >= 'a' && c <= 'z') c = (char)(c - 32); if (c <= ' ' || c > '_') continue;
+                    int s = c - ' ' + (pass == 0 ? 64 : 0); float u = s % 16 / 16f, v = 1 - s / 16 / 8f, w = 7f / EdgeW / 16f, h = 9f / EdgeH / 8f, l = x + i * W * size, sx = 7 * size, sy = 9 * size; Vector3 ink = pass == 0 ? Vector3.Zero : color;
+                    int a = o.Vert(new Vector3(l, y, 0), ink, new Vector2(u, v)), b = o.Vert(new Vector3(l + sx, y, 0), ink, new Vector2(u + w, v)), d = o.Vert(new Vector3(l + sx, y - sy, 0), ink, new Vector2(u + w, v - h)), e = o.Vert(new Vector3(l, y - sy, 0), ink, new Vector2(u, v - h));
+                    o.Quad(a, b, d, e);
+                }
+        }
+
         /// <summary>One letter. X and Y are its top left corner, up is up, size 1 is six by eight.</summary>
         public static void Put(MeshData o, char c, float x, float y, float size, Vector3 color)
         {

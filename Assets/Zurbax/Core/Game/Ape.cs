@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 
 namespace Zurbax.Core
@@ -7,7 +8,7 @@ namespace Zurbax.Core
     {
         public int Id;
         public string Name = "APE";
-        public int Fur, Hat, Level = 1;
+        public int Fur, Hat, Outfit, Level = 1;
         public ApeClass Class;
         public bool IsBot, IsBeast;
         /// <summary>A stuffed practice ape. Stands still and grows its arms back.</summary>
@@ -43,6 +44,13 @@ namespace Zurbax.Core
         public float StretchL, StretchR, StretchHead, StretchBody;
         /// <summary>How covered in blood it is, 0 to 1. Only for show.</summary>
         public float Soak;
+
+        /// <summary>What the voice of whoever plays this ape is doing: how far open the mouth is, and how round. Set from outside.</summary>
+        public float Talk, TalkRound;
+        /// <summary>Counts down after something hurt.</summary>
+        internal float Yell;
+        /// <summary>How far open the mouth is right now. Pain is louder than talking.</summary>
+        public float Mouth => Math.Max(M.Clamp01(Talk), Math.Max(M.Clamp01(Yell * 3f), M.Clamp01((StretchL + StretchR + StretchHead + StretchBody) * 5f)));
 
         public ApeMotor Motor;
 

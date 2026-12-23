@@ -33,7 +33,8 @@ A momentum platformer mixed with a roguelite.
 
 Gilla's terms do not allow its assets, **or close copies of them**, in another game. They name the player model, monsters, maps, and "a copy or clone of Gilla". So nothing here comes from Gilla or DIVE: no model, texture, sound, map layout, name or logo.
 
-- The ape is an original: a stitched rag-doll body with a pointed tuft, flat drawn eyes and thick outlines. It is the same *kind* of character, with two arms and no legs, not Gilla's.
+- The ape is an original, modelled after a pencil drawing by the maker of this game: a round head, big ring eyes, two dots for a nose, a small w-shaped smile, a bare belly and long arms with stubby fingers, in drawn fur with thick outlines. It is the same *kind* of character, with two arms and no legs, not Gilla's.
+- The hats and outfits are common things (a Christmas sweater, a wizard robe, a duck ring), drawn from scratch.
 - The seven enemies, three maps and all text are original.
 - The movement is written from scratch. Gorilla Tag's published locomotion code is not used.
 

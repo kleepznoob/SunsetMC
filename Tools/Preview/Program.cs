@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Preview;
 using Zurbax.Core;
+using Zurbax.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
@@ -45,7 +46,7 @@ static void Play(string what)
             Zurbax.View.Integrity.Pretend = Inspector.Check(new Evidence { Assemblies = new[] { "MelonLoader" } }); Boot(null, false); Run(2f); Shot("boot_mods"); Zurbax.View.Integrity.Pretend = default; break;
         case "boards":
             Boot(null); Run(1.5f);
-            foreach (string id in new[] { "vote1", "mode0,mode3", "levels,buyall", "server2", "quest1", "fur2,hat4", "class1,turn", "records" })
+            foreach (string id in new[] { "vote1", "mode0,mode3", "levels,buyall", "server2", "quest1", "fur4,outfit4", "hat2", "class1,vol", "keys", "records" })
             {
                 Pad[] l = id.Split(',').Select(n => Now.Pads.First(p => p.Id == n)).ToArray(); Vector3 mid = default; foreach (Pad p in l) mid += U(p.Pos) / l.Length;
                 Shot("board_" + l[0].Id, mid + U(l[0].Normal) * (id == "vote1" ? 4.2f : id.StartsWith("mode") ? 3.6f : 2.1f), mid, 66, "Messages,Wrist,Bars");
@@ -73,6 +74,75 @@ static void Play(string what)
             }
             Vector3 room = new Vector3(0, 1.5f, 0.2f); Shot("shop_wall_up", room + new Vector3(-2.2f, 0.1f, 0), new Vector3(-6.8f, 1.5f, 0.2f), 60, "Messages,Wrist,Bars"); Shot("shop_wall_curse", room + new Vector3(2.2f, 0.1f, 0), new Vector3(6.8f, 1.5f, 0.2f), 60, "Messages,Wrist,Bars");
             Run(60, () => Now.Phase == Phase.Stage); Console.WriteLine("      next: " + Now.Phase + " " + Now.Sim.Map.Name + ", round " + Now.Round); Run(1.5f); Shot("shop_next"); break;
+        case "ape":
+            // The ape from every side, arms out like in the drawing it was made from.
+            Boot(null); Run(0.5f); var stand = new System.Numerics.Vector3(-16.5f, 1.3f, 1.5f);
+            var one = new Ape { Id = 90, Name = "MODEL", IsDummy = true, Fur = 5, Head = stand, Look = -System.Numerics.Vector3.UnitZ, Alive = true, Hp = 100 }; var view = new ApeView(one);
+            void Pose(System.Numerics.Vector3 l, System.Numerics.Vector3 r) { one.HandL = stand + l; one.HandR = stand + r; for (int i = 0; i < 40; i++) view.Tick(Loop.Rig, Now.Sim, Loop.Field<Fx>("_fx"), 1 / 72f, true); }
+            // Facing the camera, so its left is at +X.
+            Pose(new(0.95f, -0.2f, 0), new(-0.95f, -0.2f, 0)); Vector3 belly = U(stand) + new Vector3(0, -0.2f, 0);
+            Shot("ape_front", belly + new Vector3(0, 0.1f, -2.0f), belly, 52, "Messages,Wrist,Bars"); Shot("ape_side", belly + new Vector3(-1.2f, 0.25f, -1.5f), belly, 50, "Messages,Wrist,Bars"); Shot("ape_back", belly + new Vector3(0.7f, 0.3f, 1.8f), belly, 50, "Messages,Wrist,Bars");
+            Pose(new(0.42f, -0.62f, -0.3f), new(-0.42f, -0.62f, -0.3f)); Shot("ape_walk", belly + new Vector3(-0.5f, 0.1f, -1.5f), belly, 50, "Messages,Wrist,Bars"); Shot("ape_face", U(stand) + new Vector3(0.05f, 0, -0.75f), U(stand), 45, "Messages,Wrist,Bars");
+            one.Soak = 0.7f; one.StretchBody = 0.14f; one.StretchHead = 0.1f; one.LeftArm = false; Pose(new(0.42f, -0.62f, -0.3f), new(-0.62f, -0.2f, -0.3f)); Shot("ape_torn", belly + new Vector3(0.4f, 0.1f, -1.5f), belly, 50, "Messages,Wrist,Bars"); view.Free();
+            // Your own body, looking down at it.
+            Click(); Look(Loop.Rig.Eye.position + new Vector3(0, -1, 0.9f)); Run(0.4f); Shot("ape_you");
+            Shot("ape_hands", Loop.Rig.Eye.position + new Vector3(0, 0.05f, 0.1f), Loop.Rig.Eye.position + new Vector3(0.12f, -0.55f, 0.5f), 60, "Messages,Wrist,Bars");
+            Console.WriteLine($"      triangles: {ApeParts.ByBone.Sum(p => (p.Fur.Tris.Count + p.Rest.Tris.Count) / 3)}, blood {ApeParts.ByBone.Sum(p => p.Soak.Tris.Count / 3)}, dressed {ApeParts.Body(0xFFFFFF, 7).T.Sum(t => t.Length) / 3}");
+            break;
+        case "mouth":
+            // One face, from shut to shouting, "ah" on top and "oo" below.
+            Boot(null); Run(0.5f);
+            { var crowd = Rack(10, i => new Ape { Fur = 5, Talk = i % 5 / 4f, TalkRound = i / 5, Hat = 0 }, i => new System.Numerics.Vector3(-15.1f - i % 5 * 0.46f, 1.75f - i / 5 * 0.46f, 1.5f), out _); Shot("mouth", new Vector3(-16.02f, 1.52f, -0.15f), new Vector3(-16.02f, 1.5f, 1.5f), 36, "Messages,Wrist,Bars"); }
+            break;
+        case "clothes":
+            Boot(null); Run(0.5f);
+            {
+                Rack(9, i => new Ape { Fur = new[] { 5, 1, 2, 3, 4, 5, 6, 0, 7 }[i], Outfit = i, Hat = i == 0 ? 0 : i + 3 }, i => new System.Numerics.Vector3(-13.2f - i * 0.95f, 1.2f, 1.5f), out ApeView[] v);
+                var c = new Vector3(-17.0f, 1.15f, 1.5f); Shot("clothes_front", c + new Vector3(0, 0.15f, -5.2f), c, 62, "Messages,Wrist,Bars"); Shot("clothes_back", c + new Vector3(0, 0.2f, 5.2f), c, 62, "Messages,Wrist,Bars");
+                Shot("clothes_near", new Vector3(-14.6f, 1.2f, -0.5f), new Vector3(-14.6f, 1.1f, 1.5f), 60, "Messages,Wrist,Bars"); Shot("clothes_near2", new Vector3(-17.0f, 1.2f, -0.5f), new Vector3(-17.0f, 1.1f, 1.5f), 60, "Messages,Wrist,Bars"); Shot("clothes_near3", new Vector3(-19.8f, 1.2f, -0.5f), new Vector3(-19.8f, 1.1f, 1.5f), 60, "Messages,Wrist,Bars");
+                // Torn, and bleeding through the cloth.
+                int[] torn = { 3, 5, 7 }; for (int k = 0; k < 3; k++) { Ape a = v[torn[k]].Ape; a.Soak = 0.7f; a.Hp = 20; if (k == 0) { a.StretchBody = 0.16f; a.StretchHead = 0.08f; } if (k == 1) a.LeftArm = false; if (k == 2) a.StretchR = 0.12f; for (int i = 0; i < 20; i++) v[torn[k]].Tick(Loop.Rig, Now.Sim, Loop.Field<Fx>("_fx"), 1 / 72f, true); }
+                Shot("clothes_torn", new Vector3(-17.95f, 1.25f, -1.4f), new Vector3(-17.95f, 1.05f, 1.5f), 70, "Messages,Wrist,Bars");
+            }
+            break;
+        case "names":
+            Boot(null); Run(1.2f); foreach (char c in "BANANAMAN") { Now.Type(c); Run(0.05f); } Now.Me.Outfit = Now.Sim.Me.Outfit = 3; Now.Me.Hat = Now.Sim.Me.Hat = 9;
+            {
+                Pad k = Now.Find("keys"); Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(-0.9f, 0, -7.1f), 180); Click(); Turn(196, 6); Microphone.Talking = true; Run(0.42f); Shot("names_mirror");
+                Shot("names_keys", U(k.Pos) + new Vector3(0, 0.1f, 1.5f), U(k.Pos), 66, "Messages,Wrist,Bars"); Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(0, 0, -7.7f), 180); Turn(180, 4);
+                for (int i = 0; i < 3; i++) { Run(0.13f); Shot("names_talk" + i); } Console.WriteLine($"      mouth {Now.Sim.Me.Talk:0.00}, name {Now.Me.Name}, note \"{Now.MicNote}\""); Microphone.Talking = false; Run(1); Console.WriteLine($"      quiet again: {Now.Sim.Me.Talk:0.00}");
+                Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(0, 0, -3f), 0); Turn(0, 2); Run(1.5f); Shot("names_lobby"); Shot("names_wall", new Vector3(6.2f, 1.6f, -4.4f), new Vector3(6.2f, 1.5f, -9), 80, "Messages,Wrist,Bars"); Shot("names_left", new Vector3(-5.6f, 1.6f, -4.4f), new Vector3(-5.6f, 1.5f, -9), 80, "Messages,Wrist,Bars");
+            }
+            break;
+        case "icons":
+            // The pictures on the wardrobe boards. node Tools/Preview/shot.js <folder> 256 256, then copy them to Resources/Art/Icons.
+            Boot(null); Run(0.2f);
+            foreach (bool hat in new[] { true, false })
+                for (int i = 0; i < (hat ? Looks.Hats.Length : Looks.Outfits.Length); i++)
+                {
+                    var at = new System.Numerics.Vector3(-16, 3, 2); Rack(1, _ => new Ape { Fur = hat ? 5 : 6, Hat = hat ? i : 0, Outfit = hat ? 0 : i }, _ => at, out ApeView[] v); Only = v[0];
+                    if (hat) Shot("hat_" + Looks.Hats[i].Id, U(at) + new Vector3(0.62f, 0.2f, -1.25f), U(at) + new Vector3(0, i == 0 ? 0.02f : i == 5 ? 0.2f : i == 1 || i == 2 || i == 4 || i == 11 ? 0.15f : 0.09f, 0), i == 0 ? 17 : i == 5 ? 31 : i == 1 || i == 2 || i == 4 || i == 11 ? 27 : 23);
+                    else Shot("outfit_" + Looks.Outfits[i].Id, U(at) + new Vector3(i == 6 ? 1.0f : 0.55f, 0.1f, i == 6 ? 1.0f : -1.3f), U(at) + new Vector3(0, -0.2f, 0), 33);
+                    Only = null; v[0].Free();
+                }
+            break;
+        case "posters":
+            // The pictures on the vote wall. node Tools/Preview/shot.js <folder> 1024 800, then turn them into Resources/Art/Posters/*.jpg.
+            foreach (var (k, name, eye, at, fov, roll, me, look, fur, hat, outfit, foe, foeAt, size, cell) in new[]
+            {
+                (0, "map_skies", new Vector3(-3.2f, 4.4f, 11), new Vector3(1.5f, 4.6f, 30), 58f, -5f, new System.Numerics.Vector3(-0.72f, 4.85f, 14.4f), new System.Numerics.Vector3(-0.75f, -0.15f, -1), 5, 2, 6, "slushy", new Vector3(4.4f, 3.4f, 19), 1.7f, 0),
+                (1, "map_rust", new Vector3(0.6f, -13.6f, 93), new Vector3(0, -14.2f, 113), 60f, 5f, new System.Numerics.Vector3(1.45f, -13.35f, 95.6f), new System.Numerics.Vector3(-0.35f, 0, -1), 4, 1, 3, "whistle", new Vector3(-0.9f, -13.3f, 103), 4.2f, 1),
+                (2, "map_burn", new Vector3(-1, 2.6f, 48), new Vector3(1, 2.6f, 80), 56f, -4f, new System.Numerics.Vector3(0.45f, 3.0f, 51.2f), new System.Numerics.Vector3(-0.5f, -0.1f, -1), 2, 6, 5, "buzz", new Vector3(-2.2f, 2.5f, 54), 1.7f, 1)
+            })
+            {
+                Enter(k, Mode.DiveRun); foreach (Enemy e in Now.Sim.Enemies) e.Gone = true; foreach (Ape b in Now.Sim.Apes) if (b != Now.Sim.Me) b.Head = new System.Numerics.Vector3(0, -90, 0);
+                Ape a = Rack(1, _ => new Ape { Fur = fur, Hat = hat, Outfit = outfit }, _ => me, out ApeView[] v)[0]; System.Numerics.Vector3 f = System.Numerics.Vector3.Normalize(look), side = System.Numerics.Vector3.Normalize(System.Numerics.Vector3.Cross(System.Numerics.Vector3.UnitY, f));
+                // Diving at you with both arms out.
+                a.Look = f; a.Vel = f * 9; a.HandL = me - side * 0.62f + f * 0.42f + new System.Numerics.Vector3(0, 0.12f, 0); a.HandR = me + side * 0.66f + f * 0.3f + new System.Numerics.Vector3(0, -0.3f, 0); for (int i = 0; i < 90; i++) v[0].Tick(Loop.Rig, Now.Sim, Loop.Field<Fx>("_fx"), 1 / 72f, true);
+                var uv = new Vector2(cell % 2 * 0.5f, cell < 2 ? 0.5f : 0); GameObject o = Art.Object("Poster", null, Art.Card(uv + Vector2.one * 0.002f, uv + Vector2.one * 0.498f), Art.Flat("Art/foe_" + foe, Art.Look.Cut, true, true)); o.transform.SetPositionAndRotation(foeAt, Quaternion.LookRotation(foeAt - eye) * Quaternion.Euler(0, 0, roll)); o.transform.localScale = new Vector3(size, size, 1);
+                Shot(name, eye, at, fov, "Messages,Wrist,Bars,Letters,Tag", roll); UnityEngine.Object.Destroy(o); v[0].Free();
+            }
+            break;
         case "clock":
             // The whole game at true speed and then sped up by half, against the real clock of this computer.
             foreach (float speed in new[] { 1f, 1.5f })
@@ -90,6 +160,17 @@ static void Play(string what)
     }
 }
 
+/// <summary>A row of apes that belong to nobody, standing still for a picture.</summary>
+static Ape[] Rack(int n, Func<int, Ape> make, Func<int, System.Numerics.Vector3> where, out ApeView[] views)
+{
+    var l = new Ape[n]; views = new ApeView[n];
+    for (int i = 0; i < n; i++)
+    {
+        Ape a = l[i] = make(i); a.Id = 90 + i; a.Name = "MODEL"; a.IsDummy = true; a.Head = where(i); a.Look = -System.Numerics.Vector3.UnitZ; a.HandL = a.Head + new System.Numerics.Vector3(0.34f, -0.6f, -0.24f); a.HandR = a.Head + new System.Numerics.Vector3(-0.34f, -0.6f, -0.24f);
+        views[i] = new ApeView(a); for (int k = 0; k < 40; k++) views[i].Tick(Loop.Rig, Now.Sim, Loop.Field<Fx>("_fx"), 1 / 72f, true);
+    }
+    return l;
+}
 static void Walk(Pad v, float away) { Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(v.Pos.X, 0, v.Pos.Z) + v.Normal * away, 0); Run(0.4f); }
 
 static void Enter(int stage, Mode mode)

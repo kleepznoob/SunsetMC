@@ -46,13 +46,23 @@ const heart = (p, x, y, s, c) => p.shape([[x, y + 58 * s], [x - 50 * s, y + 14 *
 const nut = (p, x, y, r, c = 0xffc21a) => { const q = []; for (let i = 0; i < 6; i++) q.push([x + Math.cos(i * 1.0472 + .3) * r, y + Math.sin(i * 1.0472 + .3) * r]); p.poly(q, c, r < 40 ? 6 : 10); p.oval(x, y, r * .42, r * .42, '#241d2b', r < 40 ? 4 : 8) };
 const clock = (p, x, y, r, c = '#fff') => { p.oval(x, y, r, r, c, 11); p.seg([x, y], [x, y - r * .62], 11); p.seg([x, y], [x + r * .45, y + r * .15], 11); p.rect(x - 14, y - r - 24, 28, 18, 0x8c929c, 8) };
 const bone = (p, x0, y0, x1, y1, w, c = 0xfff1d6) => { const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a); for (const k of [1, 0]) { const lw = k ? w + 18 : w, col = k ? INK : c; p.seg([x0, y0], [x1, y1], lw, col); for (const [x, y] of [[x0, y0], [x1, y1]]) for (const s of [-1, 1]) { p.g.fillStyle = hex(col); p.g.beginPath(); p.g.arc(x + nx * w * .5 * s, y + ny * w * .5 * s, w * .62 + (k ? 9 : 0), 0, 7); p.g.fill() } } };
-const ape = (p, x, y, s, c, o = {}) => { for (const d of [-1, 1]) p.oval(x + d * 64 * s, y, 22 * s, 26 * s, c, 9); p.shape([[x - 14 * s, y - 76 * s], [x + 6 * s, y - 96 * s], [x + 20 * s, y - 72 * s], [x + 56 * s, y - 44 * s], [x + 64 * s, y + 10 * s], [x + 40 * s, y + 58 * s], [x, y + 68 * s], [x - 40 * s, y + 58 * s], [x - 64 * s, y + 10 * s], [x - 56 * s, y - 44 * s]], c, 10); p.oval(x, y + 32 * s, 38 * s, 26 * s, 0xc9bdb4, 8); if (o.dead) { p.dead(x - 24 * s, y - 14 * s, 12 * s); p.dead(x + 24 * s, y - 14 * s, 12 * s) } else { p.eye(x - 22 * s, y - 14 * s, 18 * s, .2, .2, .45, 6); p.eye(x + 22 * s, y - 14 * s, 18 * s, .2, .2, .45, 6) } if (o.mad) { brow(p, x - 24 * s, y - 40 * s, 22 * s, 9 * s, 10); brow(p, x + 24 * s, y - 40 * s, 22 * s, -9 * s, 10) } p.path([[x - 20 * s, y + 38 * s], [x, y + (o.mad ? 30 : 46) * s], [x + 20 * s, y + 38 * s]], 7) };
-const arm = (p, a, b, c, w = 34) => { p.trace([a, [(a[0] + b[0]) / 2 + 12, (a[1] + b[1]) / 2 - 16], b], false); p.line(null, w + 18); p.line(c, w); p.oval(b[0], b[1], w * .78, w * .7, 0xc9bdb4, 9) };
+const ape = (p, x, y, s, c, o = {}) => {
+  // The same head as in the game: a round ball of fur, ears at the sides, ring eyes, two dots for a nose and a small w.
+  for (const d of [-1, 1]) { p.oval(x + d * 74 * s, y + 2 * s, 21 * s, 24 * s, c, 9); p.oval(x + d * 76 * s, y + 3 * s, 11 * s, 14 * s, 0xf1ddc8, 0) }
+  p.oval(x, y, 72 * s, 72 * s, c, 10);
+  for (const [a, b, l] of [[-38, -44, 15], [-12, -58, 14], [18, -56, 15], [44, -38, 13], [-58, 8, 14], [58, 10, 14], [-44, 36, 13], [46, 36, 13], [2, 56, 9]]) p.path([[x + a * s, y + b * s], [x + a * s + 2, y + (b + l) * s]], 4 * s, tone(c, .72));
+  if (o.dead) { p.dead(x - 28 * s, y - 14 * s, 14 * s); p.dead(x + 28 * s, y - 14 * s, 14 * s) }
+  else for (const d of [-1, 1]) { const u = x + d * 28 * s, v = y - 14 * s; p.oval(u, v, 25 * s, 25 * s, '#fff', 7); p.oval(u - d * 2 * s, v + s, 11 * s, 11 * s, p.ink, 0); p.oval(u - d * 2 * s, v + s, 4.6 * s, 4.6 * s, '#fff', 0) }
+  if (o.mad) { brow(p, x - 28 * s, y - 42 * s, 24 * s, 9 * s, 11); brow(p, x + 28 * s, y - 42 * s, 24 * s, -9 * s, 11) }
+  for (const d of [-1, 1]) p.oval(x + d * 7 * s, y + 19 * s, 2.8 * s, 2.8 * s, p.ink, 0);
+  p.path([[x - 22 * s, y + 33 * s], [x - 18 * s, y + 41 * s], [x - 11 * s, y + 44 * s], [x - 4 * s, y + 41 * s], [x, y + 35 * s], [x + 4 * s, y + 41 * s], [x + 11 * s, y + 44 * s], [x + 18 * s, y + 41 * s], [x + 22 * s, y + 33 * s]], 6.5);
+};
+const arm = (p, a, b, c, w = 34) => { p.trace([a, [(a[0] + b[0]) / 2 + 12, (a[1] + b[1]) / 2 - 16], b], false); p.line(null, w + 18); p.line(c, w); p.oval(b[0], b[1], w * .78, w * .7, 0xf1ddc8, 9) };
 const splat = (p, x, y, r, c = 0xb3121d) => { p.star(x, y, r, r * .55, 9, c, 9); p.oval(x + r * 1.1, y - r * .6, r * .16, r * .16, c, 6); p.oval(x - r * 1.05, y + r * .5, r * .13, r * .13, c, 6) };
 export const ICONS = {
   mode_0: p => { ape(p, 104, 118, .95, 0x3fa9f5); arm(p, [150, 170], [222, 60], 0x3fa9f5); p.path([[14, 60], [50, 66]], 9); p.path([[8, 112], [30, 114]], 9); p.path([[20, 170], [52, 166]], 9) },
   mode_1: p => { p.rect(44, 30, 14, 200, 0xc98b4a, 7); for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) p.rect(60 + i * 40, 34 + k * 40, 40, 40, (i + k) % 2 ? '#fff' : 0x2a2730, 5); p.text('3', 178, 206, 86, 0xff8a2b, 'Marker', 18) },
-  mode_2: p => { ape(p, 128, 110, 1.15, 0xe23b3b, { mad: 1 }); teeth(p, 98, 158, 152, 20, 5); arm(p, [52, 236], [36, 150], 0xe23b3b, 28); splat(p, 214, 206, 32) },
+  mode_2: p => { ape(p, 128, 110, 1.15, 0xe23b3b, { mad: 1 }); arm(p, [52, 236], [36, 150], 0xe23b3b, 28); splat(p, 214, 206, 32) },
   mode_3: p => { p.round(34, 44, 188, 180, 22, '#fff', 11); p.poly([[36, 48], [220, 48], [220, 98], [36, 98]], 0xffc21a, 10); for (const x of [84, 172]) p.rect(x - 7, 24, 14, 44, 0x8c929c, 8); p.star(128, 160, 52, 24, 5, 0xe23b3b, 10) },
   class_0: p => { ape(p, 128, 138, 1, 0x3fa9f5); p.path([[40, 30], [128, 14], [216, 30]], 12, '#fff'); arm(p, [66, 210], [44, 120], 0x3fa9f5, 26); arm(p, [190, 210], [212, 120], 0x3fa9f5, 26) },
   class_1: p => { ape(p, 140, 122, 1, 0xe23b3b, { mad: 1 }); for (const y of [70, 120, 170]) p.path([[8, y], [56, y + 4]], 12, 0xffc21a); zap(p, 208, 206, .9) },

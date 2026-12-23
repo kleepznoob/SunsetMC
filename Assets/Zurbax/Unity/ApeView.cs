@@ -12,47 +12,93 @@ namespace Zurbax.View
         public static readonly PartMesh Head = ApeModel.Head(), Chest = ApeModel.Chest(), Hips = ApeModel.Hips(), Upper = ApeModel.UpperArm(), Fore = ApeModel.ForeArm(), Hand = ApeModel.Hand();
         /// <summary>In the order of the Bone list.</summary>
         public static readonly PartMesh[] ByBone = { Head, Chest, Hips, Upper, Upper, Fore, Fore, Hand, Hand };
+        private static readonly PartMesh[][] Clothes = new PartMesh[Looks.Outfits.Length][];
+
+        /// <summary>The pieces of an outfit, in the same order. Null where it has none.</summary>
+        public static PartMesh[] Cloth(int outfit)
+        {
+            if (Clothes[outfit] != null) return Clothes[outfit];
+            OutfitInfo o = Looks.Outfits[outfit]; var c = Clothes[outfit] = new PartMesh[(int)Bone.Count]; PartMesh P(Bone b) => ApeModel.Outfit(o.Id, b, o.Covers);
+            c[(int)Bone.Chest] = P(Bone.Chest); c[(int)Bone.Hips] = P(Bone.Hips); c[(int)Bone.UpperL] = c[(int)Bone.UpperR] = P(Bone.UpperR); c[(int)Bone.ForeL] = c[(int)Bone.ForeR] = P(Bone.ForeR);
+            return c;
+        }
+
+        /// <summary>What blood runs down: the cloth, or the fur where there is none.</summary>
+        public static PartMesh Outside(Bone bone, int outfit) { PartMesh c = Looks.Outfits[outfit].Covers ? Cloth(outfit)[(int)bone] : null; return c != null && c.Soak.Tris.Count > 0 ? c : ByBone[(int)bone]; }
+
+        /// <summary>Fur and cloth are in one picture. Skin and ink look at a white spot in it.</summary>
+        public static Material Coat => Art.Flat("Art/atlas_ape", Art.Look.Solid);
+
         public const int BeastFur = 0x2B1E2A;
 
-        private static readonly Dictionary<int, Mesh> Bodies = new Dictionary<int, Mesh>();
-        private static readonly Dictionary<int, Mesh> Hats = new Dictionary<int, Mesh>();
+        private static readonly Dictionary<(int, int), Mesh> Bodies = new Dictionary<(int, int), Mesh>();
+        private static readonly Dictionary<int, (Mesh Mesh, float Top)> Hats = new Dictionary<int, (Mesh, float)>();
+        private static readonly Mesh[] Mouths = new Mesh[Shapes * 3];
+        private const int Shapes = 9;
         private static readonly Dictionary<string, Mesh> Insides = new Dictionary<string, Mesh>();
-        private static Mesh _soak;
+        private static readonly Mesh[] Soaks = new Mesh[Looks.Outfits.Length];
 
         /// <summary>Play mode can start again without a reload, and by then everything made last time is gone.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Fresh() { Bodies.Clear(); Hats.Clear(); Insides.Clear(); _soak = null; }
+        private static void Fresh() { Bodies.Clear(); Hats.Clear(); Insides.Clear(); System.Array.Clear(Mouths, 0, Mouths.Length); System.Array.Clear(Soaks, 0, Soaks.Length); }
 
         public static int ColorOf(int fur) => Looks.Furs[M.Clamp(fur, 0, Looks.Furs.Length - 1)];
 
         /// <summary>A whole ape as one mesh on nine stiff bones, so a full room of them stays cheap.</summary>
-        public static Mesh Body(int color)
+        public static Mesh Body(int color, int outfit)
         {
-            if (!Bodies.TryGetValue(color, out Mesh m)) Bodies[color] = m = Boned(p => p.Fur, p => p.Rest, MeshData.Rgb(color), false);
+            if (!Bodies.TryGetValue((color, outfit), out Mesh m)) Bodies[(color, outfit)] = m = Boned(p => p.Fur, p => p.Rest, MeshData.Rgb(color), false, outfit);
             return m;
         }
 
-        public static Mesh Soak => _soak != null ? _soak : _soak = Boned(p => p.Soak, null, N3.One, true);
+        /// <summary>The bloody shell over it.</summary>
+        public static Mesh Soak(int outfit)
+        {
+            if (!Looks.Outfits[outfit].Covers) outfit = 0;
+            return Soaks[outfit] != null ? Soaks[outfit] : Soaks[outfit] = Boned(p => p.Soak, null, N3.One, true, outfit);
+        }
 
-        private static Mesh Boned(System.Func<PartMesh, MeshData> a, System.Func<PartMesh, MeshData> b, N3 tint, bool lit)
+        /// <summary>The mouth, a few shapes to pick from: 0 to 1 open, 0 to 1 round.</summary>
+        public static Mesh Mouth(float open, float round)
+        {
+            int o = Mathf.Clamp(Mathf.RoundToInt(open * (Shapes - 1)), 0, Shapes - 1), r = o == 0 ? 0 : Mathf.Clamp(Mathf.RoundToInt(round * 2), 0, 2), i = o * 3 + r;
+            return Mouths[i] != null ? Mouths[i] : Mouths[i] = Art.Make(ApeModel.Mouth(o / (Shapes - 1f), r * 0.5f), false, "Mouth");
+        }
+
+        /// <summary>A piece of an outfit, put on a piece of ape.</summary>
+        public static void Dress(MeshData d, Bone bone, int outfit, N3 at, NQ rot, N3 scale)
+        {
+            PartMesh c = Cloth(outfit)[(int)bone]; if (c == null) return;
+            d.Add(c.Fur, at, rot, scale); d.Add(c.Rest, at, rot, scale);
+        }
+
+        private static Mesh Boned(System.Func<PartMesh, MeshData> a, System.Func<PartMesh, MeshData> b, N3 tint, bool lit, int outfit)
         {
             var d = new MeshData(); var w = new List<BoneWeight>(); var bind = new Matrix4x4[(int)Bone.Count];
             for (int i = 0; i < bind.Length; i++)
             {
                 bind[i] = Matrix4x4.identity;
                 N3 flip = i == (int)Bone.HandL ? new N3(-1, 1, 1) : N3.One;
-                Art.AddTinted(d, a(ByBone[i]), tint, N3.Zero, NQ.Identity, flip);
-                if (b != null) d.Add(b(ByBone[i]), N3.Zero, NQ.Identity, flip);
+                Art.AddTinted(d, a(b == null ? Outside((Bone)i, outfit) : ByBone[i]), tint, N3.Zero, NQ.Identity, flip);
+                if (b != null) { d.Add(b(ByBone[i]), N3.Zero, NQ.Identity, flip); Dress(d, (Bone)i, outfit, N3.Zero, NQ.Identity, flip); }
                 while (w.Count < d.Pos.Count) w.Add(new BoneWeight { boneIndex0 = i, weight0 = 1 });
             }
             Mesh m = Art.Make(d, lit, "Ape"); m.boneWeights = w.ToArray(); m.bindposes = bind;
             return m;
         }
 
-        public static Mesh Hat(int hat)
+        public static Mesh Hat(int hat) => Hat(hat, out _);
+
+        /// <summary>Also says how high above the eyes it reaches.</summary>
+        public static Mesh Hat(int hat, out float top)
         {
-            if (!Hats.TryGetValue(hat, out Mesh m)) { string id = Looks.Hats[M.Clamp(hat, 0, Looks.Hats.Length - 1)].Id; MeshData d = id == "none" ? null : ApeModel.Hat(id); Hats[hat] = m = d == null || d.Pos.Count == 0 ? null : Art.Make(d); }
-            return m;
+            if (!Hats.TryGetValue(hat, out (Mesh Mesh, float Top) h))
+            {
+                string id = Looks.Hats[M.Clamp(hat, 0, Looks.Hats.Length - 1)].Id; MeshData d = id == "none" ? null : ApeModel.Hat(id); h = (null, 0.19f);
+                if (d != null && d.Pos.Count > 0) { h.Mesh = Art.Make(d); foreach (N3 p in d.Pos) h.Top = Mathf.Max(h.Top, p.Y); }
+                Hats[hat] = h;
+            }
+            top = h.Top; return h.Mesh;
         }
 
         /// <summary>Lit flesh, by name so that it is only made once.</summary>
@@ -75,10 +121,11 @@ namespace Zurbax.View
         private readonly SkinnedMeshRenderer _body, _soak;
         private readonly Material _soakMat;
         private readonly GameObject _headStump, _headWound, _chestStump, _chestWound, _hipsStump, _socketL, _socketR, _neck, _upperL, _upperR, _ice;
+        private readonly MeshFilter _mouth;
         private GameObject _hat;
-        private Letters _tag;
-        private int _color = -1, _hatNow = -1, _tagLevel = -1;
-        private string _tagText;
+        private float _hatTop = 0.19f, _mouthRound;
+        private readonly NameTag _tag;
+        private int _color = -1, _hatNow = -1, _outfit = -1;
 
         /// <summary>The ape on the other side of the mirror: everything you do, the other way round.</summary>
         private readonly bool _twin;
@@ -87,10 +134,11 @@ namespace Zurbax.View
         {
             _twin = twin; Ape = ape; Root = new GameObject("Ape " + ape.Name);
             for (int i = 0; i < _bones.Length; i++) { _bones[i] = new GameObject(((Bone)i).ToString()).transform; _bones[i].SetParent(Root.transform, false); }
-            _body = Skin("Body", Art.Flat(null, Art.Look.Solid)); _soakMat = Art.NewWet("soak", 0.9f, 0.9f, false, false, false); _soak = Skin("Blood", _soakMat); _soak.sharedMesh = ApeParts.Soak; _soak.enabled = false;
+            _body = Skin("Body", ApeParts.Coat); _soakMat = Art.NewWet("soak", 0.9f, 0.9f, false, false, false); _soak = Skin("Blood", _soakMat); _soak.enabled = false;
             Material f = ApeParts.Flesh; Transform B(Bone b) => _bones[(int)b];
             _headStump = Art.Object("Torn neck", B(Bone.Head), ApeParts.Inside("head", () => ApeParts.Head.Stump), f); _headWound = Art.Object("Gash", B(Bone.Head), ApeParts.Inside("headw", () => ApeParts.Head.Wound), f);
-            _chestStump = Art.Object("Torn waist", B(Bone.Chest), ApeParts.Inside("chest", () => ApeParts.Chest.Stump), f); _chestWound = Art.Object("Gash", B(Bone.Chest), ApeParts.Inside("chestw", () => ApeParts.Chest.Wound), f);
+            _chestStump = Art.Object("Torn waist", B(Bone.Chest), ApeParts.Inside("chest", () => ApeParts.Chest.Stump), f); _chestWound = Art.Object("Gash", B(Bone.Chest), ApeParts.Inside("chestw0", () => ApeParts.Chest.Wound), f);
+            _mouth = Art.Object("Mouth", B(Bone.Head), ApeParts.Mouth(0, 0), Art.Flat(null, Art.Look.Solid)).GetComponent<MeshFilter>();
             _hipsStump = Art.Object("Torn waist", B(Bone.Hips), ApeParts.Inside("hips", () => ApeParts.Hips.Stump), f);
             _socketL = Art.Object("Socket", B(Bone.Chest), ApeParts.Inside("socketL", () => ApeModel.Socket(true)), f); _socketR = Art.Object("Socket", B(Bone.Chest), ApeParts.Inside("socketR", () => ApeModel.Socket(false)), f);
             _neck = Art.Object("Neck", B(Bone.Chest), ApeParts.Inside("neck", ApeModel.NeckStump), f);
@@ -99,7 +147,8 @@ namespace Zurbax.View
             Material frost = Art.Flat("Art/none", Art.Look.Clear); frost.color = new Color(1, 1, 1, 0.38f);
             _ice = Art.Object("Ice", B(Bone.Chest), Art.Make(cube), frost); _ice.transform.localPosition = new Vector3(0, -0.12f, 0);
             foreach (GameObject o in new[] { _headStump, _headWound, _chestStump, _chestWound, _hipsStump, _socketL, _socketR, _neck, _upperL, _upperR, _ice }) o.SetActive(false);
-            if (ape.Id != 0 && !ape.IsDummy) { _tag = new Letters(null); }
+            // Yours hangs over your head too. The mirror is where you get to see it.
+            if ((ape.Id != 0 || twin) && !ape.IsDummy) _tag = new NameTag();
         }
 
         private SkinnedMeshRenderer Skin(string name, Material m)
@@ -123,15 +172,21 @@ namespace Zurbax.View
             Ape a = Ape; bool you = a.Id == 0, mine = you && !_twin, show = a.Alive && !a.Out;
             // The room behind the glass is only so deep. Further back than that there is nothing to stand on.
             if (_twin) { Vector3 e = rig.Eye.position; show &= e.z > Rooms.MirrorZ && e.z < Rooms.MirrorZ + Rooms.MirrorDeep - 0.2f && Mathf.Abs(e.x) < 2.4f && e.y < 2.8f; }
-            Show(Root, show); if (_tag != null) Show(_tag.Object, false);
+            Show(Root, show); if (_tag != null) _tag.Show(false);
             if (!show) return;
 
             int color = a.IsBeast ? ApeParts.BeastFur : ApeParts.ColorOf(a.Fur);
-            if (color != _color) { _color = color; _body.sharedMesh = ApeParts.Body(color); }
+            if (color != _color || a.Outfit != _outfit)
+            {
+                _color = color; _outfit = a.Outfit; bool dressed = Looks.Outfits[_outfit].Covers; _body.sharedMesh = ApeParts.Body(color, _outfit); _soak.sharedMesh = ApeParts.Soak(_outfit);
+                _chestWound.GetComponent<MeshFilter>().sharedMesh = ApeParts.Inside("chestw" + (dressed ? _outfit : 0), () => ApeParts.Outside(Bone.Chest, _outfit).Wound);
+                // Torn shoulders have to come out past the cloth.
+                _socketL.transform.localPosition = new Vector3(dressed ? -ApeModel.Thick : 0, 0, 0); _socketR.transform.localPosition = new Vector3(dressed ? ApeModel.Thick : 0, 0, 0);
+            }
             if (a.Hat != _hatNow && !mine)
             {
                 _hatNow = a.Hat; if (_hat != null) Object.Destroy(_hat);
-                Mesh h = ApeParts.Hat(a.Hat); _hat = h == null ? null : Art.Object("Hat", _bones[0], h, Art.Flat(null, Art.Look.Solid));
+                Mesh h = ApeParts.Hat(a.Hat, out _hatTop); _hat = h == null ? null : Art.Object("Hat", _bones[0], h, Art.Flat(null, Art.Look.Solid));
             }
 
             bool armL = _twin ? a.RightArm : a.LeftArm, armR = _twin ? a.LeftArm : a.RightArm; float pullL = _twin ? a.StretchR : a.StretchL, pullR = _twin ? a.StretchL : a.StretchR;
@@ -147,6 +202,8 @@ namespace Zurbax.View
                 if (a.IsBeast && i == 0 && !mine) s *= 1.12f;
                 _bones[i].SetPositionAndRotation(Art.V(p.Pos), Art.Q(p.Rot)); _bones[i].localScale = s;
             }
+
+            if (!mine) { _mouthRound = Mathf.Lerp(_mouthRound, a.Talk > 0.05f ? a.TalkRound : 0, dt * 14f); Mesh m = ApeParts.Mouth(a.Mouth, _mouthRound); if (_mouth.sharedMesh != m) _mouth.sharedMesh = m; }
 
             // Never let anyone see the inside of somebody else.
             if (!mine)
@@ -164,9 +221,10 @@ namespace Zurbax.View
             bool soaked = blood && a.Soak > 0.03f; if (_soak.enabled != soaked) _soak.enabled = soaked;
             if (soaked) _soakMat.SetFloat("_Cutoff", Mathf.Max(0.02f, 1 - a.Soak * 0.8f));
 
+            Vector3 at = Art.V(a.Head);
+            if (_tag != null) _tag.Tick(a, _twin ? _bones[0].position : at, _hatTop, rig.Eye.position, _twin);
             if (_twin) return;
 
-            Vector3 at = Art.V(a.Head);
             if (sim.World.SphereCast(a.Head, a.Head + M.Down * 14f, 0.1f, out Hit hit))
             {
                 float high = Mathf.Clamp01((at.y - hit.Center.Y) / 14f);
@@ -176,13 +234,6 @@ namespace Zurbax.View
             if (a.Volt > 0 && Random.value < 0.15f) fx.Sign(at + Random.insideUnitSphere * 0.6f, 0.2f, 7, new Color(0.7f, 1, 1));
             if (a.Stun > 0) for (int i = 0; i < 3; i++) { float w = Time.time * 5 + i * 2.1f; fx.Sign(at + new Vector3(Mathf.Cos(w) * 0.3f, 0.4f, Mathf.Sin(w) * 0.3f), 0.16f, 3, Color.white); }
             if (a.IsBeast && !mine) fx.Sign(at + Vector3.up * 0.95f, 0.45f, 14, Color.white);
-
-            if (_tag == null) return;
-            Vector3 to = at - rig.Eye.position; bool near = to.sqrMagnitude < 14f * 14f && to.sqrMagnitude > 1.6f * 1.6f;
-            Show(_tag.Object, near); if (!near) return;
-            if (_tagLevel != a.Level) { _tagLevel = a.Level; _tagText = a.Name + "  " + a.Level; }
-            _tag.Set(_tagText, 0.1f, a.IsBeast ? 0xFF4A3A : 0xFFFFFF, true, true, 3f);
-            _tag.Object.transform.SetPositionAndRotation(at + Vector3.up * 0.46f, Quaternion.LookRotation(new Vector3(to.x, to.y * 0.5f, to.z)));
         }
     }
 
@@ -211,29 +262,31 @@ namespace Zurbax.View
             }
             if (g.Organ) { if (blood) Art.Object("Organ", o.transform, ApeParts.Inside(g.Part.ToString(), () => Flesh.Organ(g.Part)), ApeParts.Flesh); return b; }
 
-            int color = ApeParts.ColorOf(g.Fur); string key = g.Part + "." + color; bool arm = g.Part == Part.ArmL || g.Part == Part.ArmR;
-            if (!Skins.TryGetValue(key, out Mesh skin)) Skins[key] = skin = Art.Make(Join(g.Part, p => p.Fur, p => p.Rest, MeshData.Rgb(color)));
-            Art.Object("Skin", o.transform, skin, flat);
+            int color = ApeParts.ColorOf(g.Fur), outfit = g.Part == Part.Head ? 0 : g.Outfit; string key = g.Part + "." + color + "." + outfit; bool arm = g.Part == Part.ArmL || g.Part == Part.ArmR;
+            if (!Skins.TryGetValue(key, out Mesh skin)) Skins[key] = skin = Art.Make(Join(g.Part, p => p.Fur, p => p.Rest, MeshData.Rgb(color), outfit));
+            Art.Object("Skin", o.transform, skin, ApeParts.Coat);
+            if (g.Part == Part.Head) { Art.Object("Mouth", o.transform, ApeParts.Mouth(0, 0), flat); Mesh hat = ApeParts.Hat(g.Hat); if (hat != null) Art.Object("Hat", o.transform, hat, flat); }
             if (!blood) return b;
             string wet = "gib" + g.Part + g.Spine;
             Art.Object("Inside", o.transform, ApeParts.Inside(wet, () => Insides(g.Part, g.Spine)), ApeParts.Flesh);
-            Art.Object("Blood", o.transform, ApeParts.Inside("gibsoak" + g.Part, () => Join(g.Part, p => p.Soak, null, N3.One)), Art.Wet("soak", 0.9f, arm ? 0.5f : 0.4f, false, false, false));
+            Art.Object("Blood", o.transform, ApeParts.Inside("gibsoak" + g.Part + (Looks.Outfits[outfit].Covers ? outfit : 0), () => Join(g.Part, p => p.Soak, null, N3.One, outfit)), Art.Wet("soak", 0.9f, arm ? 0.5f : 0.4f, false, false, false));
             return b;
         }
 
         private static N3 Lift(Part p) => p == Part.Chest ? new N3(0, 0.13f, 0) : p == Part.Hips ? new N3(0, 0.3f, 0) : N3.Zero;
-        private static PartMesh Of(Part p) => p == Part.Head ? ApeParts.Head : p == Part.Chest ? ApeParts.Chest : ApeParts.Hips;
+        private static Bone At(Part p) => p == Part.Head ? Bone.Head : p == Part.Chest ? Bone.Chest : Bone.Hips;
+        private static PartMesh Of(Part p) => ApeParts.ByBone[(int)At(p)];
 
-        private static MeshData Join(Part part, System.Func<PartMesh, MeshData> a, System.Func<PartMesh, MeshData> b, N3 tint)
+        private static MeshData Join(Part part, System.Func<PartMesh, MeshData> a, System.Func<PartMesh, MeshData> b, N3 tint, int outfit)
         {
             var d = new MeshData();
-            if (part == Part.ArmL || part == Part.ArmR)
+            void Put(Bone bone, N3 at, NQ rot, N3 scale)
             {
-                PartPose[] l = ApePose.LimpArm(part == Part.ArmL); PartMesh[] m = { ApeParts.Upper, ApeParts.Fore, ApeParts.Hand };
-                for (int i = 0; i < 3; i++) { Art.AddTinted(d, a(m[i]), tint, l[i].Pos, l[i].Rot, l[i].Scale); if (b != null) d.Add(b(m[i]), l[i].Pos, l[i].Rot, l[i].Scale); }
-                return d;
+                Art.AddTinted(d, a(b == null ? ApeParts.Outside(bone, outfit) : ApeParts.ByBone[(int)bone]), tint, at, rot, scale);
+                if (b != null) { d.Add(b(ApeParts.ByBone[(int)bone]), at, rot, scale); ApeParts.Dress(d, bone, outfit, at, rot, scale); }
             }
-            Art.AddTinted(d, a(Of(part)), tint, Lift(part), NQ.Identity, N3.One); if (b != null) d.Add(b(Of(part)), Lift(part), NQ.Identity, N3.One);
+            if (part != Part.ArmL && part != Part.ArmR) { Put(At(part), Lift(part), NQ.Identity, N3.One); return d; }
+            PartPose[] l = ApePose.LimpArm(part == Part.ArmL); for (int i = 0; i < 3; i++) Put(Bone.UpperL + i * 2, l[i].Pos, l[i].Rot, l[i].Scale);
             return d;
         }
 

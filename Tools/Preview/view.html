@@ -4,7 +4,7 @@
 // view.html?name  (scenes in /out, pictures in /res)
 const name = decodeURIComponent(location.search.slice(1)), cv = document.getElementById('c');
 const W = cv.width = innerWidth * devicePixelRatio, H = cv.height = innerHeight * devicePixelRatio;
-const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
 const S = await (await fetch('out/' + name + '.json')).json(), bin = await (await fetch('out/' + name + '.bin')).arrayBuffer();
 const VS = `#version 300 es
 precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 u; layout(location=3) in vec4 c;
@@ -27,7 +27,7 @@ void main() {
   float w = sat(dot(n, L) * .9 + .1); vec3 li = vec3(1., .95, .88) * w * .83 + mix(vec3(.13, .10, .10), vec3(.25, .25, .27), sat(n.y * .5 + .5)); float ed = pow(1. - max(dot(n, v), .12), 5.); vec3 h = normalize(L + v); float g = exp2(5. + 6. * wet), s = pow(sat(dot(n, h)), g) * (g + 8.) * .012 * step(0., dot(n, L)), mi = (.035 + .22 * ed) * mix(.25, 1., wet);
   vec3 rgb = c.rgb * li + room(reflect(-v, n), .30 * (1. - wet) + .03) * mi * col.g + min(s, 3.) * vec3(1., .96, .9) * .55 * col.g; o = vec4(mix(rgb, fog, fogAt(away)), c.a); }`;
 const FULL = `#version 300 es
-precision highp float; uniform sampler2D map; uniform vec2 size; out vec4 o; void main() { vec3 c = texture(map, gl_FragCoord.xy / size).rgb; o = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)), 1.); }`;
+precision highp float; uniform sampler2D map; uniform vec2 size; uniform float clear; out vec4 o; void main() { vec4 t = texture(map, gl_FragCoord.xy / size); float a = max(t.a, 1. - clear); vec3 c = t.rgb / max(a, .004); o = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)), a); }`;
 function prog(v, f) { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) console.log('SHADER', gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); } return { p, u }; }
 const P = { Toon: prog(VS, TOON), Wet: prog(VS, WET) }, copy = prog(`#version 300 es
 void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2. - 1., 0., 1.); }`, FULL);
@@ -51,7 +51,7 @@ const rb = f => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.REND
 const [qx, qy, qz, qw] = S.rot, rot = (x, y, z) => { const ux = -qx, uy = -qy, uz = -qz, a = 2 * (ux * x + uy * y + uz * z), b = qw * qw - ux * ux - uy * uy - uz * uz, c = 2 * qw; return [ux * a + x * b + (uy * z - uz * y) * c, uy * a + y * b + (uz * x - ux * z) * c, uz * a + z * b + (ux * y - uy * x) * c]; };
 const X = rot(1, 0, 0), Y = rot(0, 1, 0), Z = rot(0, 0, 1), O = rot(-S.eye[0], -S.eye[1], -S.eye[2]), f = 1 / Math.tan(S.fov * Math.PI / 360), a = f * H / W, n = S.near, r = S.far, A = (r + n) / (r - n), B = -2 * r * n / (r - n), col = v => [v[0] * a, v[1] * f, v[2] * A, v[2]], vp = new Float32Array([...col(X), ...col(Y), ...col(Z), O[0] * a, O[1] * f, O[2] * A + B, O[2]]);
 const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, bin, gl.STATIC_DRAW); const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
-gl.viewport(0, 0, W, H); const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; gl.clearColor(...S.back.map(lin), 1); gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW); for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
+gl.viewport(0, 0, W, H); const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; gl.clearColor(...(S.clear ? [0, 0, 0, 0] : [...S.back.map(lin), 1])); if (S.clear) document.documentElement.style.background = document.body.style.background = 'transparent'; gl.enable(gl.DEPTH_TEST); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW); for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
 for (const d of S.draws) {
   const p = P[d.sh], u = p.u, F = d.f; gl.useProgram(p.p); const g = (k, v) => F[k] ?? v;
   gl.uniformMatrix4fv(u.M, false, d.m); gl.uniformMatrix4fv(u.VP, false, vp); gl.uniform4fv(u.tint, d.tint); gl.uniform2f(u.scroll, d.scroll[0] * S.time % 1, d.scroll[1] * S.time % 1); gl.uniform1f(u.useColor, d.sh == 'Wet' ? g('_UseColor', 1) : 1); gl.uniform1f(u.behind, g('_Behind', 0));
@@ -65,6 +65,6 @@ for (const d of S.draws) {
 // Smooth the edges, then turn linear light into screen colours.
 const out = gl.createTexture(), of = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, out); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.SRGB8_ALPHA8, W, H); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, of); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
 gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, of); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-for (const s of [gl.DEPTH_TEST, gl.CULL_FACE, gl.BLEND, gl.POLYGON_OFFSET_FILL]) gl.disable(s); gl.depthMask(true); gl.useProgram(copy.p); gl.uniform1i(copy.u.map, 0); gl.uniform2f(copy.u.size, W, H); gl.drawArrays(gl.TRIANGLES, 0, 3); const e = gl.getError(); if (e) console.log('GL error', e);
+for (const s of [gl.DEPTH_TEST, gl.CULL_FACE, gl.BLEND, gl.POLYGON_OFFSET_FILL]) gl.disable(s); gl.depthMask(true); gl.useProgram(copy.p); gl.uniform1i(copy.u.map, 0); gl.uniform2f(copy.u.size, W, H); gl.uniform1f(copy.u.clear, S.clear ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); const e = gl.getError(); if (e) console.log('GL error', e);
 document.title = 'ok';
 </script>

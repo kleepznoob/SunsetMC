@@ -43,6 +43,8 @@ namespace Zurbax.Core
         public Part Part;
         public int Owner = -1;
         public int Fur;
+        /// <summary>What the ape it came off was wearing.</summary>
+        public int Hat, Outfit;
         public Vector3 Pos, Vel;
         public Quaternion Rot = Quaternion.Identity;
         public Vector3 Spin;

@@ -36,9 +36,13 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 - **3 hand-built stages:** BLUE SKIES (floating islands), RUSTWORKS (an abandoned base), SUNBURN (desert). Ten sections each. Nothing is generated.
 - **4 modes:** DIVE RUN (endless rounds), LAST LAP (3 laps, the slowest get cut, the track falls apart), HUNT (one ape is the beast and rips the rest), DAILY (the same three stages and curses for everybody, one clock).
 - **The vote wall:** three pictures, one per map. Touch one: its frame turns white and your dot appears under the picture. Everyone's dots show.
-- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 16 curses, 7 enemies, 10 furs, 9 hats, 3 classes.
+- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 16 curses, 7 enemies, 3 classes.
+- **Your ape:** drawn fur in 10 colours, 11 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
+- **Your name** floats over your head in pixel letters. Type it on the keys next to the mirror.
+- **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. The microphone is only used for how loud and how deep the sound is. Nothing is recorded, saved or sent. The switch is on the settings board.
 - **The lobby** is something to play in: a tree and blocks to climb, monkey bars, a slide, tyres and ropes, a moving platform, trampolines, a hoop with a bin of loose heads and arms to throw at it, a timed gong run, a mirror, and high fives.
 - **Gore:** red, confetti or off, on the settings board.
+- **Voices are not sent.** There is no voice chat yet, so for now you see your own mouth in the mirror.
 - **Public servers are a mock.** The list, player counts and ping are made up and the other apes are bots. `Servers.cs` and the bots in `SimBots.cs` are what real networking would replace.
 
 ## Anti-cheat
@@ -70,6 +74,8 @@ After adding files under `Assets` without Unity, run `python3 Tools/Unity/meta.p
     dotnet Tools/Preview/bin/Release/net8.0/Preview.dll Tools/out/gore gore
     node Tools/Preview/shot.js Tools/out/gore 1100 620
 
-Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who`.
+Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who ape mouth clothes names`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
+
+`node Tools/Art/render.js Assets/Zurbax/Resources/Art atlas_ape` draws the fur and the cloth patterns again. `dotnet run --project Tools/Export -- <folder>` writes the ape, hats and outfits as OBJ files.
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) for what was taken from Gilla and DIVE, and what was left alone on purpose.

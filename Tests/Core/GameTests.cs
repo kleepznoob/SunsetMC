@@ -222,6 +222,63 @@ public class GameTests
         g.Press("class1"); Assert.Equal(ApeClass.Diver, p.Class); p.AddScrap(1000); p.BuyXp(1000); Assert.Equal(5, p.Level); g.Press("class1"); Assert.Equal(ApeClass.Rusher, p.Class);
     }
 
+    [Fact]
+    public void Outfits_cost_scrap_need_a_level_and_stay_yours()
+    {
+        var p = Rich(2000); Game g = New(p);
+        g.Press("outfit3"); Assert.Equal(0, p.Outfit); Assert.Equal(2000, p.Scrap);
+        g.Press("outfit1"); Assert.Equal(1, p.Outfit); Assert.Equal(1, g.Sim.Me.Outfit); Assert.Equal(1880, p.Scrap);
+        g.Press("outfit0"); g.Press("outfit1"); Assert.Equal(1880, p.Scrap); Assert.True(p.Honest);
+        Profile q = Profile.Load(p.Save()); Assert.Equal(1, q.Outfit); Assert.True(q.OwnsOutfit(1)); Assert.False(q.OwnsOutfit(3)); Assert.True(q.Honest);
+        // Writing one into the save by hand does not make it yours.
+        p.Outfits |= 1L << 8; Assert.False(p.Honest); p.Balance(); Assert.False(p.OwnsOutfit(8)); Assert.True(p.OwnsOutfit(1)); Assert.True(p.Honest);
+        Profile j = Profile.Load("v=1\nlevel=3\noutfit=99\nhat=-4\n"); Assert.True(j.OwnsOutfit(j.Outfit)); Assert.True(j.Owns(j.Hat));
+    }
+
+    [Fact]
+    public void Bots_only_wear_what_their_level_could_buy()
+    {
+        var seen = new HashSet<int>();
+        for (uint seed = 1; seed < 40; seed++)
+        {
+            Game g = New(Rich(0, 1 + (int)seed % 30), seed);
+            foreach (Ape a in g.Sim.Apes) if (!a.IsDummy && a != g.Sim.Me) { Assert.InRange(Looks.Hats[a.Hat].Level, 0, a.Level); Assert.InRange(Looks.Outfits[a.Outfit].Level, 0, a.Level); seen.Add(a.Outfit); }
+        }
+        Assert.True(seen.Count >= 4, seen.Count + " different outfits");
+    }
+
+    [Fact]
+    public void The_keys_by_the_mirror_write_your_name_over_your_head()
+    {
+        var p = new Profile(); Game g = New(p); Assert.Equal(Profile.NoName, p.Name);
+        g.Type('<'); Assert.Equal(Profile.NoName, p.Name);
+        foreach (char c in "MO 7") g.Type(c); Assert.Equal("MO 7", p.Name); Assert.Equal("MO 7", g.Sim.Me.Name);
+        foreach (char c in "ABCDEFGHIJKL") g.Type(c); Assert.Equal(Profile.NameMax, p.Name.Length); Assert.Equal(p.Name, Profile.Load(p.Save()).Name);
+        for (int i = 0; i < 20; i++) g.Type('<'); Assert.Equal(Profile.NoName, p.Name); Assert.Equal(Profile.NoName, g.Sim.Me.Name);
+        // Every key can be found with a finger.
+        Pad k = g.Find("keys"); foreach (char c in Pad.Keys) Assert.Equal(c, k.KeyUnder(k.KeySpot(c)));
+    }
+
+    [Fact]
+    public void Talking_and_getting_hurt_open_the_mouth_and_it_shuts_again()
+    {
+        Game g = New(); Ape me = g.Sim.Me; Run(g, 0.2f); Assert.Equal(0, me.Mouth);
+        me.Talk = 0.6f; Assert.Equal(0.6f, me.Mouth, 3); me.Talk = 0; Assert.Equal(0, me.Mouth);
+        me.Safe = 0; Assert.True(g.Sim.Hurt(me, 5, Cause.Buzz, Vector3.Zero, out _)); Assert.True(me.Mouth > 0.4f, me.Mouth.ToString()); Run(g, 1f); Assert.Equal(0, me.Mouth);
+    }
+
+    [Fact]
+    public void A_voice_opens_the_mouth_and_a_fan_does_not()
+    {
+        const int rate = 16000, n = 256; const float dt = n / (float)rate; var v = new Voice(); var rng = new Rng(5); float t = 0;
+        float Sound(float seconds, float loud, float pitch, float noise) { float most = 0; for (float s = 0; s < seconds; s += dt) { var b = new float[n]; for (int i = 0; i < n; i++, t += 1f / rate) b[i] = loud * M.Sin(t * pitch * 6.2832f) + noise * rng.Range(-1, 1); v.Hear(b, n, rate, dt); most = Math.Max(most, v.Open); } return most; }
+        Assert.Equal(0, Sound(2, 0, 200, 0)); Sound(3, 0, 200, 0.02f); Assert.True(Sound(3, 0, 200, 0.02f) < 0.05f);
+        float wide = Sound(0.4f, 0.4f, 700, 0.02f), ah = v.Round; Assert.True(wide > 0.6f, $"ah {wide}"); wide = Sound(0.4f, 0.4f, 220, 0.02f); Assert.True(wide > 0.6f, $"oo {wide}"); Assert.True(v.Round > ah + 0.4f, $"{ah} {v.Round}");
+        Sound(5, 0.45f, 500, 0.02f); Assert.True(v.Open > 0.5f, $"five seconds of screaming {v.Open}");
+        Sound(0.6f, 0, 200, 0.02f); Assert.True(v.Open < 0.05f, $"after {v.Open}");
+        for (int i = 0; i < 60; i++) v.Hush(0.016f); Assert.Equal(0, v.Open); v.Hear(new[] { float.NaN, 1 }, 2, rate, dt); v.Hear(new float[0], 0, rate, dt); Assert.True(M.Finite(v.Open) && M.Finite(v.Round));
+    }
+
     // ---------------------------------------------------------------- ripping
 
     static PlayerInput Reach(Ape me, Vector3 left, Vector3 right, bool gl, bool gr) => new PlayerInput
@@ -502,9 +559,17 @@ public class GameTests
             Assert.True(m.Tris.Count > 0 && m.Tris.Count % 3 == 0, n); Assert.True(m.Pos.Count < 65000, n + " " + m.Pos.Count); Assert.Equal(m.Pos.Count, m.Col.Count); Assert.Equal(m.Pos.Count, m.Uv.Count);
             Assert.All(m.Pos, p => Assert.True(M.Finite(p), n)); Assert.All(m.Tris, t => Assert.InRange(t, 0, m.Pos.Count - 1));
         }
-        foreach (var (n, p) in new[] { ("head", ApeModel.Head()), ("chest", ApeModel.Chest()), ("hips", ApeModel.Hips()), ("upper", ApeModel.UpperArm()), ("fore", ApeModel.ForeArm()), ("hand", ApeModel.Hand()) }) { Check(n, p.Fur); Check(n, p.Rest); Check(n, p.Soak); if (n == "head" || n == "chest") Check(n, p.Wound); if (p.Stump.Pos.Count > 0) Check(n, p.Stump); }
+        foreach (var (n, p) in new[] { ("head", ApeModel.Head()), ("chest", ApeModel.Chest()), ("hips", ApeModel.Hips()), ("upper", ApeModel.UpperArm()), ("fore", ApeModel.ForeArm()), ("hand", ApeModel.Hand()) }) { if (n == "hand") Assert.Empty(p.Fur.Tris); else Check(n, p.Fur); Check(n, p.Rest); Check(n, p.Soak); if (n == "head" || n == "chest") Check(n, p.Wound); if (p.Stump.Pos.Count > 0) Check(n, p.Stump); }
         for (Part p = Part.Heart; p <= Part.Brain; p++) Check(p.ToString(), Flesh.Organ(p));
         foreach (HatInfo h in Looks.Hats) if (h.Id != "none") Check(h.Id, ApeModel.Hat(h.Id));
+        for (int i = 0; i <= 4; i++) Check("mouth " + i, ApeModel.Mouth(i / 4f, i % 2));
+        foreach (OutfitInfo o in Looks.Outfits)
+        {
+            PartMesh[] on = new[] { Bone.Chest, Bone.Hips, Bone.UpperR, Bone.ForeR, Bone.HandR, Bone.Head }.Select(b => ApeModel.Outfit(o.Id, b, o.Covers)).ToArray();
+            Assert.Null(on[4]); Assert.Null(on[5]); Assert.Equal(o.Id == "none", on.All(m => m == null));
+            foreach (PartMesh m in on) if (m != null) { Check(o.Id, m.Rest); if (m.Fur.Tris.Count > 0) Check(o.Id, m.Fur); if (o.Covers) Check(o.Id, m.Soak); else Assert.Empty(m.Soak.Tris); }
+            if (o.Covers) { Check(o.Id, on[0].Fur); Check(o.Id, on[1].Fur); Check(o.Id, on[2].Fur); }
+        }
         foreach (Theme t in Themes.All) foreach (MapPiece p in MapMesher.Build(Stages.Build(t.Id))) Check(t.Id, p.Mesh);
         foreach (MapDef d in new[] { Rooms.Lobby(), Rooms.ShopRoom() }) foreach (MapPiece p in MapMesher.Build(d)) Check(d.Name, p.Mesh);
     }

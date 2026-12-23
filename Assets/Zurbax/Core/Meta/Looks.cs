@@ -1,8 +1,10 @@
 namespace Zurbax.Core
 {
-    public sealed class HatInfo { public string Id, Name; public int Cost, Level; }
+    public class HatInfo { public string Id, Name; public int Cost, Level; }
+    /// <summary>Something to wear below the head. "Covers" means it hides the fur, like a sweater does and a scarf does not.</summary>
+    public sealed class OutfitInfo : HatInfo { public bool Covers; }
 
-    /// <summary>Fur colours (free), hats (bought with scrap) and what each level opens up.</summary>
+    /// <summary>Fur colours (free), hats and outfits (bought with scrap) and what each level opens up.</summary>
     public static class Looks
     {
         public static readonly string[] FurNames = { "CLEMENTINE", "SKY", "MOSS", "BUBBLEGUM", "GRAPE", "BANANA", "SMOKE", "CHERRY", "SNOW", "MIDNIGHT" };
@@ -18,8 +20,28 @@ namespace Zurbax.Core
             new HatInfo { Id = "plunger", Name = "PLUNGER", Cost = 900, Level = 7 },
             new HatInfo { Id = "horns", Name = "HORNS", Cost = 1400, Level = 10 },
             new HatInfo { Id = "saw", Name = "STUCK SAW", Cost = 2200, Level = 15 },
-            new HatInfo { Id = "crown", Name = "SCRAP CROWN", Cost = 5000, Level = 25 }
+            new HatInfo { Id = "crown", Name = "SCRAP CROWN", Cost = 5000, Level = 25 },
+            // Saves remember hats by their place in this list, so new ones go at the end.
+            new HatInfo { Id = "santa", Name = "SANTA HAT", Cost = 200, Level = 1 },
+            new HatInfo { Id = "cowboy", Name = "BIG HAT", Cost = 1100, Level = 8 },
+            new HatInfo { Id = "wizard", Name = "WIZARD HAT", Cost = 3200, Level = 20 }
         };
+
+        public static readonly OutfitInfo[] Outfits =
+        {
+            new OutfitInfo { Id = "none", Name = "JUST FUR" },
+            new OutfitInfo { Id = "bowtie", Name = "BOW TIE", Cost = 120, Level = 1 },
+            new OutfitInfo { Id = "scarf", Name = "SCARF", Cost = 250, Level = 2 },
+            new OutfitInfo { Id = "xmas", Name = "XMAS SWEATER", Cost = 500, Level = 3, Covers = true },
+            new OutfitInfo { Id = "duck", Name = "DUCK RING", Cost = 900, Level = 6 },
+            new OutfitInfo { Id = "beach", Name = "BEACH SHIRT", Cost = 1300, Level = 9, Covers = true },
+            new OutfitInfo { Id = "cape", Name = "HERO CAPE", Cost = 1900, Level = 13 },
+            new OutfitInfo { Id = "robe", Name = "WIZARD ROBE", Cost = 3000, Level = 18, Covers = true },
+            new OutfitInfo { Id = "chain", Name = "NUT CHAIN", Cost = 7000, Level = 30 }
+        };
+
+        /// <summary>Hats by price, which is how they hang on the wall.</summary>
+        public static readonly int[] HatOrder = { 0, 1, 9, 2, 3, 4, 5, 10, 6, 7, 11, 8 };
 
         public static readonly string[] ClassNames = { "DIVER", "RUSHER", "FLOATER" };
         public static readonly string[] ClassText = { "Right trigger: dive where you aim. Best parry.", "Right trigger: 3 seconds of wild arm speed.", "Right trigger: pop up and hang in the air." };
@@ -27,8 +49,9 @@ namespace Zurbax.Core
 
         public static readonly (int Level, string Text)[] Track =
         {
-            (2, "BLAST FUR in the shop, PARTY HAT"), (3, "AIR HOP in the shop, BUCKET"), (4, "MOSSY FUR in the shop"), (5, "RUSHER class, LONG PARRY"),
-            (6, "TIGHT SOCKETS in the shop"), (7, "BUTCHER in the shop, PLUNGER"), (8, "FEATHER BONES in the shop"), (10, "FLOATER class, HORNS"), (15, "STUCK SAW hat"), (25, "SCRAP CROWN hat")
+            (2, "BLAST FUR in the shop, PARTY HAT, SCARF"), (3, "AIR HOP in the shop, BUCKET, XMAS SWEATER"), (4, "MOSSY FUR in the shop"), (5, "RUSHER class, LONG PARRY"),
+            (6, "TIGHT SOCKETS in the shop, DUCK RING"), (7, "BUTCHER in the shop, PLUNGER"), (8, "FEATHER BONES in the shop, BIG HAT"), (9, "BEACH SHIRT"), (10, "FLOATER class, HORNS"),
+            (13, "HERO CAPE"), (15, "STUCK SAW hat"), (18, "WIZARD ROBE"), (20, "WIZARD HAT"), (25, "SCRAP CROWN hat"), (30, "NUT CHAIN")
         };
 
         public static string NextUnlock(int level)

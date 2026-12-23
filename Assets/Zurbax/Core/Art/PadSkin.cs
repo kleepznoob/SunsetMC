@@ -45,7 +45,7 @@ namespace Zurbax.Core
         public static int Stamp(Pad p)
         {
             var h = new HashCode();
-            h.Add(p.Title); h.Add(p.Body); h.Add(p.Foot); h.Add(p.Image); h.Add(p.Tint); h.Add(p.On); h.Add(p.Off);
+            h.Add(p.Title); h.Add(p.Body); h.Add(p.Kind == PadKind.Keys && p.Flash > 0); h.Add(p.Foot); h.Add(p.Image); h.Add(p.Tint); h.Add(p.On); h.Add(p.Off);
             foreach (int d in p.Dots) h.Add(d);
             return h.ToHashCode();
         }
@@ -60,6 +60,7 @@ namespace Zurbax.Core
                 case PadKind.Button: Button(f, p); break;
                 case PadKind.Swatch: Swatch(f, p); break;
                 case PadKind.Gong: Gong(f, p); break;
+                case PadKind.Keys: Keys(f, p); break;
                 default: Plain(f, p); break;
             }
             return f;
@@ -152,6 +153,32 @@ namespace Zurbax.Core
             if (two) f.Texts.Add(new PadText { Text = p.Body, At = new Vector2(0, -p.H * 0.24f), Box = new Vector2(p.W, p.H * 0.4f), Size = p.H * 0.22f, Color = ink });
         }
 
+        /// <summary>A keyboard. On top is your name, dot by dot, the way it hangs over your head.</summary>
+        private static void Keys(PadFace f, Pad p)
+        {
+            int seed = Seed(p); float top = p.H * 0.5f;
+            Slab(f.Mesh, 0, 0, p.W, p.H, 0, p.Tint, seed, true); Slab(f.Mesh, 0, 0, p.W - 0.07f, p.H - 0.07f, -0.006f, Board, seed + 1, false);
+            Slab(f.Mesh, 0, top - Pad.KeyTop * 0.5f - 0.01f, p.W - 0.13f, Pad.KeyTop - 0.09f, -0.010f, 0x0C0B0E, seed + 2, false);
+            float dot = Math.Min(0.021f, (p.W - 0.24f) / (Math.Max(1, p.Title.Length) * Ascii.W)), x0 = -(p.Title.Length * Ascii.W - 1) * dot * 0.5f, y0 = top - Pad.KeyTop * 0.5f - 0.01f + dot * 3.5f; Vector3 white = Vector3.One;
+            for (int i = 0; i < p.Title.Length; i++)
+                for (int r = 0; r < 7; r++)
+                    for (int c = 0; c < 5; c++)
+                    {
+                        if (!Ascii.Dot(p.Title[i], c, r)) continue;
+                        int n = 1; while (Ascii.Dot(p.Title[i], c + n, r)) n++;
+                        float l = x0 + (i * Ascii.W + c) * dot, t = y0 - r * dot, z = -0.016f;
+                        int a = f.Mesh.Vert(new Vector3(l, t, z), white), b = f.Mesh.Vert(new Vector3(l + n * dot, t, z), white), d = f.Mesh.Vert(new Vector3(l + n * dot, t - dot, z), white), e = f.Mesh.Vert(new Vector3(l, t - dot, z), white);
+                        f.Mesh.Quad(a, b, d, e); c += n;
+                    }
+            for (int i = 0; i < Pad.Keys.Length; i++)
+            {
+                char k = Pad.Keys[i]; int wide = i + 1 < Pad.Keys.Length && Pad.Keys[i + 1] == k ? 2 : 1; if (i > 0 && Pad.Keys[i - 1] == k) continue;
+                Vector2 at = p.KeyAt(i % Pad.KeyCols, i / Pad.KeyCols); at.X += (wide - 1) * p.KeyW * 0.5f; bool hot = p.Flash > 0 && p.Body.Length > 0 && p.Body[0] == k;
+                Slab(f.Mesh, at.X, at.Y, p.KeyW * wide - 0.028f, p.KeyH - 0.028f, -0.012f, hot ? White : k == '<' ? 0xE23B3B : 0x3A3742, seed + 3 + i, false);
+                f.Texts.Add(new PadText { Text = k == '<' ? "RUB OUT" : k == ' ' ? "SPACE" : k.ToString(), At = at, Box = new Vector2(p.KeyW * wide, p.KeyH), Size = wide > 1 ? 0.1f : 0.17f, Color = hot ? 0 : White, Fat = true });
+            }
+        }
+
         private static void Swatch(PadFace f, Pad p)
         {
             int seed = Seed(p);
@@ -190,7 +217,7 @@ namespace Zurbax.Core
             string s = p.Image;
             if (s.StartsWith("foe_", StringComparison.Ordinal)) { f.Image = "Art/" + FoeArt[int.Parse(s.Substring(4))]; f.UvMin = new Vector2(0, 0.5f); f.UvMax = new Vector2(0.5f, 1); }
             else f.Image = (s.StartsWith("map_", StringComparison.Ordinal) ? "Art/Posters/" : "Art/Icons/") + s;
-            f.ImageAt = new Vector2(x, y); f.ImageSize = new Vector2(w, h); f.ImageLight = p.Off ? 0.38f : 1f;
+            f.ImageAt = new Vector2(x, y); f.ImageSize = new Vector2(w, h); f.ImageLight = p.Off ? 0.72f : 1f;
         }
 
         private static int Seed(Pad p) { int h = 17; foreach (char c in p.Id) h = h * 31 + c; return h & 0xFFFF; }

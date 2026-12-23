@@ -110,6 +110,7 @@ namespace UnityEngine
     {
         public const float PI = MathF.PI, Deg2Rad = PI / 180, Rad2Deg = 180 / PI;
         public static int Abs(int a) => Math.Abs(a); public static float Abs(float a) => MathF.Abs(a); public static int CeilToInt(float f) => (int)MathF.Ceiling(f);
+        public static int RoundToInt(float f) => (int)Math.Round(f);
         public static int Clamp(int v, int a, int b) => v < a ? a : v > b ? b : v; public static float Clamp(float v, float a, float b) => v < a ? a : v > b ? b : v; public static float Clamp01(float v) => Clamp(v, 0f, 1f);
         public static int Max(int a, int b) => a > b ? a : b; public static int Min(int a, int b) => a < b ? a : b; public static float Max(float a, float b) => a > b ? a : b; public static float Min(float a, float b) => a < b ? a : b;
         public static float Sin(float a) => MathF.Sin(a); public static float Cos(float a) => MathF.Cos(a); public static float Atan2(float y, float x) => MathF.Atan2(y, x); public static float Exp(float a) => MathF.Exp(a); public static float Sqrt(float a) => MathF.Sqrt(a);

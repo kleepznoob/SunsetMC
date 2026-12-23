@@ -59,12 +59,14 @@ namespace Zurbax.Core
             On(l, "buyall", PadKind.Button, 1.09f, 0.86f, 1.02f, 0.56f, "SPEND ALL", "", "", 0xE23B3B);
 
             // Looks on the right of the mirror, how you move and settings on the left.
-            for (int i = 0; i < Looks.Hats.Length; i++) On(w, "hat" + i, PadKind.Card, 4.15f + (i % 3 - 1) * 0.92f, 2.05f - (i / 3) * 0.72f, 0.88f, 0.68f, Looks.Hats[i].Name, "", "hat_" + Looks.Hats[i].Id, 0xFF7AB8);
-            for (int i = 0; i < Looks.Furs.Length; i++) On(w, "fur" + i, PadKind.Swatch, 7.35f + (i % 5 - 2) * 0.44f, 1.02f - (i / 5) * 0.44f, 0.4f, 0.4f, "", "", "", Looks.Furs[i]);
-            On(w, "furs", PadKind.Board, 7.35f, 1.52f, 2.2f, 0.34f, "FUR (FREE)", "", "", 0xFFFFFF, false);
-            for (int i = 0; i < 3; i++) On(w, "class" + i, PadKind.Card, -5.35f + (i - 1) * 1.18f, 1.35f, 1.12f, 1.7f, Looks.ClassNames[i], Looks.ClassText[i], "class_" + i, new[] { 0x3FA9F5, 0xE23B3B, 0x8E5BE0 }[i]);
-            string[] knobs = { "turn", "gore", "vig", "vol" };
-            for (int i = 0; i < 4; i++) On(w, knobs[i], PadKind.Button, -8.7f, 1.85f - i * 0.46f, 1.6f, 0.4f, "", "", "", 0x4A505C);
+            for (int k = 0; k < Looks.HatOrder.Length; k++) { int i = Looks.HatOrder[k]; On(w, "hat" + i, PadKind.Card, 3.98f + (k % 4 - 1.5f) * 0.92f, 2.05f - (k / 4) * 0.72f, 0.88f, 0.68f, Looks.Hats[i].Name, "", "hat_" + Looks.Hats[i].Id, 0xFF7AB8); }
+            for (int i = 0; i < Looks.Outfits.Length; i++) On(w, "outfit" + i, PadKind.Card, 7.42f + (i % 3 - 1) * 0.92f, 2.05f - (i / 3) * 0.72f, 0.88f, 0.68f, Looks.Outfits[i].Name, "", "outfit_" + Looks.Outfits[i].Id, 0x3FA9F5);
+            for (int i = 0; i < Looks.Furs.Length; i++) On(w, "fur" + i, PadKind.Swatch, 9.85f + (i == 9 ? 0 : i % 3 - 1) * 0.44f, 1.62f - (i / 3) * 0.44f, 0.4f, 0.4f, "", "", "", Looks.Furs[i]);
+            On(w, "furs", PadKind.Board, 9.85f, 2.08f, 1.5f, 0.34f, "FUR (FREE)", "", "", 0xFFFFFF, false);
+            On(w, "keys", PadKind.Keys, -2.92f, 1.31f, 1.8f, 1.77f, "", "", "", 0xFFC21A);
+            for (int i = 0; i < 3; i++) On(w, "class" + i, PadKind.Card, -5.95f + (i - 1) * 1.18f, 1.35f, 1.12f, 1.7f, Looks.ClassNames[i], Looks.ClassText[i], "class_" + i, new[] { 0x3FA9F5, 0xE23B3B, 0x8E5BE0 }[i]);
+            string[] knobs = { "turn", "gore", "vig", "vol", "mic" };
+            for (int i = 0; i < knobs.Length; i++) On(w, knobs[i], PadKind.Button, -8.85f, 2.0f - i * 0.42f, 1.6f, 0.37f, "", "", "", 0x4A505C);
 
             On(new Wall(-7.0f, 3.4f, 122), "run", PadKind.Board, 0, 2.95f, 2.1f, 1.05f, "LAST RUN", "", "", 0xFFFFFF, false, 0.52f);
             On(Rooms.Gongs[0], "gongs", PadKind.Board, 0, 2.4f, 2.0f, 1.0f, "GONG RUN", "", "", 0xE23B3B, false, 0);
@@ -181,14 +183,21 @@ namespace Zurbax.Core
             for (int i = 0; i < Looks.Hats.Length; i++)
             {
                 Pad p = Find("hat" + i); HatInfo h = Looks.Hats[i];
-                p.On = Me.Hat == i; p.Off = !Me.Owns(i) && (Me.Level < h.Level || Me.Scrap < h.Cost);
-                p.Foot = p.On ? "ON" : Me.Owns(i) ? "WEAR" : Me.Level < h.Level ? "LEVEL " + h.Level : h.Cost + " SCRAP";
+                Tagged(p, h, Me.Hat == i, Me.Owns(i));
             }
+            for (int i = 0; i < Looks.Outfits.Length; i++) Tagged(Find("outfit" + i), Looks.Outfits[i], Me.Outfit == i, Me.OwnsOutfit(i));
+            void Tagged(Pad p, HatInfo h, bool on, bool owned)
+            {
+                p.On = on; p.Off = !owned && (Me.Level < h.Level || Me.Scrap < h.Cost);
+                p.Foot = on ? "ON" : owned ? "WEAR" : Me.Level < h.Level ? "LEVEL " + h.Level : h.Cost + " SCRAP";
+            }
+            Find("keys").Title = Me.Name;
             for (int i = 0; i < 3; i++) { Pad p = Find("class" + i); p.On = (int)Me.Class == i; p.Off = Me.Level < Looks.ClassLevel[i]; p.Foot = p.On ? "YOU" : p.Off ? "LEVEL " + Looks.ClassLevel[i] : "PICK"; }
 
             Find("turn").Title = Me.SnapTurn == 0 ? "TURN: SMOOTH" : "TURN: SNAP " + Me.SnapTurn;
             Find("gore").Title = Me.Gore == 0 ? "GORE: RED" : Me.Gore == 1 ? "GORE: CONFETTI" : "GORE: OFF";
             Find("vig").Title = Me.Vignette ? "TUNNEL VISION: ON" : "TUNNEL VISION: OFF";
+            Find("mic").Title = !Me.Mic ? "TALKING MOUTH: OFF" : MicNote == "" ? "TALKING MOUTH: ON" : "MOUTH: " + MicNote; Find("mic").Off = Me.Mic && MicNote != "";
             Find("vol").Title = "VOLUME: " + (int)Math.Round(Me.Volume * 100);
 
             var b = new StringBuilder();
@@ -214,6 +223,13 @@ namespace Zurbax.Core
             foreach (Pad p in Pads)
             {
                 if (p.Flash > 0) p.Flash -= dt;
+                if (p.Kind == PadKind.Keys)
+                {
+                    // Each finger types on its own, and has to come off the keys before it can type again.
+                    bool l = me.Alive && me.LeftArm && p.Hit(me.HandL), r = me.Alive && me.RightArm && p.Hit(me.HandR);
+                    if (l && !p.InsideL) Type(p.KeyUnder(me.HandL)); if (r && !p.InsideR) Type(p.KeyUnder(me.HandR));
+                    p.InsideL = l; p.InsideR = r; continue;
+                }
                 bool inside = p.Touchable && me.Alive && (me.LeftArm && p.Hit(me.HandL) || me.RightArm && p.Hit(me.HandR));
                 if (inside && !p.Inside && _padWait <= 0 && hit == null) hit = p;
                 p.Inside = inside;
@@ -240,6 +256,8 @@ namespace Zurbax.Core
             else if ((n = Num(id, "quest")) >= 0) { int pay = Quests.Claim(Me, n); ok = pay > 0; if (ok) { Say("+" + pay + " SCRAP", 2f); Tell(EvKind.Buy, p.Pos, 0); } }
             else if ((n = Num(id, "fur")) >= 0) { Me.Fur = n; Sim.Me.Fur = n; }
             else if ((n = Num(id, "hat")) >= 0) ok = Wear(n);
+            else if ((n = Num(id, "outfit")) >= 0) ok = Dress(n);
+            else if (id == "mic") { Me.Mic = !Me.Mic; MicNote = ""; }
             else if ((n = Num(id, "class")) >= 0) { ok = Me.Level >= Looks.ClassLevel[n]; if (ok) { Me.Class = (ApeClass)n; Sim.Me.Class = Me.Class; } }
             else if ((n = Num(id, "gong")) >= 0) ok = HitGong(n);
             else if (id == "turn") Me.SnapTurn = Me.SnapTurn == 0 ? 30 : Me.SnapTurn == 30 ? 45 : Me.SnapTurn == 45 ? 60 : 0;
@@ -275,6 +293,39 @@ namespace Zurbax.Core
             Me.Hat = hat; Sim.Me.Hat = hat;
             return true;
         }
+
+        private bool Dress(int outfit)
+        {
+            OutfitInfo h = Looks.Outfits[outfit];
+            if (!Me.OwnsOutfit(outfit))
+            {
+                if (Me.Level < h.Level || !Me.Spend(h.Cost)) return false;
+                Me.Outfits |= 1L << outfit;
+                Tell(EvKind.Unlock, Sim.Me.Head, 0, outfit);
+            }
+            Me.Outfit = outfit; Sim.Me.Outfit = outfit;
+            return true;
+        }
+
+        /// <summary>Why the mouth is not listening, if it is not. The client fills this in.</summary>
+        public string MicNote = "";
+
+        /// <summary>One key of the board next to the mirror. The name over your head changes with every letter.</summary>
+        public void Type(char key)
+        {
+            Pad p = Find("keys"); if (p == null || key == '\0') return;
+            string s = Me.Name; bool ok = true;
+            // Nobody wants to rub out the name they never chose.
+            bool fresh = s == Profile.NoName && !_typed;
+            if (key == '<') { ok = !fresh; if (ok) s = s.Substring(0, s.Length - 1); }
+            else if (fresh) { ok = key != ' '; if (ok) s = key.ToString(); }
+            else if (s.Length >= Profile.NameMax || key == ' ' && s.EndsWith(" ")) ok = false;
+            else s += key;
+            _typed = s.Length > 0 && (ok || !fresh); if (s.Trim() == "") s = Profile.NoName;
+            Me.Name = s; Sim.Me.Name = s.TrimEnd(); p.Body = key.ToString(); p.Flash = 0.25f;
+            Tell(ok ? EvKind.Press : EvKind.Deny, p.KeySpot(key), 0); Refresh();
+        }
+        private bool _typed;
 
         private bool BuyUpgrade(int i)
         {

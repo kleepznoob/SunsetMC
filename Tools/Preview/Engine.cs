@@ -213,7 +213,24 @@ namespace UnityEngine
     // ---------------------------------------------------------------- sound
 
     public enum AudioRolloffMode { Logarithmic, Linear }
-    public sealed class AudioClip : Object { }
+    public sealed class AudioClip : Object
+    {
+        /// <summary>Somebody saying "ba ba oo ba": what the stand-in microphone hears.</summary>
+        public bool GetData(float[] to, int from)
+        {
+            float t = Time.time, beat = t * 3.2f % 1f, loud = Microphone.Talking ? 0.22f * Mathf.Max(0, Mathf.Sin(beat * Mathf.PI)) : 0.002f, hz = (int)(t * 3.2f) % 4 == 2 ? 220 : 720;
+            for (int i = 0; i < to.Length; i++) to[i] = Mathf.Sin(i / 16000f * hz * 2 * Mathf.PI) * loud; return true;
+        }
+    }
+    public static class Microphone
+    {
+        public static bool Talking; private static bool _on;
+        public static string[] devices => new[] { "stand-in" };
+        public static AudioClip Start(string device, bool loop, int seconds, int rate) { _on = true; return new AudioClip(); }
+        public static void End(string device) => _on = false;
+        public static bool IsRecording(string device) => _on;
+        public static int GetPosition(string device) => (int)(Time.time * 16000) % 16000;
+    }
     public sealed class AudioListener : Component { public static float volume { get; set; } }
     public sealed class AudioSource : Component
     {

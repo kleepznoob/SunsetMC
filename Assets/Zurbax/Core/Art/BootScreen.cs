@@ -5,7 +5,7 @@ namespace Zurbax.Core
 {
     /// <summary>
     /// What you see while the game loads: an ape head drawn out of letters, that fills up from the chin as things are
-    /// loaded. When the check at the door finds something, it goes red and stays red.
+    /// loaded and mutters what it is loading. When the check at the door finds something, it goes red and stays red.
     /// </summary>
     public sealed class BootScreen
     {
@@ -18,18 +18,31 @@ namespace Zurbax.Core
         private const int Yellow = 0xFFD80F;
         private static readonly int[] Bayer = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 
-        private readonly MeshData _head = new MeshData();
-        private readonly Vector3[] _normal;
+        // The head with the mouth shut, and then wider and wider.
+        private const int Shapes = 5;
+        private readonly MeshData[] _heads = new MeshData[Shapes];
+        private readonly Vector3[][] _normals = new Vector3[Shapes][];
+        private MeshData _head;
+        private Vector3[] _normal;
         private readonly float[] _depth = new float[Pw * Ph];
         private readonly Vector3[] _pixel = new Vector3[Pw * Ph];
-        private readonly Vector3[] _p;
+        private Vector3[] _p;
+        private string _said = "";
+        private float _since = 9;
+        private float _last;
 
         public BootScreen()
         {
             PartMesh h = ApeModel.Head();
-            void Add(MeshData m, Vector3 tint) { int at = _head.Pos.Count; _head.Add(m, Vector3.Zero, Quaternion.Identity, Vector3.One); for (int i = at; i < _head.Col.Count; i++) _head.Col[i] *= tint; }
-            Add(h.Fur, MeshData.Rgb(Yellow)); Add(h.Rest, Vector3.One);
-            _normal = _head.Normals(); _p = new Vector3[_head.Pos.Count];
+            for (int k = 0; k < Shapes; k++)
+            {
+                MeshData d = _heads[k] = new MeshData();
+                void Add(MeshData m, Vector3 tint) { int at = d.Pos.Count; d.Add(m, Vector3.Zero, Quaternion.Identity, Vector3.One); for (int i = at; i < d.Col.Count; i++) d.Col[i] *= tint; }
+                Add(h.Fur, MeshData.Rgb(Yellow)); Add(h.Rest, Vector3.One); 
+                // The mouth is a hole in the letters, and bigger than life or it would be lost between them.
+                Add(ApeModel.Mouth(k / (Shapes - 1f) * 0.8f, k % 2 * 0.5f, 1.75f), Vector3.Zero);
+                _normals[k] = d.Normals();
+            }
         }
 
         /// <param name="done">How much is loaded, 0 to 1.</param>
@@ -37,8 +50,12 @@ namespace Zurbax.Core
         public void Draw(MeshData o, float time, float done, string doing, string version, Finding found, float drop = -1)
         {
             o.Clear(); bool red = found.Kind != Tamper.None; Vector3 blood = MeshData.Rgb(0xFF2A2A);
+            // The mouth goes for as long as it takes to say what is being loaded.
+            float dt = M.Clamp(time - _last, 0, 0.2f); _last = time; if (doing != _said) { _said = doing; if (_since > 0.25f) _since = 0; } _since += dt;
+            bool talk = !red && drop < 0 && _since < doing.Length * 0.055f; int shape = talk ? (int)(Noise((int)(time * 9), 3) * (Shapes - 0.01f)) : drop >= 0 && !red ? Shapes - 1 : 0;
+            _head = _heads[shape]; _normal = _normals[shape]; if (_p == null || _p.Length < _head.Pos.Count) _p = new Vector3[_head.Pos.Count];
             // It looks around while it waits. Caught, it stares.
-            Render(red ? 0 : 24f * M.Sin(time * 0.9f), red ? 11 : 15f + 5f * M.Sin(time * 0.63f), red ? 0 : 4f * M.Sin(time * 0.5f));
+            Render(red ? 0 : 24f * M.Sin(time * 0.9f), red ? -4 : -5f + 5f * M.Sin(time * 0.63f), red ? 0 : 4f * M.Sin(time * 0.5f));
 
             float left = -Wide * 0.5f, top = Tall * 0.5f; int beat = (int)(time * 14);
             for (int r = 0; r < Rows; r++)
@@ -101,10 +118,10 @@ namespace Zurbax.Core
         /// <summary>Draws the head into a tiny picture with depth and light. The letters are read off that.</summary>
         private void Render(float yaw, float pitch, float roll)
         {
-            Array.Fill(_depth, -10f); Quaternion q = M.Euler(pitch, yaw, roll); Vector3 sun = Vector3.Normalize(new Vector3(0.45f, 0.5f, 0.85f));
+            Array.Fill(_depth, -10f); Quaternion q = M.Euler(pitch, yaw, roll); Vector3 sun = Vector3.Normalize(new Vector3(0.4f, 0.22f, 0.9f));
             const float sx = PerMetre / Ascii.W * Fine, sy = PerMetre / Ascii.H * Fine;
             // It looks at you, so its left is on your right.
-            for (int i = 0; i < _p.Length; i++) { Vector3 v = M.Rotate(q, _head.Pos[i]); _p[i] = new Vector3(Pw * 0.5f - v.X * sx, (0.265f - v.Y) * sy, v.Z); }
+            for (int i = 0; i < _head.Pos.Count; i++) { Vector3 v = M.Rotate(q, _head.Pos[i]); _p[i] = new Vector3(Pw * 0.5f - v.X * sx, (0.265f - v.Y) * sy, v.Z); }
             for (int i = 0; i < _head.Tris.Count; i += 3)
             {
                 int ia = _head.Tris[i], ib = _head.Tris[i + 1], ic = _head.Tris[i + 2]; Vector3 a = _p[ia], b = _p[ib], c = _p[ic];
@@ -117,7 +134,7 @@ namespace Zurbax.Core
                         if (wa < 0 || wb < 0 || wc < 0) continue;
                         float z = a.Z * wa + b.Z * wb + c.Z * wc; int at = y * Pw + x; if (z <= _depth[at]) continue;
                         Vector3 n = M.Rotate(q, M.Norm(_normal[ia] * wa + _normal[ib] * wb + _normal[ic] * wc, M.Forward));
-                        float light = 0.12f + 0.95f * M.Clamp01(Vector3.Dot(n, sun)); light *= M.Clamp01(0.15f + n.Z * 1.5f);
+                        float light = 0.2f + 0.88f * M.Clamp01(Vector3.Dot(n, sun)); light *= M.Clamp01(0.15f + n.Z * 1.5f);
                         _depth[at] = z; _pixel[at] = (_head.Col[ia] * wa + _head.Col[ib] * wb + _head.Col[ic] * wc) * (light * 1.15f);
                     }
             }

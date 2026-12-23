@@ -15,7 +15,7 @@ namespace Zurbax.Core
     /// <summary>Works out where every body part goes from three points: the head and two hands.</summary>
     public sealed class ApePose
     {
-        public const float Upper = 0.40f, Fore = 0.40f, ShoulderX = 0.195f, ShoulderY = -0.095f;
+        public const float Upper = 0.40f, Fore = 0.40f, ShoulderX = 0.165f, ShoulderY = -0.075f;
         public readonly PartPose[] Bones = new PartPose[(int)Bone.Count];
         /// <summary>Which way the chest faces, in degrees. Follows the head lazily.</summary>
         public float BodyYaw;
@@ -40,11 +40,11 @@ namespace Zurbax.Core
             // The body trails behind the head like a sack.
             float pitch = M.Clamp(local.Z * 3.4f, -22, 38), roll = M.Clamp(-local.X * 2.4f, -20, 20);
             Quaternion body = yaw * M.Euler(pitch, 0, roll), hips = yaw * M.Euler(pitch * 1.6f, 0, roll * 1.5f);
-            Vector3 neck = head + M.Rotate(look, new Vector3(0, -0.075f, -0.045f)) + M.Down * 0.05f;
+            Vector3 neck = head + M.Rotate(look, new Vector3(0, -0.09f, -0.04f)) + M.Down * 0.06f;
             Put(Bone.Head, head + M.Up * (StretchHead * 0.7f), look);
             Put(Bone.Chest, neck, body);
-            Vector3 waist = neck + M.Rotate(body, new Vector3(0, -0.21f, -0.01f));
-            Put(Bone.Hips, waist - M.Rotate(hips, new Vector3(0, -0.21f, -0.01f)) + M.Down * StretchBody, hips);
+            Vector3 waist = neck + M.Rotate(body, new Vector3(0, -0.212f, -0.01f));
+            Put(Bone.Hips, waist - M.Rotate(hips, new Vector3(0, -0.212f, -0.01f)) + M.Down * StretchBody, hips);
             Arm(true, neck, body, handL, rotL, fwd);
             Arm(false, neck, body, handR, rotR, fwd);
         }

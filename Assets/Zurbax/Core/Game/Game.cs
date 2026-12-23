@@ -75,7 +75,7 @@ namespace Zurbax.Core
 
         private Ape Join(Sim s)
         {
-            Ape a = s.AddPlayer(Me.Name, Me.Fur, Me.Hat, Me.Level, Me.Class);
+            Ape a = s.AddPlayer(Me.Name, Me.Fur, Me.Hat, Me.Level, Me.Class, Me.Outfit);
             s.RealPose = _pose; a.Motor.RigYaw = _rigYaw;
             s.Place(a, s.Map.Spawn, s.Map.SpawnYaw);
             return a;
@@ -86,7 +86,11 @@ namespace Zurbax.Core
             var rng = new Rng(Rng.Hash(Server.Name ?? "x") + 3);
             int first = rng.Int(Sim.BotNames.Length);
             for (int i = 0; i < n; i++)
-                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (Me.Fur + 1 + i * 3) % Looks.Furs.Length, rng.Int(5) == 0 ? 0 : 1 + rng.Int(Looks.Hats.Length - 2), M.Clamp(Me.Level - 4 + rng.Int(12), 1, Profile.MaxLevel), M.Clamp01(rng.Range(0f, 0.55f) + Math.Min(0.42f, Me.Level * 0.021f)));
+                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (Me.Fur + 1 + i * 3) % Looks.Furs.Length, 0, M.Clamp(Me.Level - 4 + rng.Int(12), 1, Profile.MaxLevel), M.Clamp01(rng.Range(0f, 0.55f) + Math.Min(0.42f, Me.Level * 0.021f)));
+            // They wear what somebody of their level could have bought.
+            var pick = new Rng(Rng.Hash(Server.Name ?? "x") + 9);
+            int Dress(HatInfo[] shop, int level) { int k = 1; while (k < shop.Length && shop[k].Level <= level) k++; return k <= 1 ? 0 : 1 + pick.Int(k - 1); }
+            foreach (Ape a in s.Apes) if (a.IsBot && !a.IsDummy) { if (pick.Int(5) > 0) a.Hat = Dress(Looks.Hats, a.Level); if (pick.Int(5) > 1) a.Outfit = Dress(Looks.Outfits, a.Level); }
         }
 
         public void GoLobby()

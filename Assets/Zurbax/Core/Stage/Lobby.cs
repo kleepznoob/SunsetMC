@@ -104,7 +104,7 @@ namespace Zurbax.Core
             // Dark plates behind the boards on the solid walls, and a post for the first gong.
             void Plate(Wall w, float right, float up, float wide, float high) { Vector3 c = w.On(right, up, 0.01f); b.Box(c.X, c.Y, c.Z, wide, high, 0.08f, Mat.Dark, ShapeFlags.Decor, w.Yaw); }
             Plate(QuestWall, 0, 1.6f, 3.8f, 2.7f); Plate(LevelWall, 0, 1.6f, 3.5f, 2.7f);
-            Plate(Wardrobe, 4.15f, 1.35f, 2.95f, 2.4f); Plate(Wardrobe, 7.35f, 1.0f, 2.5f, 1.9f); Plate(Wardrobe, -5.35f, 1.35f, 3.7f, 2.1f); Plate(Wardrobe, -8.7f, 1.15f, 1.8f, 2.1f);
+            Plate(Wardrobe, 3.98f, 1.35f, 3.87f, 2.4f); Plate(Wardrobe, 7.42f, 1.35f, 2.95f, 2.4f); Plate(Wardrobe, 9.85f, 1.2f, 1.66f, 2.3f); Plate(Wardrobe, -5.95f, 1.35f, 3.7f, 2.1f); Plate(Wardrobe, -8.85f, 1.17f, 1.8f, 2.25f);
             Vector3 g = Gongs[0].On(0, 0, -0.16f); b.Cyl(g.X, 1.4f, g.Z, 0.1f, 2.8f, Mat.Red); b.Cyl(g.X, 0.06f, g.Z, 0.4f, 0.12f, Mat.Dark);
             foreach (int i in new[] { 1, 2, 3, 4 }) { Vector3 p = Gongs[i].On(0, GongY[i], -0.02f); b.Box(p.X, p.Y, p.Z, 0.3f, 1.3f, 0.12f, Mat.Red, ShapeFlags.None, Gongs[i].Yaw); }
         }

@@ -7,9 +7,9 @@ namespace Zurbax.Core
     {
         public static readonly string[] BotNames = { "bananabandit", "mop", "GREG", "tinyfists", "ooga.exe", "sockpuppet", "vineboom", "pickle_ape", "no arms joe", "zoomer", "crunch", "lil dent", "MOSSY", "spud", "hangtime", "wetfur" };
 
-        public Ape AddBot(string name, int fur, int hat, int level, float skill)
+        public Ape AddBot(string name, int fur, int hat, int level, float skill, int outfit = 0)
         {
-            var a = new Ape { Id = Apes.Count, Name = name, Fur = fur, Hat = hat, Level = level, IsBot = true, Class = (ApeClass)Rng.Int(3) };
+            var a = new Ape { Id = Apes.Count, Name = name, Fur = fur, Hat = hat, Outfit = outfit, Level = level, IsBot = true, Class = (ApeClass)Rng.Int(3) };
             a.Speed = M.Lerp(2.7f, 5.8f, skill); a.Clumsy = M.Lerp(0.05f, 0.012f, skill);
             Apes.Add(a);
             a.Stop = 0; a.HopT = 1; a.Wait = Rng.Range(0f, 0.7f);
