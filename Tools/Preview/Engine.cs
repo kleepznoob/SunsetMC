@@ -167,7 +167,7 @@ namespace UnityEngine
         internal static readonly Dictionary<string, Vector4> Globals = new Dictionary<string, Vector4>();
         public bool isSupported => true;
         public static Shader Find(string n) => null;
-        public static void SetGlobalVector(string n, Vector4 v) => Globals[n] = v;
+        public static void SetGlobalVector(string n, Vector4 v) => Globals[n] = v; private static readonly List<string> Ids = new List<string>(); public static int PropertyToID(string n) { if (!Ids.Contains(n)) Ids.Add(n); return Ids.IndexOf(n); } public static void SetGlobalVector(int id, Vector4 v) => SetGlobalVector(Ids[id], v);
     }
 
     public sealed class Material : Object

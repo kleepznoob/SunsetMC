@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><style>@font-face{font-family:Marker;src:url(../../Assets/Zurbax/Resources/Fonts/PermanentMarker.ttf)}</style><body><script type="module">
-import {atlas,sky,water} from './atlas.js';import {coat} from './coat.js';import {icon,logo,fx,ICONS} from './figures.js';
+import {atlas,sky,water} from './atlas.js';import {coat} from './coat.js';import {icon,logo,fx,ICONS} from './figures.js';import {foes,face,FACES} from './foes.js';import {png} from './draw.js';
 await document.fonts.load('40px Marker');
 const J={};const T={skies:0x1c6fe0,rust:0x5a1318,burn:0xd9531f};
-for(const k of ['skies','rust','burn','base']){J['atlas_'+k]=c=>atlas(c,k);J['sky_'+k]=c=>sky(c,k)}for(const k in T)J['water_'+k]=c=>water(c,T[k]);for(const k in ICONS)J['Icons/'+k]=c=>icon(c,k);J.logo=logo;J.atlas_ape=coat;J.fx=fx;
-window.jobs=Object.keys(J);window.paint=k=>{const c=document.createElement('canvas');J[k](c);return c.toDataURL(k.startsWith('sky')?'image/jpeg':'image/png',.93)};
+for(const k of ['skies','rust','burn','base']){J['atlas_'+k]=c=>atlas(c,k);if(k!='base')J['sky_'+k]=c=>sky(c,k)}for(const k in T)J['water_'+k]=c=>water(c,T[k]);for(const k in ICONS)J['Icons/'+k]=c=>icon(c,k);J.logo=logo;J.atlas_ape=coat;J.fx=fx;J.foes=foes;for(const k in FACES)J['Icons/foe_'+k]=c=>face(c,k);
+window.jobs=Object.keys(J);window.paint=k=>{const c=document.createElement('canvas');J[k](c);return c.raw?png(c.raw):c.toDataURL('image/png')};
 </script></body>

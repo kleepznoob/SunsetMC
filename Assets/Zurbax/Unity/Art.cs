@@ -138,6 +138,8 @@ namespace Zurbax.View
             m.SetFloat("_DstBlend", (float)(clear ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
             m.SetFloat("_ZWrite", clear ? 0 : 1);
             m.SetFloat("_ZTest", (float)(look == Look.Over ? CompareFunction.Always : CompareFunction.LessEqual));
+            // What is drawn over everything is a screen, not a thing in the room, so a blackout does not touch it.
+            m.SetFloat("_Glow", look == Look.Over ? 1 : 0);
             m.renderQueue = look == Look.Solid ? 2000 : look == Look.Cut ? 2450 : look == Look.Clear ? 3000 : 4000;
             return m;
         }

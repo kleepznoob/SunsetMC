@@ -108,7 +108,9 @@ namespace Zurbax.View
 
             // What covers the eyes.
             _hurt = Mathf.Max(0, _hurt - dt * 2.2f); float red = _hurt * 0.45f, dark = Mathf.Clamp01(g.Fade);
-            _black.transform.position = eye.position; _blackMat.color = dark > red ? new Color(0, 0, 0, dark) : new Color(0.55f, 0, 0.02f, red); Show(_black, dark > 0.004f || red > 0.004f);
+            // Bulby's flash: white at once, then slowly the world again.
+            float white = 0.97f * Mathf.SmoothStep(0, 1, s.Blind / 1.7f); if (white > dark && white > red) { dark = red = 0; } else white = 0;
+            _black.transform.position = eye.position; _blackMat.color = white > 0 ? new Color(1, 0.98f, 0.92f, white) : dark > red ? new Color(0, 0, 0, dark) : new Color(0.55f, 0, 0.02f, red); Show(_black, white > 0.004f || dark > 0.004f || red > 0.004f);
             float want = !g.Me.Vignette || !rig.Vr ? 0 : Mathf.Max(rig.Turned > 0 ? 0.75f : 0, Mathf.InverseLerp(7f, 15f, me.Vel.Length()) * 0.7f);
             _tunnelNow = Mathf.MoveTowards(_tunnelNow, want, dt * 5f); _tunnel.transform.SetPositionAndRotation(eye.position, eye.rotation); _tunnelMat.color = new Color(1, 1, 1, _tunnelNow); Show(_tunnel, _tunnelNow > 0.01f);
             float lens = g.Gore.Style == 0 ? Mathf.Clamp01(g.Gore.Lens) : 0; _lens.transform.SetPositionAndRotation(eye.position, eye.rotation); _lensMat.color = new Color(1, 1, 1, lens * 0.85f); Show(_lens, lens > 0.02f);

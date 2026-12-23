@@ -84,7 +84,7 @@ namespace Zurbax.Core
             if (kind == Hold.Gib) Gibs[id].HeldBy = h;
             if (kind == Hold.Bomb)
             {
-                Blasts[id].HeldBy = h;
+                Blasts[id].HeldBy = h; Blasts[id].By = 0;
                 if (!Blasts[id].Lit) { Blasts[id].Lit = true; Blasts[id].Fuse = 1.8f; Say(EvKind.Fuse, hand, a.Id, id); }
             }
             Say(EvKind.Grab, hand, a.Id, h);
@@ -157,7 +157,7 @@ namespace Zurbax.Core
         {
             ref Grip l = ref _grip[0]; ref Grip r = ref _grip[1];
             float apart = (a.HandL - a.HandR).Length();
-            if (l.Kind == Hold.Foe) { if (apart > Enemies[l.Id].Size * 1.2f + FoeTear) TearFoe(a, l.Id); return; }
+            if (l.Kind == Hold.Foe) { if (apart > Math.Min(0.6f, Enemies[l.Id].Size) * 1.2f + FoeTear) TearFoe(a, l.Id); return; }
             if (l.Kind != Hold.Limb || l.Limb != 3 && r.Limb != 3) return;
             Ape v = Apes[l.Id];
             v.StretchBody = Math.Max(0, apart - 0.15f) * 0.6f;
@@ -226,7 +226,7 @@ namespace Zurbax.Core
                 if ((h == 0 ? !a.LeftArm : !a.RightArm) || _grip[h].Kind == Hold.Limb || _grip[h].Kind == Hold.Foe) continue;
                 if (_handVel[h].Length() < 2.6f) continue;
                 Vector3 hand = h == 0 ? a.HandL : a.HandR;
-                if (a.HeldBy >= 0 && a.HeldLeft != (h == 0) && (Enemies[a.HeldBy].Pos - hand).Length() < 0.6f) { StunFoe(a.HeldBy); Free(a); _punchWait = 0.4f; return; }
+                if (a.HeldBy >= 0 && a.HeldLeft != (h == 0) && (Enemies[a.HeldBy].Pos - hand).Length() < Enemies[a.HeldBy].Size + 0.15f) { StunFoe(a.HeldBy); Free(a); _punchWait = 0.4f; return; }
                 for (int i = 1; i < Apes.Count; i++)
                 {
                     Ape v = Apes[i];

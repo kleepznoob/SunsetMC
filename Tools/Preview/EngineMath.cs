@@ -39,7 +39,7 @@ namespace UnityEngine
     }
 
     public struct Vector4
-    {
+    { public static Vector4 zero => default; public static implicit operator Vector4(Vector3 v) => new Vector4(v.x, v.y, v.z, 0);
         public float x, y, z, w;
         public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; }
         public static implicit operator Vector2(Vector4 v) => new Vector2(v.x, v.y);
@@ -121,6 +121,7 @@ namespace UnityEngine
         public static float Round(float a) => MathF.Round(a); public static float Sign(float a) => a >= 0 ? 1 : -1; public static float Repeat(float t, float l) => Clamp(t - MathF.Floor(t / l) * l, 0, l);
         public static float DeltaAngle(float a, float b) { float d = Repeat(b - a, 360); return d > 180 ? d - 360 : d; }
         public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t); public static float LerpAngle(float a, float b, float t) => a + DeltaAngle(a, b) * Clamp01(t);
+        public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); return a + (b - a) * (t * t * (3 - 2 * t)); }
         public static float InverseLerp(float a, float b, float v) => a != b ? Clamp01((v - a) / (b - a)) : 0; public static float MoveTowards(float a, float b, float d) => Abs(b - a) <= d ? b : a + Sign(b - a) * d;
     }
 

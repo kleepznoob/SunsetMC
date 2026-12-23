@@ -35,7 +35,7 @@ Gilla's terms do not allow its assets, **or close copies of them**, in another g
 
 - The ape is an original, modelled after a pencil drawing by the maker of this game: a round head, big ring eyes, two dots for a nose, a small w-shaped smile, a bare belly and long arms with stubby fingers, in drawn fur with thick outlines. It is the same *kind* of character, with two arms and no legs, not Gilla's.
 - The hats and outfits are common things (a Christmas sweater, a wizard robe, a duck ring), drawn from scratch.
-- The six enemies are from the game maker's own drawings. The three maps and all text are original.
+- Six enemies are from the game maker's own drawings, the other six are new and drawn the same way. The three maps and all text are original.
 - The movement is written from scratch. Gorilla Tag's published locomotion code is not used.
 
 Keep it that way before putting this on a store. A close copy of Gilla's model would get the game taken down.

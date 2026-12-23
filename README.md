@@ -36,7 +36,8 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 - **3 hand-built stages:** BLUE SKIES (floating islands), RUSTWORKS (an abandoned base), SUNBURN (desert). Ten sections each. Nothing is generated.
 - **4 modes:** DIVE RUN (endless rounds), LAST LAP (3 laps, the slowest get cut, the track falls apart), HUNT (one ape is the beast and rips the rest), DAILY (the same three stages and curses for everybody, one clock).
 - **The vote wall:** three pictures, one per map. Touch one: its frame turns white and your dot appears under the picture. Everyone's dots show.
-- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 16 curses, 6 enemies, 3 classes.
+- **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 22 curses, 12 enemies, 3 classes.
+- **Every enemy has one trick:** Cubey splits in three, Disc comes back, Shreddy digs under you, Marsh spits goo, Bomby throws bombs, Corrupt takes arms, Toasty shoots toast you can catch and eat, Lootie looks like scrap and steals yours, Magno pulls you in, Ticky puts you back 3 seconds, Bulby blinds you if you look, Boxy only moves when you do not look.
 - **Your ape:** drawn fur in 10 colours, 11 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
 - **Your name** floats over your head in pixel letters. Type it on the keys next to the mirror.
 - **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. The microphone is only used for how loud and how deep the sound is. Nothing is recorded, saved or sent. The switch is on the settings board.
@@ -74,7 +75,7 @@ After adding files under `Assets` without Unity, run `python3 Tools/Unity/meta.p
     dotnet Tools/Preview/bin/Release/net8.0/Preview.dll Tools/out/gore gore
     node Tools/Preview/shot.js Tools/out/gore 1100 620
 
-Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who ape mouth clothes names`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
+Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who ape mouth clothes names foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
 
 `node Tools/Art/render.js Assets/Zurbax/Resources/Art atlas_ape` draws the fur and the cloth patterns again. `dotnet run --project Tools/Export -- <folder>` writes the ape, hats and outfits as OBJ files.
 

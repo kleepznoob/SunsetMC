@@ -407,22 +407,100 @@ public class GameTests
     }
 
     [Fact]
-    public void Bomby_runs_up_goes_off_and_comes_back_and_a_hit_puts_its_fuse_out()
+    public void Shreddy_is_huge_never_stops_moving_and_hangs_together()
     {
-        Sim s = Arena(); Enemy e = s.AddFoe(Foe.Bomby); e.Next = 0; e.Pos = s.Me.Chest + M.Forward * 6; bool lit = false, boom = false;
-        for (int i = 0; i < 72 * 6 && !boom; i++) { s.Step(Idle, Dt); lit |= e.State == FoeState.Warn; boom = s.Events.Any(x => x.Kind == EvKind.Boom); s.Events.Clear(); }
-        Assert.True(lit && boom); Assert.True(s.Me.Hp < 100); Assert.False(e.Here); for (int i = 0; i < 72 * 7; i++) s.Step(Idle, Dt); Assert.True(e.Here, "back again");
-
-        s = Arena(); e = s.AddFoe(Foe.Bomby); e.Next = 0; e.Pos = s.Me.Chest + M.Forward * 2; for (int i = 0; i < 40; i++) s.Step(Idle, Dt); Assert.Equal(FoeState.Warn, e.State);
-        s.StunFoe(0); for (int i = 0; i < 72 * 3; i++) s.Step(Idle, Dt); Assert.DoesNotContain(s.Events, x => x.Kind == EvKind.Boom); Assert.Equal(100, s.Me.Hp);
+        Sim s = Arena(); Enemy e = s.AddFoe(Foe.Shreddy); e.Next = 999; e.Bump = 999; float path = 0, up = -99, down = 99; Vector3 last = e.Pos; bool dug = false;
+        for (int i = 0; i < 72 * 14; i++)
+        {
+            s.Step(Idle, Dt); path += (e.Pos - last).Length(); last = e.Pos; s.Me.Hp = 100; up = Math.Max(up, e.Pos.Y - s.Me.Head.Y); down = Math.Min(down, e.Pos.Y - s.Me.Head.Y); dug |= s.Events.Any(x => x.Kind == EvKind.Dig); s.Events.Clear();
+            for (int k = 1; k < e.Rings.Length; k++) Assert.InRange((e.Rings[k] - e.Rings[k - 1]).Length(), Sim.WormGap - 0.01f, Sim.WormGap + 0.01f);
+        }
+        Assert.True((Sim.WormRings - 1) * Sim.WormGap > 12, "twelve metres of worm"); Assert.True(path > 90, "swam " + path); Assert.True(up > 0.5f && down < -2f, $"over and under you: {up} {down}"); Assert.True(dug, "through the ground");
     }
 
     [Fact]
-    public void Every_enemy_model_is_whole_and_small_enough()
+    public void Shreddys_body_pushes_you_and_a_moving_player_gets_lunged_at()
     {
-        var all = new Dictionary<string, MeshData> { ["cubey"] = ApeModel.Cubey(), ["disc"] = ApeModel.Disc(), ["marsh"] = ApeModel.Marsh(), ["bomby"] = ApeModel.Bomby(), ["shreddy"] = ApeModel.ShreddyHead(), ["grin"] = ApeModel.Grin(1), ["fire"] = ApeModel.Fire(0.4f, 0.7f, 12, 1, 2, 3), ["goo"] = ApeModel.Goo(), ["coat"] = ApeModel.Coat(), ["body"] = ApeModel.CorruptBody().Rest, ["loose"] = ApeModel.CorruptLimb(true, true).Rest };
-        foreach (var (name, m) in all) { Assert.NotEmpty(m.Tris); Assert.True(m.Tris.Count / 3 < 12000, name + " " + m.Tris.Count / 3); Assert.All(m.Tris, i => Assert.InRange(i, 0, m.Pos.Count - 1)); Assert.All(m.Pos, p => Assert.True(M.Finite(p), name)); }
-        var w = new MeshData(); var line = Enumerable.Range(0, 15).Select(i => new Vector3(0, i * 0.2f, 0)).ToArray(); ApeModel.WormBody(w, line, Enumerable.Repeat(0.4f, 15).ToArray(), 0.02f); Assert.All(w.Tris, i => Assert.InRange(i, 0, w.Pos.Count - 1));
+        Sim s = Arena(); Enemy e = s.AddFoe(Foe.Shreddy); e.Next = 999; e.Pos = s.Me.Chest + new Vector3(4, 0, 0); for (int k = 0; k < e.Rings.Length; k++) e.Rings[k] = e.Pos - M.Right * (k * Sim.WormGap); s.Step(Idle, Dt);
+        Assert.Contains(s.Events, x => x.Kind == EvKind.Shove); Assert.Equal(100, s.Me.Hp);
+
+        // Before it lunges it stands up in front of you, neck in the air and the rest in its hole, wherever it came from.
+        foreach (Vector3 from in new[] { new Vector3(12, -4, 0), new Vector3(-9, 3, -9), new Vector3(0, -8, 14), new Vector3(3, 6, -12) })
+        {
+            s = Arena(); e = s.AddFoe(Foe.Shreddy); e.Pos = s.Me.Head + from; e.Vel = M.Norm(from, M.Up) * 5; for (int k = 0; k < e.Rings.Length; k++) e.Rings[k] = e.Pos + M.Down * (k * Sim.WormGap); e.Trick = 1; e.Shots = 0; e.Bump = 99; e.Go(FoeState.Warn); s.Map.At(s.Me.Distance, out Vector3 track); Vector3 fwd = M.Norm(M.Flat(track), M.Forward); float t = 0;
+            while (e.State == FoeState.Warn && t < 6) { s.Me.Hp = 100; s.Step(Idle, Dt); t += Dt; }
+            Vector3 d = e.Pos - s.Me.Head; Assert.True(e.State == FoeState.Strike, $"from {from}: {e.State} after {t:0.00}s, phase {e.Shots}, {d}"); Assert.InRange(d.Length(), 3.5f, 8f); Assert.True(Vector3.Dot(M.Norm(M.Flat(d), M.Up), fwd) > 0.8f, $"in front: {d}"); Assert.True(d.Y > 0.5f && e.Rings[12].Y < e.Pos.Y - 3, "stands up"); Assert.InRange(t, 1, 4.2f);
+        }
+
+        s = Arena(); e = s.AddFoe(Foe.Shreddy); e.Pos = s.Me.Chest + M.Forward * 1.8f; e.Aim = -M.Forward; e.Trick = 1; e.Go(FoeState.Strike); for (int i = 0; i < 20 && s.Me.Hp >= 100; i++) s.Step(Idle, Dt); Assert.Equal(76, s.Me.Hp); Assert.Equal(2, s.Me.Arms);
+    }
+
+    private static Enemy Bomby(Sim s, int trick, float away) { Enemy e = s.AddFoe(Foe.Bomby); e.Next = 0; e.Trick = trick; e.Pos = s.Me.Chest + M.Forward * away; return e; }
+
+    [Fact]
+    public void Bomby_throws_three_bombs_that_go_off()
+    {
+        Sim s = Arena(); Enemy e = Bomby(s, Sim.Throws, 7); int thrown = 0, bangs = 0;
+        for (int i = 0; i < 72 * 5; i++) { s.Step(Idle, Dt); thrown += s.Events.Count(x => x.Kind == EvKind.Toss); bangs += s.Events.Count(x => x.Kind == EvKind.Boom); s.Events.Clear(); e.Next = Math.Max(e.Next, 1); }
+        Assert.Equal(3, thrown); Assert.Equal(3, bangs); Assert.True(s.Me.Hp < 100, "they land where you are"); Assert.True(e.Here && e.Stun <= 0, "its own bombs do not bother it"); Assert.NotEqual(Sim.Throws, e.Trick);
+        Assert.All(Enumerable.Range(s.Map.Spots.Count, Sim.Thrown), i => Assert.True(s.Blasts[i].Gone));
+    }
+
+    [Fact]
+    public void A_bomb_you_catch_and_throw_back_stuns_bomby()
+    {
+        Sim s = Arena(); Enemy e = Bomby(s, Sim.Throws, 6); e.Next = 999; int at = s.Map.Spots.Count; Ape me = s.Me;
+        s.Blasts[at] = new Blast { Pos = me.HandR, Fuse = 2, Lit = true, Loose = true, HeldBy = -1, By = 1 };
+        for (int i = 0; i < 3; i++) { s.Blasts[at].Pos = me.HandR; s.Blasts[at].Vel = Vector3.Zero; s.Step(Reach(me, me.HandL, me.HandR, false, true), Dt); }
+        Assert.True(s.Blasts[at].HeldBy >= 0, "caught"); Assert.Equal(0, s.Blasts[at].By);
+        s.Blasts[at].HeldBy = -1; s.Blasts[at].Loose = true; s.Blasts[at].Pos = me.Chest + M.Forward * 2; for (int i = 0; i < 72 && e.Stun <= 0; i++) { s.Blasts[at].Vel = M.Norm(e.Pos - s.Blasts[at].Pos, M.Forward) * 14; s.Step(Idle, Dt); }
+        Assert.True(e.Stun > 0);
+    }
+
+    [Fact]
+    public void Bomby_rolls_into_you_and_drops_on_your_head()
+    {
+        Sim s = Arena(); Enemy e = Bomby(s, Sim.Rolls, 6); bool rolled = false; for (int i = 0; i < 72 * 4 && s.Me.Hp >= 100; i++) { s.Step(Idle, Dt); rolled |= s.Events.Any(x => x.Kind == EvKind.Roll); }
+        Assert.True(rolled); Assert.Equal(80, s.Me.Hp); Assert.True(e.Here);
+
+        s = Arena(); e = Bomby(s, Sim.Drops, 6); bool boom = false; float high = 0;
+        for (int i = 0; i < 72 * 6 && !boom; i++) { s.Step(Idle, Dt); if (e.State == FoeState.Warn) high = Math.Max(high, e.Pos.Y - s.Me.Head.Y); boom = s.Events.Any(x => x.Kind == EvKind.Boom); s.Events.Clear(); }
+        Assert.True(boom && high > 4, "jumped " + high); Assert.True(s.Me.Hp < 100); Assert.False(e.Here); for (int i = 0; i < 72 * 7; i++) s.Step(Idle, Dt); Assert.True(e.Here, "back again");
+
+        s = Arena(); e = Bomby(s, Sim.Drops, 2); for (int i = 0; i < 40; i++) s.Step(Idle, Dt); Assert.Equal(FoeState.Warn, e.State);
+        s.StunFoe(0); s.Events.Clear(); for (int i = 0; i < 72 * 3; i++) s.Step(Idle, Dt); Assert.DoesNotContain(s.Events, x => x.Kind == EvKind.Boom); Assert.Equal(100, s.Me.Hp);
+    }
+
+    [Fact]
+    public void Corrupt_puts_the_lights_out_once_and_you_get_a_torch()
+    {
+        Sim s = Arena(); Enemy e = s.AddFoe(Foe.Corrupt); int out_ = 0, torch = 0, on = 0; float dark = 0;
+        void Go(float t) { for (int i = 0; i < 72 * t; i++) { e.Pos = s.Me.Head + M.Forward * 6; e.Next = 9; s.Me.Hp = 100; s.Step(Idle, Dt); if (s.Dark > 0.9f) dark += Dt; foreach (Ev v in s.Events) { if (v.Kind == EvKind.LightsOut) out_++; if (v.Kind == EvKind.TorchOn) torch++; if (v.Kind == EvKind.LightsOn) on++; } s.Events.Clear(); } }
+        Go(2); Assert.Equal(0, out_); Assert.False(s.Blackout); Go(3); Assert.Equal(1, out_); Assert.Equal(1, torch); Assert.True(s.Torch); Assert.Equal(1, s.Dark);
+        Go(Sim.DarkTime); Assert.Equal(1, on); Assert.False(s.Torch); Assert.Equal(0, s.Dark); Assert.InRange(dark, Sim.DarkTime - 2, Sim.DarkTime + 1); Go(20); Assert.Equal(1, out_);
+
+        // Putting it down brings the light back early, and nobody else can do this.
+        s = Arena(); e = s.AddFoe(Foe.Corrupt); out_ = torch = on = 0; Go(6); Assert.True(s.Torch); s.StunFoe(0); Go(1); Assert.Equal(1, on); Assert.Equal(0, s.Dark);
+        foreach (Foe f in new[] { Foe.Cubey, Foe.Disc, Foe.Marsh }) { s = Arena(); e = s.AddFoe(f); out_ = 0; Go(8); Assert.Equal(0, out_); }
+    }
+
+    [Fact]
+    public void Every_enemy_is_drawn_in_every_state_from_every_side_facing_you()
+    {
+        Assert.Equal(60, (int)Cut.Fire4); Assert.Equal(101, (int)Cut.BoxyDazed); var art = new FoeArt(); var rng = new Rng(3);
+        foreach (bool blood in new[] { true, false }) for (Foe f = 0; f < Foe.Count; f++) foreach (FoeState st in Enum.GetValues<FoeState>()) foreach (float stun in new[] { 0f, 3f }) for (int k = 0; k < 12; k++)
+        {
+            var e = new Enemy { Kind = f, State = st, Stun = stun, Pull = stun > 0 ? k * 0.09f : 0, Size = Sim.SizeOf(f), T = k * 0.11f, Trick = k % 3, Shots = k % 4, Late = k == 5, Aim = M.Norm(new Vector3(rng.Range(-1, 1), rng.Range(-1, 1), rng.Range(-1, 1)), M.Up) };
+            if (f == Foe.Shreddy) { e.Rings = new Vector3[Sim.WormRings]; for (int i = 0; i < e.Rings.Length; i++) e.Rings[i] = -e.Aim * (i * Sim.WormGap); }
+            Vector3 eye = k == 11 ? new Vector3(0, 6, 0) : k == 10 ? new Vector3(0.001f, 0, 0) : M.Norm(new Vector3(rng.Range(-1, 1), rng.Range(-0.7f, 0.7f), rng.Range(-1, 1)), M.Up) * 5; art.Blood = blood; art.Begin(eye, k * 0.73f, Dt); art.Draw(e, k);
+            bool glows = f == Foe.Bulby && stun <= 0 && (st == FoeState.Strike || st == FoeState.Angry || st == FoeState.Warn && e.T > 0.4f); Assert.True(art.Ink.Tris.Count > 0 != glows); Assert.Equal(f == Foe.Corrupt || glows, art.Fire.Tris.Count > 0); Assert.Equal(f == Foe.Corrupt, art.FireHeat > 0);
+            foreach (MeshData m in new[] { art.Ink, art.Fire })
+            {
+                Assert.All(m.Tris, i => Assert.InRange(i, 0, m.Pos.Count - 1)); Assert.All(m.Uv, u => Assert.True(u.X >= 0 && u.X <= 1 && u.Y >= 0 && u.Y <= 1)); Assert.All(m.Pos, p => Assert.True(M.Finite(p) && p.Length() < (f == Foe.Shreddy ? 16 : 4.6f), $"{f} {st} {p}"));
+                if (k < 10 && f != Foe.Shreddy) for (int i = 0; i < m.Tris.Count; i += 3) { Vector3 a = m.Pos[m.Tris[i]], n = Vector3.Cross(m.Pos[m.Tris[i + 1]] - a, m.Pos[m.Tris[i + 2]] - a); Assert.True(Math.Abs(Vector3.Dot(M.Norm(n, M.Up), M.Norm(eye, M.Up))) > 0.75f, $"{f} {st} is seen from the side"); }
+            }
+        }
+        MeshData coat = ApeModel.Coat(); Assert.All(coat.Tris, i => Assert.InRange(i, 0, coat.Pos.Count - 1)); Assert.All(coat.Pos, p => Assert.True(M.Finite(p)));
     }
 
     [Fact]

@@ -151,6 +151,8 @@ namespace Zurbax.Core
                 }
                 if (a.Hp < 35 && !a.IsDummy && _rng.Chance(dt * 4f)) Burst(a.Chest, a.Vel * 0.7f, 0.3f, 1, 0.01f);
             }
+            // Corrupt has been dripping since before you met it.
+            foreach (Enemy e in sim.Enemies) if (e.Kind == Foe.Corrupt && e.Here && _rng.Chance(dt * (e.Stun > 0 ? 26f : 12f))) Burst(e.Pos + new Vector3(_rng.Range(-0.5f, 0.5f), _rng.Range(-1.3f, -0.5f), _rng.Range(-0.2f, 0.2f)) * (e.Size / 0.6f), e.Vel * 0.3f, 0.3f, 1, 0.014f);
             foreach (Gib g in sim.Gibs)
             {
                 if (g.Part == Part.Junk || g.Part == Part.Bone || g.Part == Part.Eye) continue;

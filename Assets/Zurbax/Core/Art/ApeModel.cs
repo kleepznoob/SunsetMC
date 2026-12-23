@@ -378,5 +378,15 @@ namespace Zurbax.Core
             return m;
         }
 
+        /// <summary>What is on you after Marsh hits: a thick coat with drips.</summary>
+        public static MeshData Coat()
+        {
+            var o = new MeshData(); void Put(MeshData m) => o.Add(m, Vector3.Zero, Quaternion.Identity, Vector3.One);
+            foreach (var (x, y, z, r, d) in new[] { (0f, 0.02f, 0.11f, 0.075f, 0.12f), (-0.11f, -0.01f, 0.08f, 0.055f, 0.17f), (0.12f, 0f, 0.05f, 0.06f, 0.1f), (0.05f, 0.03f, -0.13f, 0.07f, 0.15f), (-0.08f, 0.03f, -0.12f, 0.055f, 0.09f) })
+            {
+                MeshData blob = new Sculpt(0.05f).Ball(x, y, z, r, 1, 0.7f, 0.8f).Limb(V(x, y, z), V(x, y - d, z * 1.15f), 0.03f, 0.018f).Skin(0.018f, 0xFFA9C4); Put(blob); o.Ink(blob, 0.006f);
+            }
+            return o;
+        }
     }
 }

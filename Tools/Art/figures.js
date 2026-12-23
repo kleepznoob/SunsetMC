@@ -1,6 +1,6 @@
-// The enemies (flat cut-outs that always face you), the icons and the logo.
-import { Pen, hex, tone } from './draw.js';
-const INK = '#120e14';
+// The icons, the logo and the effects.
+import { Pen, hex, tone, sheet, crisp } from './draw.js';
+const INK = '#000';
 function zap(p, x, y, s, c = 0xffe45c) { p.poly([[x + 4 * s, y - 40 * s], [x - 26 * s, y + 6 * s], [x - 4 * s, y + 6 * s], [x - 12 * s, y + 44 * s], [x + 26 * s, y - 8 * s], [x + 4 * s, y - 8 * s]], c, 7) }
 function brow(p, x, y, w, tilt, lw = 16) { p.seg([x - w, y - tilt], [x + w, y + tilt], lw) }
 
@@ -8,16 +8,16 @@ function brow(p, x, y, w, tilt, lw = 16) { p.seg([x - w, y - tilt], [x + w, y + 
 const heart = (p, x, y, s, c) => p.shape([[x, y + 58 * s], [x - 50 * s, y + 14 * s], [x - 62 * s, y - 22 * s], [x - 34 * s, y - 50 * s], [x, y - 24 * s], [x + 34 * s, y - 50 * s], [x + 62 * s, y - 22 * s], [x + 50 * s, y + 14 * s]], c, 10);
 const nut = (p, x, y, r, c = 0xffc21a) => { const q = []; for (let i = 0; i < 6; i++) q.push([x + Math.cos(i * 1.0472 + .3) * r, y + Math.sin(i * 1.0472 + .3) * r]); p.poly(q, c, r < 40 ? 6 : 10); p.oval(x, y, r * .42, r * .42, '#241d2b', r < 40 ? 4 : 8) };
 const clock = (p, x, y, r, c = '#fff') => { p.oval(x, y, r, r, c, 11); p.seg([x, y], [x, y - r * .62], 11); p.seg([x, y], [x + r * .45, y + r * .15], 11); p.rect(x - 14, y - r - 24, 28, 18, 0x8c929c, 8) };
-const bone = (p, x0, y0, x1, y1, w, c = 0xfff1d6) => { const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a); for (const k of [1, 0]) { const lw = k ? w + 18 : w, col = k ? INK : c; p.seg([x0, y0], [x1, y1], lw, col); for (const [x, y] of [[x0, y0], [x1, y1]]) for (const s of [-1, 1]) { p.g.fillStyle = hex(col); p.g.beginPath(); p.g.arc(x + nx * w * .5 * s, y + ny * w * .5 * s, w * .62 + (k ? 9 : 0), 0, 7); p.g.fill() } } };
+const bone = (p, x0, y0, x1, y1, w, c = 0xfff1d6) => { const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a); for (const k of [1, 0]) { const lw = k ? w + 18 : w, col = k ? INK : c; p.seg([x0, y0], [x1, y1], lw, col); for (const [x, y] of [[x0, y0], [x1, y1]]) for (const s of [-1, 1]) { p.dot(x + nx * w * .5 * s, y + ny * w * .5 * s, w * .62 + (k ? 9 : 0), col) } } };
 const ape = (p, x, y, s, c, o = {}) => {
   // The same head as in the game: a round ball of fur, ears at the sides, ring eyes, two dots for a nose and a small w.
   for (const d of [-1, 1]) { p.oval(x + d * 74 * s, y + 2 * s, 21 * s, 24 * s, c, 9); p.oval(x + d * 76 * s, y + 3 * s, 11 * s, 14 * s, 0xf1ddc8, 0) }
   p.oval(x, y, 72 * s, 72 * s, c, 10);
   for (const [a, b, l] of [[-38, -44, 15], [-12, -58, 14], [18, -56, 15], [44, -38, 13], [-58, 8, 14], [58, 10, 14], [-44, 36, 13], [46, 36, 13], [2, 56, 9]]) p.path([[x + a * s, y + b * s], [x + a * s + 2, y + (b + l) * s]], 4 * s, tone(c, .72));
   if (o.dead) { p.dead(x - 28 * s, y - 14 * s, 14 * s); p.dead(x + 28 * s, y - 14 * s, 14 * s) }
-  else for (const d of [-1, 1]) { const u = x + d * 28 * s, v = y - 14 * s; p.oval(u, v, 25 * s, 25 * s, '#fff', 7); p.oval(u - d * 2 * s, v + s, 11 * s, 11 * s, p.ink, 0); p.oval(u - d * 2 * s, v + s, 4.6 * s, 4.6 * s, '#fff', 0) }
+  else for (const d of [-1, 1]) { const u = x + d * 28 * s, v = y - 14 * s; p.oval(u, v, 25 * s, 25 * s, '#fff', 7); p.oval(u - d * 2 * s, v + s, 11 * s, 11 * s, p.ink0, 0); p.oval(u - d * 2 * s, v + s, 4.6 * s, 4.6 * s, '#fff', 0) }
   if (o.mad) { brow(p, x - 28 * s, y - 42 * s, 24 * s, 9 * s, 11); brow(p, x + 28 * s, y - 42 * s, 24 * s, -9 * s, 11) }
-  for (const d of [-1, 1]) p.oval(x + d * 7 * s, y + 19 * s, 2.8 * s, 2.8 * s, p.ink, 0);
+  for (const d of [-1, 1]) p.oval(x + d * 7 * s, y + 19 * s, 2.8 * s, 2.8 * s, p.ink0, 0);
   p.path([[x - 22 * s, y + 33 * s], [x - 18 * s, y + 41 * s], [x - 11 * s, y + 44 * s], [x - 4 * s, y + 41 * s], [x, y + 35 * s], [x + 4 * s, y + 41 * s], [x + 11 * s, y + 44 * s], [x + 18 * s, y + 41 * s], [x + 22 * s, y + 33 * s]], 6.5);
 };
 const arm = (p, a, b, c, w = 34) => { p.trace([a, [(a[0] + b[0]) / 2 + 12, (a[1] + b[1]) / 2 - 16], b], false); p.line(null, w + 18); p.line(c, w); p.oval(b[0], b[1], w * .78, w * .7, 0xf1ddc8, 9) };
@@ -58,17 +58,18 @@ export const ICONS = {
   curse_lap: p => { p.path([[196, 78], [128, 40], [60, 80], [50, 150], [100, 206], [170, 200], [210, 150]], 40); p.path([[196, 78], [128, 40], [60, 80], [50, 150], [100, 206], [170, 200], [210, 150]], 22, 0xff8a2b); p.poly([[176, 34], [232, 64], [178, 110]], 0xff8a2b, 10); p.text('2', 130, 128, 90, '#fff', 'Marker', 18) },
   scrap: p => nut(p, 128, 128, 100), lock: p => { p.path([[80, 120], [84, 50], [128, 30], [172, 50], [176, 120]], 34); p.path([[80, 120], [84, 54], [128, 36], [172, 54], [176, 120]], 16, 0xc9d1dc); p.rect(50, 112, 156, 116, 0xffc21a, 12); p.oval(128, 160, 16, 16, INK, 0); p.seg([128, 160], [128, 196], 13) }
 };
-export function icon(cv, id) { cv.width = cv.height = 256; const g = cv.getContext('2d'); g.translate(128, 128); g.scale(.9, .9); g.translate(-128, -128); const p = new Pen(g, id.length * 17 + id.charCodeAt(id.length - 1)); p.w = 9; ICONS[id](p) }
-export function logo(cv) { cv.width = 1024; cv.height = 512; const g = cv.getContext('2d'), p = new Pen(g, 4); splat(p, 700, 250, 200, 0x9c0d18); const L = [...'ZURBAX']; let x = 100; L.forEach((c, i) => { p.text(c, x + 60, 256 + (i % 2 ? -14 : 16), 226, i > 2 ? '#fff' : 0xffd80f, 'Marker', 34, (i % 2 ? .05 : -.06)); x += 152 }); p.path([[60, 420], [400, 398], [960, 430]], 14, '#fff') }
-// ------------------------------------------------------------------ effects, 4x4 cells of 128
+/** Icons are 64 drawn pixels, the logo 256 by 128. */
+export function icon(cv, id) { const g = sheet(64, 64); g.translate(128, 128); g.scale(.9, .9); g.translate(-128, -128); const p = new Pen(g, id.length * 17 + id.charCodeAt(id.length - 1)); p.w = 10; ICONS[id](p); put(cv, g) }
+export function logo(cv) { const g = sheet(256, 128), p = new Pen(g, 4); splat(p, 700, 250, 200, 0x9c0d18); const L = [...'ZURBAX']; let x = 100; L.forEach((c, i) => { p.text(c, x + 60, 256 + (i % 2 ? -14 : 16), 226, i > 2 ? '#fff' : 0xffd80f, 'Marker', 34, (i % 2 ? .05 : -.06)); x += 152 }); p.path([[60, 420], [400, 398], [960, 430]], 16, '#fff'); put(cv, g) }
+export function put(cv, g) { const d = crisp(g); cv.width = d.width; cv.height = d.height; cv.raw = d }
+// ------------------------------------------------------------------ effects, 4x4 cells of 32 drawn pixels
 export function fx(cv) {
-  cv.width = cv.height = 512; const g = cv.getContext('2d');
-  const puff = (p, r, n, c) => { const L = []; for (let i = 0; i < n; i++) { const a = i * 6.283 / n; L.push([64 + Math.cos(a) * r * .62, 64 + Math.sin(a) * r * .62, r * p.n(.42, .58)]) } L.push([64, 64, r * .7]); for (const [k, w] of [[INK, 5], [c, 0], ['#fff', -1]]) for (const [x, y, q] of L) { g.fillStyle = k; g.beginPath(); w < 0 ? g.arc(x - q * .15, y - q * .2, q * .6, 0, 7) : g.arc(x, y, q + w, 0, 7); g.fill() } };
+  const G = sheet(128, 128, 1), puff = (p, r, n, c, sh) => { const q = []; for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, k = i % 2 ? r * .74 : r * p.n(.98, 1.12); q.push([64 + Math.cos(a) * k, 64 + Math.sin(a) * k]) } p.shape(q, c, 6); p.scribble(64 - r * .5, 64 + r * .1, r * .7, r * .4, sh, .8, 5) };
   const D = [
-    p => puff(p, 30, 5, '#dcd6cc'), p => puff(p, 42, 7, '#dcd6cc'), p => { for (let i = 0; i < 7; i++) { const a = i * .9; p.oval(64 + Math.cos(a) * 42, 64 + Math.sin(a) * 42, 8 + i % 3 * 3, 8 + i % 3 * 3, '#fff', 4) } }, p => p.star(64, 64, 52, 22, 5, 0xffe45c, 7),
-    p => { p.star(64, 64, 50, 26, 11, 0xffc21a, 6); p.star(64, 64, 28, 15, 9, '#fff', 0) }, p => { p.star(64, 64, 58, 34, 13, 0xff7a1f, 6); p.star(64, 64, 40, 24, 11, 0xffd23c, 0); p.star(64, 64, 20, 12, 9, '#fff', 0) }, p => puff(p, 48, 9, '#5a5560'), p => zap(p, 64, 62, 1.25),
-    p => { p.oval(64, 64, 50, 50, null, 14); p.oval(64, 64, 50, 50, null, 7); g.globalCompositeOperation = 'source-atop'; g.globalCompositeOperation = 'source-over'; p.oval(64, 64, 50, 50, null, 1); g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 50, 0, 7); g.stroke() }, p => p.shape([[64, 14], [84, 54], [88, 84], [64, 106], [40, 84], [44, 54]], 0x7fdcff, 6), p => { p.seg([12, 64], [116, 64], 15); p.seg([14, 64], [112, 64], 7, '#fff') }, p => { for (let i = 0; i < 3; i++) { const a = i * 1.047; p.seg([64 - Math.cos(a) * 44, 64 - Math.sin(a) * 44], [64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44], 16); } for (let i = 0; i < 3; i++) { const a = i * 1.047; p.seg([64 - Math.cos(a) * 42, 64 - Math.sin(a) * 42], [64 + Math.cos(a) * 42, 64 + Math.sin(a) * 42], 8, 0xbff0ff) } },
-    p => { const q = g.createRadialGradient(64, 64, 4, 64, 64, 60); q.addColorStop(0, 'rgba(0,0,0,.6)'); q.addColorStop(.6, 'rgba(0,0,0,.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128) }, p => p.rect(40, 30, 48, 68, '#fff', 0), p => { p.poly([[50, 14], [80, 14], [74, 78], [56, 78]], 0xff3b30, 7); p.oval(65, 102, 12, 12, 0xff3b30, 7) }, p => p.poly([[64, 12], [112, 66], [82, 66], [82, 116], [46, 116], [46, 66], [16, 66]], 0xffc21a, 7)
+    p => puff(p, 34, 5, '#fff', '#b9b2a6'), p => puff(p, 46, 6, '#fff', '#b9b2a6'), p => { for (let i = 0; i < 6; i++) { const a = i * 1.047; p.rect(58 + Math.cos(a) * 42, 58 + Math.sin(a) * 42, 13, 13, '#fff', 5) } }, p => p.star(64, 64, 54, 23, 5, 0xffe45c, 8),
+    p => { p.star(64, 64, 52, 26, 9, 0xffc21a, 7); p.star(64, 64, 26, 14, 7, '#fff', 0) }, p => { p.star(64, 64, 60, 34, 11, 0xff6a1a, 8); p.star(64, 64, 40, 22, 9, 0xffd23c, 0); p.star(64, 64, 20, 11, 7, '#fff', 0) }, p => puff(p, 50, 7, 0x6c6674, 0x3a3640), p => zap(p, 64, 62, 1.25),
+    p => { p.oval(64, 64, 48, 48, null, 17); p.line('#fff', 8) }, p => p.shape([[64, 10], [86, 54], [92, 86], [64, 110], [36, 86], [42, 54]], 0x7fdcff, 8), p => { p.seg([10, 64], [118, 64], 20); p.seg([14, 64], [114, 64], 9, '#fff') }, p => { p.hard([[62, 6], [80, 40], [94, 34], [98, 84], [80, 112], [48, 112], [30, 86], [32, 48], [46, 60]]).body([[62, 6], [80, 40], [94, 34], [98, 84], [80, 112], [48, 112], [30, 86], [32, 48], [46, 60]], 0xff5a14, 8); p.poly([[64, 50], [80, 82], [70, 104], [52, 102], [48, 80]], 0xffd63c, 0) },
+    p => p.stamp('#000', 1, l => { l.beginPath(); l.ellipse(64, 64, 54, 54, 0, 0, 7); l.fill() }), p => p.rect(40, 30, 48, 68, '#fff', 0), p => { p.poly([[48, 10], [82, 10], [75, 78], [55, 78]], 0xff3b30, 9); p.oval(65, 104, 13, 13, 0xff3b30, 9) }, p => p.poly([[64, 12], [112, 66], [82, 66], [82, 116], [46, 116], [46, 66], [16, 66]], 0xffc21a, 9)
   ];
-  D.forEach((f, i) => { g.save(); g.translate(i % 4 * 128, (i >> 2) * 128); g.beginPath(); g.rect(0, 0, 128, 128); g.clip(); const p = new Pen(g, i + 9); p.w = 6; p.j = 1.2; f(p); g.restore() })
+  D.forEach((f, i) => { const g = sheet(32, 32), p = new Pen(g, i + 9); p.w = 7; p.j = 2; p.slip = 4; f(p); G.putImageData(crisp(g), i % 4 * 32, (i >> 2) * 32) }); cv.width = cv.height = 128; cv.raw = G.getImageData(0, 0, 128, 128)
 }

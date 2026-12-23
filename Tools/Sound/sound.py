@@ -1,4 +1,4 @@
-"""python3 sound.py <folder>   Makes every sound and song in the game from sine waves and noise, as .ogg (needs ffmpeg)."""
+"""python3 sound.py <folder> [names]   Makes every sound and song in the game from sine waves and noise, as .ogg (needs ffmpeg)."""
 import os, subprocess, sys, zlib
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
@@ -70,6 +70,21 @@ S['foe_rip'] = lambda: mix((0, S['rip'](), .7), (.05, osc(lambda x: 900 - 700 * 
 S['goo'] = lambda: mix((0, osc(lambda x: 260 + 900 * x, .14, 'sin') * env(.14, .004, 3), .9), (0, band(noise(.1), 300, 2500) * env(.1), .7))
 S['goo_hit'] = lambda: mix((0, sweep(noise(.3), lambda x: 1500 - 1100 * x, 1.6) * env(.3, .001, 5), 1.5), *[(.05 + i * .045, osc(lambda x, k=i: 240 + 90 * k + 500 * x, .06, 'sin') * env(.06, .004, 3), .45) for i in range(4)])
 S['worm'] = lambda: mix((0, sweep(noise(.5), lambda x: 160 + 700 * x, 1.4) * env(.5, .08, 3), 1.5), (.08, np.tanh(osc(lambda x: 70 + 130 * x + 22 * np.sin(x * 60), .42, 'saw') * 2) * env(.42, .04, 3), .5))
+S['dig'] = lambda: mix(*[(rng.uniform(0, .7), band(noise(.16), 40 + 80 * rng.uniform(), 700) * env(.16, .004, 5), rng.uniform(.5, 1.3)) for _ in range(22)], (0, osc(lambda x: 46 + 14 * np.sin(x * 38), .9) * env(.9, .06, 2.4), 1.8))
+S['toss'] = lambda: mix((0, osc(lambda x: 300 + 1500 * x, .09, 'sin') * env(.09, .002, 3), 1), (.03, S['throw'](), .7), (0, osc(1900, .05, 'tri') * env(.05), .3))
+S['roll'] = lambda: mix(*[(i * .062, band(noise(.07), 90, 900 + 120 * (i % 3)) * env(.07, .003, 4), 1.1 - .04 * i) for i in range(14)], (0, osc(lambda x: 74 + 10 * np.sign(np.sin(x * 100)), .9, 'tri') * env(.9, .05, 2), .5))
+S['power_down'] = lambda: room(mix((0, crack(.07, 2600, 31), .7), (.05, np.tanh(osc(lambda x: 190 * np.exp(-2.6 * x) + 18, 1.5, 'saw') * 2) * env(1.5, .004, 2.2), .8), (.1, band(noise(.5), 60, 500) * env(.5, .01, 4), .6)), .8, .4)
+S['power_up'] = lambda: room(mix((0, crack(.05, 2900, 33), .5), (.03, osc(lambda x: 60 + 120 * np.minimum(1, x * 3), .7, 'saw') * np.hanning(int(.7 * SR)), .5), (.28, osc(100, .4, 'sq') * env(.4, .01, 3), .3)), .5, .3)
+S['pop'] = lambda: mix((0, osc(lambda x: 130 + 900 * x ** .6 + 60 * np.sin(x * 90), .16, 'tri') * env(.16, .001, 4), 1), (0, band(noise(.03), 400, 5000) * env(.03, .0005, 5), 1.2), (.07, osc(2640, .4) * env(.4, .001, 5), .5), (.07, osc(3960, .25) * env(.25, .001, 6), .25))
+S['eat'] = lambda: mix(*[(a + rng.uniform(0, .05), band(noise(.05), 700, 5200) * env(.05, .0006, 6), rng.uniform(.5, 1.3)) for a in (0, .02, .04, .17, .19, .22, .35, .38) for _ in range(3)])
+S['steal'] = lambda: mix((0, S['scrap'](), .7), *[(.09 + i * .085, osc(lambda x, f=f: f * (1 + .25 * np.sin(x * 9)), .075, 'sq') * env(.075, .004, 2.5), .45) for i, f in enumerate([620, 540, 640, 520, 600, 470, 560, 430])])
+S['magnet'] = lambda: (osc(lambda x: 62 + 60 * x, 2.6, 'saw') * .45 + osc(lambda x: 186 + 190 * x + 30 * np.sin(x * 150), 2.6, 'tri') * .5) * (.7 + .3 * np.sin(t(2.6) * 40)) * np.minimum(1, t(2.6) / .15) * np.minimum(1, (2.6 - t(2.6)) / .25)
+S['alarm'] = lambda: mix(*[(i * .052, (osc(2090 if i % 2 else 1870, .09, 'tri') * .7 + osc(5230 if i % 2 else 4710, .09) * .35) * env(.09, .0006, 4), .55 + .45 * i / 31) for i in range(32)])
+S['rewind'] = lambda: mix((0, sweep(noise(.8), lambda x: 5200 - 4700 * x, 1.5) * np.minimum(1, t(.8) / .5) ** 2 * np.minimum(1, (.8 - t(.8)) / .04), 1.6), (0, osc(lambda x: 1500 - 1300 * x + 120 * np.sin(x * 130), .8, 'tri') * np.minimum(1, t(.8) / .4) * np.minimum(1, (.8 - t(.8)) / .04), .4), (.8, S['clap']() if 'clap' in S else S['press'](), .5))
+S['flash'] = lambda: room(mix((0, band(noise(.05), 1500, 12000) * env(.05, .0004, 5), 1.2), (.01, osc(lambda x: 3100 - 500 * x, 1.1) * env(1.1, .004, 3), .3), (.01, osc(lambda x: 90 - 40 * x, .5) * env(.5, .002, 4), .8)), .4, .2)
+S['scrape'] = lambda: band(noise(.42), 140, 1500) * (.45 + .55 * np.abs(np.sin(t(.42) * 52 + 4 * np.sin(t(.42) * 17)))) * np.hanning(int(.42 * SR)) * 1.4
+S['torch'] = lambda: mix((0, band(noise(.014), 900, 7000) * env(.014, .0004, 5), 1), (.05, band(noise(.02), 500, 5000) * env(.02, .0004, 6), 1.2), (.05, osc(1400, .03) * env(.03), .3))
+S['fire'] = lambda: mix((0, band(noise(.6), 90, 700) * np.hanning(int(.6 * SR)), .9), *[(rng.uniform(.03, .5), band(noise(.02), 900, 8000) * env(.02, .0003, 7), rng.uniform(.3, 1.4)) for _ in range(13)])
 S['corrupt'] = lambda: room(mix(*[(i * .07, np.tanh(osc(lambda x, k=i: (150 - 14 * k) * (1 + .5 * np.sign(np.sin(x * 2 * np.pi * (31 + 9 * k)))), .1, 'saw') * 2.5) * env(.1, .002, 1.5), .5) for i in range(6)], (0, band(noise(.5), 700, 5000) * (np.random.default_rng(5).uniform(size=int(.5 * SR)) > .6) * env(.5, .01, 2), .5)), .5, .3)
 S['foe_join'] = lambda: room(notes([196, 185, 147], .13, .3, 'saw', 3), .5, .3)
 S['whistle'] = lambda: room(osc(lambda x: 2350 + 180 * np.sign(np.sin(x * 2 * np.pi * 45)), 1.3, 'tri') * np.minimum(1, t(1.3) / .03) * np.minimum(1, (1.3 - t(1.3)) / .15), .9, .5)
@@ -131,6 +146,6 @@ def save(name, out):
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '4' if name.startswith('music') else '5', os.path.join(out, name + '.ogg')], input=(x * 32767).astype('<i2').tobytes(), check=True)
     return name, len(x) / SR
 if __name__ == '__main__':
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); todo = sys.argv[2:] or list(S)
     with ThreadPoolExecutor(4) as p:
-        for n, d in p.map(lambda n: save(n, out), S): print(f'{n} {d:.2f}s', end='  ')
+        for n, d in p.map(lambda n: save(n, out), todo): print(f'{n} {d:.2f}s', end='  ')

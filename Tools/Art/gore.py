@@ -5,7 +5,7 @@ flesh.png  4x4 cells: see CELLS. Alpha is the torn edge.   flesh_n.jpg  its norm
 blood.png  4x4 cells: 0-5 splats, 6-9 slanted hits, 10-11 pools, 12-13 runs, 14 mist, 15 drop.   blood_n.jpg
 soak.png   tileable; alpha says how early each spot gets bloody.   soak_n.jpg
 """
-import sys, numpy as np
+import os, sys, numpy as np
 from PIL import Image, ImageDraw
 N = 512
 CELLS = "arm neck waist socket muscle bone gut heart meat brain eye skin gash ribs vertebra clot".split()
@@ -210,8 +210,18 @@ def soak(out):
     f = f + im; rank = np.empty(N * N); rank[np.argsort(f.ravel())] = np.linspace(0, 1, N * N); a = blur(rank.reshape(N, N), .7)
     c = mix(np.array([126, 6, 10.]), np.array([58, 1, 4.]), ss(.4, 1, a) * .7 + .3 * u(noise(rng, 18))); Image.fromarray(np.dstack([c, np.clip(a, .004, 1) * 255]).round().astype("uint8"), "RGBA").save(out + ".png"); Image.fromarray((normal(blur(f, 2), 5) * 255).round().astype("uint8")).save(out + "_n.jpg", quality=92)
 
+# ------------------------------------------------------------------ the look of the rest of the game
+def pixels(name, size, shades):
+    """Real flesh, drawn small: big hard pixels and only a handful of colours. The bumps get the same pixels, so the shine is square too."""
+    p = Image.open(name + ".png").convert("RGBA"); k = p.width // size; a = np.asarray(p, float); a = a.reshape(size, k, size, k, 4); w = a[..., 3:] + 1; rgb = (a[..., :3] * w).sum((1, 3)) / w.sum((1, 3)); al = a[..., 3].mean((1, 3))
+    rgb = np.clip((rgb - rgb.mean((0, 1))) * 1.12 + rgb.mean((0, 1)), 0, 255); flat = Image.fromarray(rgb.round().astype("uint8")).quantize(shades, Image.MEDIANCUT, 3, dither=Image.NONE).convert("RGB"); al = np.round(al / 255 * 12) / 12 * 255
+    Image.fromarray(np.dstack([np.asarray(flat), al.round().astype("uint8")]), "RGBA").save(name + ".png", optimize=True)
+    n = np.asarray(Image.open(name + "_n.jpg").convert("RGB"), float).reshape(size, k, size, k, 3).mean((1, 3)) / 127.5 - 1; n[..., :2] = np.round(n[..., :2] * 5) / 5; n /= np.linalg.norm(n, axis=2, keepdims=True); Image.fromarray(((n * .5 + .5) * 255).round().astype("uint8")).save(name + "_n.png", optimize=True)
+
 if __name__ == "__main__":
     out = sys.argv[1]; what = sys.argv[2] if len(sys.argv) > 2 else ""
     if what in ("", "flesh"): pack([cell(c) for c in CELLS], out + "/flesh", 9)
     if what in ("", "blood"): pack([blood(i) for i in range(16)], out + "/blood", 22)
     if what in ("", "soak"): soak(out + "/soak")
+    for n, size, shades in (("flesh", 256, 40), ("blood", 256, 14), ("soak", 128, 8)):
+        if what in ("", n): pixels(out + "/" + n, size, shades); os.remove(out + "/" + n + "_n.jpg")

@@ -30,11 +30,11 @@ namespace Zurbax.View
         /// <summary>Every sound there is. All of them are loaded before the game starts, so none of them makes it stop later.</summary>
         public static readonly string[] Names =
         {
-            "ability", "aim", "bag", "beacon", "boom", "bounce", "buy", "clap", "collapse", "corrupt", "count", "crumble", "death", "deny", "dive",
-            "dunk", "fade_in", "finish", "foe_join", "foe_rip", "fuse", "go", "gong", "goo", "goo_hit", "grab", "heart", "hurt", "land_hard",
-            "land_metal", "land_soft", "land_wood", "launch", "level_up", "lose", "miss", "music_base", "music_burn", "music_rust", "music_skies", "parry", "press",
-            "quest", "recycle", "regrow", "ring", "rip", "rip_big", "scrap", "shove", "splash", "splat", "squish", "stretch", "stun", "super",
-            "tear", "throw", "volt", "vote", "whistle", "wind", "worm"
+            "ability", "aim", "alarm", "bag", "beacon", "boom", "bounce", "buy", "clap", "collapse", "corrupt", "count", "crumble", "death", "deny", "dig",
+            "dive", "dunk", "eat", "fade_in", "finish", "fire", "flash", "foe_join", "foe_rip", "fuse", "go", "gong", "goo", "goo_hit", "grab", "heart", "hurt",
+            "land_hard", "land_metal", "land_soft", "land_wood", "launch", "level_up", "lose", "magnet", "miss", "music_base", "music_burn", "music_rust", "music_skies", "parry", "pop", "power_down", "power_up",
+            "press", "quest", "recycle", "regrow", "rewind", "ring", "rip", "rip_big", "roll", "scrap", "scrape", "shove", "splash", "splat", "squish", "steal", "stretch", "stun",
+            "super", "tear", "throw", "torch", "toss", "volt", "vote", "whistle", "wind", "worm"
         };
 
         public void Hush() { _music.Stop(); _wind.Stop(); }
@@ -61,7 +61,7 @@ namespace Zurbax.View
             _wanted = "music_" + (g.Phase == Phase.Stage ? s.Map.Theme.Id : "base");
             _fade = Mathf.MoveTowards(_fade, _song == _wanted ? 1 : 0, dt * 1.6f);
             if (_song != _wanted && _fade <= 0) { _song = _wanted; _music.clip = Clip(_song); if (_music.clip != null) _music.Play(); }
-            _music.volume = g.Me.Music * _fade * 0.55f * (1 - 0.6f * Mathf.Clamp01(g.Fade));
+            _music.volume = g.Me.Music * _fade * 0.55f * (1 - 0.6f * Mathf.Clamp01(g.Fade)) * (1 - 0.94f * s.Dark);
             _music.pitch = g.Phase == Phase.Stage && s.Timer < 0 ? 1.14f : s.Timer < 15 ? 1.06f : 1;
 
             if (_wind.clip == null) { _wind.clip = Clip("wind"); if (_wind.clip != null) _wind.Play(); }

@@ -14,7 +14,7 @@ namespace Zurbax.View
     public sealed class GameRoot : MonoBehaviour
     {
         private Core.Game _game;
-        private Rig _rig; private MapView _map; private FoeView _foes; private PadView _pads; private GoreView _gore; private GibView _gibs; private Fx _fx; private Hud _hud; private Sfx _sfx;
+        private Rig _rig; private MapView _map; private FoeView _foes; private NightView _night; private float _crackle; private PadView _pads; private GoreView _gore; private GibView _gibs; private Fx _fx; private Hud _hud; private Sfx _sfx;
         private readonly List<ApeView> _apes = new List<ApeView>();
         private ApeView _twin;
         private int _room = -1;
@@ -61,14 +61,14 @@ namespace Zurbax.View
             for (int i = 0; i < Pictures.Length; i++) { if (i % Batch == 0) yield return "HANGING UP THE SKY"; Art.Picture("Art/" + Pictures[i]); }
             for (int i = 0; i < Sfx.Names.Length; i++) { if (i % Batch == 0) yield return "PRACTISING THE SCREAMS"; _sfx.Clip(Sfx.Names[i]); }
             yield return "FILLING THE BLOOD BUCKET"; _gore = new GoreView(); _gibs = new GibView();
-            yield return "WAKING UP THE ENEMIES"; _foes = new FoeView(); _map = new MapView(); _pads = new PadView(); _hud = new Hud();
+            yield return "WAKING UP THE ENEMIES"; _foes = new FoeView(); _night = new NightView(); _map = new MapView(); _pads = new PadView(); _hud = new Hud();
             yield return "OPENING THE LOBBY"; _game = new Core.Game(_me, Today, (uint)Environment.TickCount | 1u);
             yield return "OPENING THE LOBBY"; Enter();
             if (_saved == SaveState.Restored) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. BACK TO THE LAST GOOD ONE.", 9f);
             else if (_saved == SaveState.Refused) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. STARTING AGAIN.", 9f);
         }
 
-        private static readonly string[] Pictures = { "atlas_ape", "atlas_base", "atlas_skies", "atlas_rust", "atlas_burn", "sky_base", "sky_skies", "sky_rust", "sky_burn", "water_skies", "water_rust", "water_burn", "fx", "flesh", "flesh_n", "blood", "blood_n", "soak", "soak_n" };
+        private static readonly string[] Pictures = { "atlas_ape", "atlas_base", "atlas_skies", "atlas_rust", "atlas_burn", "sky_skies", "sky_rust", "sky_burn", "water_skies", "water_rust", "water_burn", "fx", "foes", "flesh", "flesh_n", "blood", "blood_n", "soak", "soak_n" };
         private static readonly int Steps = 6 + (Pictures.Length + Batch - 1) / Batch + (Sfx.Names.Length + Batch - 1) / Batch;
 
         /// <summary>True while there is no game to run: still loading, or stopped at the door.</summary>
@@ -160,7 +160,8 @@ namespace Zurbax.View
             _mic.Tick(_game.Me.Mic && _boot == null, dt); s.Me.Talk = _mic.Voice.Open; s.Me.TalkRound = _mic.Voice.Round; if (_boot == null) _game.MicNote = _mic.Note;
             _rig.Follow(); Vector3 eye = _rig.Eye.position; bool blood = _game.Me.Gore == 0;
             _fx.Begin(_rig.Eye, dt);
-            _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx, dt, blood);
+            _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx, dt, blood); _night.Tick(s, _rig, _foes);
+            if (_foes.FireHeat > 0 && (_crackle -= dt) <= 0) { _crackle = 0.42f; _sfx.Play("fire", _foes.FireAt, 0.4f); }
             while (_apes.Count < s.Apes.Count) _apes.Add(new ApeView(s.Apes[_apes.Count]));
             foreach (ApeView a in _apes) a.Tick(_rig, s, _fx, dt, blood);
             if (_twin != null) _twin.Tick(_rig, s, _fx, dt, blood);
@@ -230,6 +231,21 @@ namespace Zurbax.View
                 case EvKind.FoeRip: Sound("foe_rip"); _fx.Bang(at, 1.6f); _fx.Smoke(at, 5, 0.8f); if (me) Both(1, 0.3f); break;
                 case EvKind.FoeJoin: _sfx.Play("foe_join", at, 0.8f, 1, true); break;
                 case EvKind.TimeUp: _sfx.Play("whistle", at, 1, 1, true); _sfx.Play("corrupt", at, 1, 1, true); Both(1, 0.6f); break;
+                case EvKind.Toss: Sound("toss"); _fx.Dust(at, Vector3.up, 3, 0.25f); break;
+                case EvKind.Dig: Sound("dig", 1); _fx.Dust(at, Vector3.up, 12, 0.7f); _fx.Smoke(at, 3, 0.9f); if (far < 12) Both(0.7f * (1 - far / 14f), 0.3f); break;
+                case EvKind.Roll: Sound("roll"); break;
+                case EvKind.Pop: Sound("pop"); _fx.Smoke(at + Vector3.up * 0.4f, 2, 0.3f, 0.7f); break;
+                case EvKind.Eat: Sound("eat"); _fx.Paper(at, 8, new Color(0.85f, 0.6f, 0.3f)); _rig.Buzz(e.Arg, 0.7f, 0.1f); _hud.Big("+" + (int)Sim.ToastHeals, 0.6f, 0x9CF28A); break;
+                case EvKind.Crumbs: Sound("eat", 0.35f, 1.3f); _fx.Dust(at, Vector3.up, 3, 0.15f); break;
+                case EvKind.Steal: Sound("steal"); if (me) { Both(0.8f, 0.2f); if (e.Arg > 0) _hud.Big("-" + e.Arg + " SCRAP", 0.8f, 0xFF6B5E); } break;
+                case EvKind.Pull: if (e.Arg == 1) Sound("magnet"); if (me) Both(0.2f, 0.06f); break;
+                case EvKind.Alarm: Sound("alarm"); if (me) Both(0.4f, 0.2f); break;
+                case EvKind.Rewind: Sound("rewind"); if (me) { _hud.Big("BACK " + (int)Sim.Rewinds + " SECONDS", 1f, 0xFFE45C); Both(0.7f, 0.3f); } break;
+                case EvKind.Flash: Sound("flash"); if (me) Both(0.8f, 0.2f); break;
+                case EvKind.Scrape: Sound("scrape", 0.9f, 0.9f + 0.2f * UnityEngine.Random.value); break;
+                case EvKind.LightsOut: _sfx.Play("power_down", at, 1, 1, true); Both(0.6f, 0.4f); break;
+                case EvKind.TorchOn: _sfx.Play("torch", at, 0.9f, 1, true); _rig.Buzz(1, 0.6f, 0.05f); break;
+                case EvKind.LightsOn: _sfx.Play("power_up", at, 0.9f, 1, true); break;
                 case EvKind.WormUp: Sound("worm"); if (me) Both(0.4f, 0.3f); break;
                 case EvKind.Grabbed: Sound("grab"); Sound("stretch"); if (me) Both(0.8f, 0.25f); break;
                 case EvKind.Freed: Sound("throw"); break;

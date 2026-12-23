@@ -13,6 +13,7 @@ Shader "Zurbax/Toon"
         _AlphaOnly("Picture only has alpha (letters)", Range(0, 1)) = 0
         _FogAmount("Fog", Range(0, 1)) = 1
         _Behind("Behind everything (sky)", Range(0, 1)) = 0
+        _Glow("Shines in the dark", Range(0, 1)) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend("Source", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend("Destination", Float) = 0
@@ -43,18 +44,22 @@ Shader "Zurbax/Toon"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Night.hlsl"
+            #include "Pixels.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
+                float4 _BaseMap_TexelSize;
                 half4 _BaseColor;
                 float4 _Scroll;
                 half _Cutoff;
                 half _AlphaOnly;
                 half _FogAmount;
                 half _Behind;
+                half _Glow;
             CBUFFER_END
 
             half4 _RipFogColor;
@@ -97,7 +102,8 @@ Shader "Zurbax/Toon"
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                // Letters are the one thing that is not made of pixels.
+                half4 c = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, lerp(Square(input.uv, _BaseMap_TexelSize), input.uv, _AlphaOnly), ddx(input.uv), ddy(input.uv));
                 c.rgb = max(c.rgb, _AlphaOnly);
                 c *= input.color;
                 if (_Cutoff > 0)
@@ -108,6 +114,7 @@ Shader "Zurbax/Toon"
                 float away = distance(input.positionWS, GetCameraPositionWS());
                 half fog = saturate((away - _RipFogRange.x) * _RipFogRange.y) * _FogAmount;
                 c.rgb = lerp(c.rgb, _RipFogColor.rgb, fog);
+                c.rgb = lerp(Night(c.rgb, input.positionWS), c.rgb, _Glow);
                 return c;
             }
             ENDHLSL

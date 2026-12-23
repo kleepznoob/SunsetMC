@@ -146,6 +146,9 @@ namespace Zurbax.Core
             _moveCount = 0;
         }
 
+        /// <summary>A pull from outside. Hands that hold on keep holding on.</summary>
+        public void Push(Vector3 change) { Velocity += change; }
+
         /// <summary>Moves the whole body without touching its speed. Used when something has hold of you.</summary>
         public void Shift(Vector3 d)
         {

@@ -34,10 +34,10 @@ namespace Zurbax.Core
         private int _air;
         private float _nod, _nodV;
         private int _moved = -1, _hops, _calm;
-        private float _t, _was, _light, _lightBy = 1, _boostEnds, _lift, _pace, _stamina = -1, _hp;
+        private float _t, _was, _light, _lightBy = 1, _boostEnds, _had, _ran, _lift, _pace, _stamina = -1, _hp;
         private Vector3 _at, _v;
 
-        public void Clear() { Array.Clear(Heat, 0, Heat.Length); Out = Foul.None; _fresh = true; _lift = _pace = 0; }
+        public void Clear() { Array.Clear(Heat, 0, Heat.Length); Out = Foul.None; _fresh = true; _lift = _pace = _had = 0; }
 
         public void Suspect(Foul f, float sure)
         {
@@ -49,7 +49,7 @@ namespace Zurbax.Core
         public void Watch(Sim s, Ape a, float dt)
         {
             for (int i = 0; i < Heat.Length; i++) if (Heat[i] > 0) Heat[i] = Math.Max(0, Heat[i] - Fade * dt);
-            _t += dt; if (_light > 0) _light -= dt; if (_boostEnds > 0 && (_boostEnds -= dt) <= 0) _boost = false;
+            _t += dt; if (_light > 0) _light -= dt; if (_boostEnds > 0 && (_boostEnds -= dt) <= 0) { _boost = false; _had = _ran + 0.5f; }
             if (a.IsBot) { if (s.Safe) Moves(s, a); return; }
 
             Mods m = s.Mods;
@@ -87,10 +87,11 @@ namespace Zurbax.Core
                         _calm = 2; _lift = 0;
                         break;
                     case EvKind.Parry: _stamina = Math.Min(s.Mods.Stamina, _stamina + 35f); Boosted(); break;
+                    case EvKind.Eat: _hp = Math.Min(s.Mods.Hp, _hp + Sim.ToastHeals); break;
                     case EvKind.Volt: _stamina = s.Mods.Stamina; break;
                     case EvKind.Hurt: if (a.Alive && a.Hp >= _hp - 0.25f && _hp > 0) Suspect(Foul.Unhurt, 0.4f); Boosted(); break;
                     case EvKind.Respawn: case EvKind.Go: _hp = s.Mods.Hp; _stamina = s.Mods.Stamina; _calm = 2; break;
-                    case EvKind.Bounce: case EvKind.Shove: case EvKind.Grabbed: case EvKind.Freed: case EvKind.RipArm: case EvKind.FoeRip: Boosted(); break;
+                    case EvKind.Bounce: case EvKind.Shove: case EvKind.Grabbed: case EvKind.Freed: case EvKind.RipArm: case EvKind.FoeRip: case EvKind.Pull: Boosted(); break;
                 }
             }
         }
@@ -111,7 +112,7 @@ namespace Zurbax.Core
         {
             bool held = !a.Alive || a.Out || a.Finished || a.HeldBy != -1 || a.LateStart > 0 || s.Countdown > 0 || a.Falling;
             if (held || a.Moved != _moved) { _moved = a.Moved; _fresh = true; }
-            if (_fresh) { _fresh = held; _at = a.Head; _v = Vector3.Zero; _t = 0; _calm = 2; _lift = 0; _pace = 0; _air = 0; _touched = _slick = false; _nod = s.RealPose.Head.Y; _nodV = 0; if (!held) _hops = 0; return; }
+            if (_fresh) { _fresh = held; _at = a.Head; _v = Vector3.Zero; _t = 0; _calm = 2; _lift = 0; _pace = 0; _had = 0; _air = 0; _touched = _slick = false; _nod = s.RealPose.Head.Y; _nodV = 0; if (!held) _hops = 0; return; }
             // A hand can hit and leave between two looks, so this is asked every frame.
             if (Near(s.World, a, out bool slick)) { _touched = true; _slick |= slick; }
             if (_t < Look) return;
@@ -130,9 +131,11 @@ namespace Zurbax.Core
 
             // Too fast right now, or too fast for too long.
             float mods = (a.IsBeast ? 1.18f : 1f) * (a.Class == ApeClass.Rusher ? 1.35f : 1f), usual = Math.Max(MoveTuning.Ape.MaxFlow * s.Mods.Flow, MoveTuning.Ape.MaxPush * s.Mods.Push * ApeMotor.SuperMul) * mods;
-            float cap = _boost ? MaxBoost : Math.Max(ApeMotor.MaxHandDrive, usual) + 2f;
+            // What is left of a boost is yours for as long as it only gets less. Brushing past a ledge does not stop you.
+            _had = Math.Min(_had - (touch ? 4f * t : 0), flat + 0.5f); _ran = flat; bool carried = !_boost && flat <= _had;
+            float cap = _boost || carried ? MaxBoost : Math.Max(ApeMotor.MaxHandDrive, usual) + 2f;
             if (flat > cap || v.Y > cap + 1f) Suspect(Foul.Speed, 0.12f + 0.5f * (Math.Max(flat, v.Y) / cap - 1));
-            _pace += (( _boost ? Math.Min(flat, usual) : flat) - _pace) * (1 - M.Exp(-t / 1.5f));
+            _pace += ((_boost || carried ? Math.Min(flat, usual) : flat) - _pace) * (1 - M.Exp(-t / 1.5f));
             if (_pace > usual * 1.12f) Suspect(Foul.Speed, 0.9f * t);
 
             // In the air with nothing to push on, all you can do is fall. Anything else is lift.

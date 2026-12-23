@@ -41,6 +41,8 @@ Shader "Zurbax/Wet"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl"
+            #include "Night.hlsl"
+            #include "Pixels.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -49,6 +51,8 @@ Shader "Zurbax/Wet"
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
+                float4 _BaseMap_TexelSize;
+                float4 _BumpMap_TexelSize;
                 half4 _BaseColor;
                 half _Bump;
                 half _Wet;
@@ -104,7 +108,8 @@ Shader "Zurbax/Wet"
             half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * input.color;
+                float2 dux = ddx(input.uv), duy = ddy(input.uv);
+                half4 c = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, Square(input.uv, _BaseMap_TexelSize), dux, duy) * input.color;
                 if (_Cutoff > 0)
                 {
                     clip(c.a - _Cutoff);
@@ -114,12 +119,11 @@ Shader "Zurbax/Wet"
                 // The meshes change every frame and carry no tangents, so the bump directions come from the picture itself.
                 float3 n = normalize(input.normalWS) * (front ? 1.0 : -1.0);
                 float3 dpx = ddx(input.positionWS), dpy = ddy(input.positionWS);
-                float2 dux = ddx(input.uv), duy = ddy(input.uv);
                 float3 px = cross(dpy, n), py = cross(n, dpx);
                 float3 t = px * dux.x + py * duy.x, b = px * dux.y + py * duy.y;
                 float scale = rsqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
                 float handed = dot(cross(dpx, dpy), n) < 0 ? -1.0 : 1.0;
-                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _Bump);
+                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_BumpMap, sampler_BumpMap, Square(input.uv, _BumpMap_TexelSize), dux, duy), _Bump);
                 n = normalize((t * bump.x + b * bump.y) * scale * handed + n * bump.z);
 
                 float3 toEye = GetCameraPositionWS() - input.positionWS;
@@ -138,7 +142,7 @@ Shader "Zurbax/Wet"
                 half3 rgb = c.rgb * light + Room(reflect(-v, n), 0.30 * (1.0 - _Wet) + 0.03) * mirror * input.color.g + min(shine, 3.0) * half3(1.0, 0.96, 0.9) * 0.55 * input.color.g;
 
                 half fog = saturate((away - _RipFogRange.x) * _RipFogRange.y) * _FogAmount;
-                return half4(lerp(rgb, _RipFogColor.rgb, fog), c.a);
+                return half4(Night(lerp(rgb, _RipFogColor.rgb, fog), input.positionWS), c.a);
             }
             ENDHLSL
         }

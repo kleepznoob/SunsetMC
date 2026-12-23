@@ -115,7 +115,7 @@ static void Play(string what)
             }
             break;
         case "icons":
-            // The pictures on the wardrobe boards. node Tools/Preview/shot.js <folder> 256 256, then copy them to Resources/Art/Icons.
+            // The pictures on the wardrobe boards. node Tools/Preview/shot.js <folder> 512 512, then python3 Tools/Art/pixel.py <out> 96 96 20 <pictures>.
             Boot(null); Run(0.2f);
             foreach (bool hat in new[] { true, false })
                 for (int i = 0; i < (hat ? Looks.Hats.Length : Looks.Outfits.Length); i++)
@@ -127,28 +127,65 @@ static void Play(string what)
                 }
             break;
         case "foes":
-            // The six together, then each one calm, about to strike and dazed.
+            // All of them in two rows, then each one calm, about to strike and dazed.
             Boot(null); Run(0.2f);
             {
-                var o = new System.Numerics.Vector3(-16, 4, 2); float[] at = { -4.6f, -2.8f, -0.9f, 0.95f, 2.7f, 4.7f };
-                FoeView v = Foes(Enumerable.Range(0, 6).Select(i => (new System.Numerics.Vector3(o.X - at[i], o.Y, o.Z), (Foe)i, FoeState.Drift, 0f)), U(o) + new Vector3(0, 0.3f, -8)); Shot("group", U(o) + new Vector3(0, 0.3f, -8), U(o), 44, "Messages,Wrist,Bars"); v.Clear(); Frame();
-                for (int k = 0; k < 6; k++) for (int s = 0; s < 3; s++)
+                var o = new System.Numerics.Vector3(-16, 4, 2); float[] at = { -4.6f, -2.8f, -0.9f, 0.95f, 2.7f, 4.7f }; Vector3 front = U(o) + new Vector3(0, 0.3f, -8);
+                FoeView v = Foes(Enumerable.Range(0, 12).Select(i => (new System.Numerics.Vector3(o.X - at[i % 6], o.Y + (i < 6 ? 1.35f : -1.35f), o.Z), (Foe)i, i == (int)Foe.Lootie ? FoeState.Strike : FoeState.Drift, 0f)), front); Shot("group", front, U(o), 50, "Messages,Wrist,Bars"); v.Clear(); Frame();
+                for (int k = int.TryParse(Environment.GetEnvironmentVariable("FROM"), out int first) ? first : 0; k < 12; k++) for (int s = 0; s < 3; s++)
                 {
-                    Vector3 eye = U(o) + new Vector3(s == 1 ? 1.3f : s == 2 ? -1.6f : 0, 0.4f, -2.9f); v = Foes(new[] { (o, (Foe)k, s == 1 ? k == 2 ? FoeState.Hold : FoeState.Warn : FoeState.Drift, s == 2 ? 5f : 0) }, eye); Shot(((Foe)k).ToString().ToLower() + "_" + s, eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.1f : 0), 42, "Messages,Wrist,Bars"); v.Clear(); Frame();
+                    Vector3 eye = U(o) + new Vector3(s == 1 ? 1.3f : s == 2 ? -1.6f : 0, 0.4f, -2.9f); v = Foes(new[] { (o, (Foe)k, s == 1 ? k == 2 ? FoeState.Hold : k >= 6 ? FoeState.Strike : FoeState.Warn : FoeState.Drift, s == 2 ? 5f : 0) }, eye); Shot(((Foe)k).ToString().ToLower() + "_" + s, eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.1f : 0), 42, "Messages,Wrist,Bars"); v.Clear(); Frame();
                 }
             }
             break;
+        case "worm":
+            // Shreddy on a real stage: how big it is, how it swims, and both of its attacks.
+            {
+                Enemy e = Meet(0, Foe.Shreddy); e.Next = 999; int k = 0; Vector3 Side(float r, float up, float yaw) => Loop.Rig.Eye.position + Quaternion.Euler(0, yaw, 0) * new Vector3(0, up, -r);
+                for (int i = 0; i < 6; i++) { for (int f = 0; f < 72 * 1.3f; f++) { Now.Sim.Me.Hp = 100; Frame(); } Shot("worm_swim" + k, Side(15, 6, 160), Loop.Rig.Eye.position, 60, "Messages,Wrist,Bars,Tag"); if (i % 2 == 1) { Look(U(e.Pos)); Shot("worm_eye" + k); } k++; }
+                foreach (int trick in new[] { 0, 1 })
+                {
+                    for (int f = 0; f < 72 * 9 && (e.Pos - Now.Sim.Me.Head).Length() > 10; f++) { Now.Sim.Me.Hp = 100; e.Next = 9; Frame(); } e.Next = 0; e.Trick = trick; e.Shots = 0; e.Go(FoeState.Warn); int n = 0; for (int f = 0; f < 72 * 4 && n < 6; f++) { Now.Sim.Me.Hp = 100; Look(U(e.Pos)); if (trick == 1 ? e.State == FoeState.Warn && e.Shots == 2 && f % 24 == 0 || e.State == FoeState.Strike && f % 12 == 0 : (e.State == FoeState.Warn && e.T > 0.6f && f % 20 == 0 || e.State == FoeState.Strike && f % 6 == 0 || e.State == FoeState.Hold && f % 14 == 0)) { Shot($"worm_{(trick == 0 ? "grab" : "lunge")}{n}"); if (n % 2 == 1) Shot($"worm_{(trick == 0 ? "grab" : "lunge")}_out{n}", Side(9, 2, 100), Loop.Rig.Eye.position, 60, "Messages,Wrist,Bars,Tag"); n++; } }
+                    for (int f = 0; f < 72 * 5; f++) { Now.Sim.Me.Hp = 100; Frame(); if (Now.Sim.Me.HeldBy >= 0) Now.Sim.StunFoe(0); } e.Stun = 0;
+                }
+            }
+            break;
+        case "bombs":
+            // Everything Bomby does.
+            foreach (var (trick, name) in new[] { (Sim.Throws, "throw"), (Sim.Rolls, "roll"), (Sim.Drops, "drop") })
+            {
+                Enemy e = Meet(2, Foe.Bomby); e.Trick = trick; e.Next = 0; int n = 0; for (int f = 0; f < 72 * 5 && n < 5; f++) { Now.Sim.Me.Hp = 100; Look(U(e.Here ? e.Pos : Now.Sim.Me.Head + System.Numerics.Vector3.UnitZ)); if (f > 60 && f % 22 == 0) { Shot("bomby_" + name + n); n++; } }
+            }
+            break;
+        case "tricks":
+            // What each of the others can do to you, seen with your own eyes.
+            foreach (var (kind, stage, every, look, at) in new[] { (Foe.Cubey, 0, 16, true, 0.4f), (Foe.Toasty, 0, 30, true, 0.4f), (Foe.Lootie, 1, 20, true, 0f), (Foe.Magno, 2, 40, true, 0.6f), (Foe.Ticky, 2, 38, true, 0.3f), (Foe.Bulby, 1, 34, true, 0.6f), (Foe.Boxy, 1, 40, false, 0f) })
+            {
+                if (Environment.GetEnvironmentVariable("ONLY") is string only && only != "" && !only.Contains(kind.ToString())) continue;
+                Enemy e = Meet(stage, kind); e.Next = 0; int n = 0; Ape me = Now.Sim.Me; System.Numerics.Vector3 ahead = me.Head + System.Numerics.Vector3.UnitZ * 3.4f; if (kind == Foe.Lootie || kind == Foe.Boxy) { ahead.Y = me.Head.Y - (kind == Foe.Boxy ? 0.1f : 0.25f); e.Pos = e.Spot = ahead; } if (kind == Foe.Lootie) Shot("lootie_hides", Loop.Rig.Eye.position, U(ahead), 60);
+                if (kind == Foe.Lootie) { e.Go(FoeState.Warn); } for (int f = 0; f < 72 * 8 && n < 6; f++) { me.Hp = 100; Vector3 to = U(e.Pos) - Loop.Rig.Eye.position; Look(look || f % (every * 2) > every ? U(e.Pos) + Vector3.up * at : Loop.Rig.Eye.position - to); if ((e.State != FoeState.Drift || kind == Foe.Boxy && f % (every * 2) == every * 2 - 1 || Now.Sim.Blind > 0) && f % every == every - 1) { Shot(kind.ToString().ToLower() + "_" + n); n++; } }
+            }
+            break;
+        case "dark":
+            // The secret. Corrupt shows up, the lights go, and you have a torch.
+            foreach (int stage in new[] { 0, 1 })
+            {
+                Enemy e = Meet(stage, Foe.Corrupt); e.Next = 999; void Hold(float t, float away, float yaw) { for (int f = 0; f < 72 * t; f++) { Now.Sim.Me.Hp = 100; System.Numerics.Vector3 h = Now.Sim.Me.Head; Vector3 o = Quaternion.Euler(0, yaw, 0) * Vector3.forward * away; e.Pos = h + new System.Numerics.Vector3(o.x, 0.3f, o.z); e.Vel = default; Frame(); } }
+                Hold(1.5f, 5, 0); Look(U(e.Pos)); Shot($"dark{stage}_before"); Hold(3.9f, 5, 0); Console.WriteLine($"      dark {Now.Sim.Dark:0.00}, torch {Now.Sim.Torch}"); Look(U(e.Pos)); Hold(0.3f, 5, 0); Shot($"dark{stage}_corrupt"); Look(U(e.Pos) + new Vector3(-5, -2, 0)); Hold(0.3f, 5, 0); Shot($"dark{stage}_aside"); Hold(0.5f, 9, 150); Look(Loop.Rig.Eye.position + new Vector3(0, -0.15f, 1)); Hold(0.3f, 9, 150); Shot($"dark{stage}_alone");
+                Shot($"dark{stage}_torch", Loop.Rig.Eye.position + new Vector3(1.2f, 0.4f, 1.2f), Loop.Rig.Eye.position - Vector3.up * 0.3f, 60, "Messages,Wrist,Bars,Tag");
+            }
+            break;
         case "foeicons":
-            // The pictures on the curse boards. node Tools/Preview/shot.js <folder> 256 256, then copy them to Resources/Art/Icons.
+            // The pictures on the curse boards. node Tools/Preview/shot.js <folder> 512 512, then python3 Tools/Art/pixel.py <out> 96 96 20 <pictures>.
             Boot(null); Run(0.2f);
-            for (int k = 0; k < 6; k++) { var o = new System.Numerics.Vector3(-16, 6, 2); Vector3 eye = U(o) + new Vector3(0, 0.1f, -3); FoeView v = Foes(new[] { (o, (Foe)k, FoeState.Drift, 0f) }, eye); Only = v.RootOf(0); Shot("foe_" + Sim.FoeNames[k].ToLower(), eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.12f : k == 2 ? -0.16f : 0), k == 5 ? 47 : k == 2 ? 38 : k == 4 || k == 0 ? 34 : 29); Only = null; v.Clear(); Frame(); }
+            for (int k = 0; k < 12; k++) { var o = new System.Numerics.Vector3(-16, 6, 2); Vector3 eye = U(o) + new Vector3(0, 0.1f, -3); FoeView v = Foes(new[] { (o, (Foe)k, FoeState.Drift, 0f) }, eye); Only = v.Root; Shot("foe_" + Sim.FoeNames[k].ToLower(), eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.12f : k == 2 ? -0.16f : 0), k == 5 ? 47 : k == 2 ? 38 : k == 4 || k == 0 ? 34 : 29); Only = null; v.Clear(); Frame(); }
             break;
         case "posters":
-            // The pictures on the vote wall. node Tools/Preview/shot.js <folder> 1024 800, then turn them into Resources/Art/Posters/*.jpg.
+            // The pictures on the vote wall. node Tools/Preview/shot.js <folder> 1024 800, then python3 Tools/Art/pixel.py <out> 256 200 160 <pictures>.
             foreach (var (k, name, eye, at, fov, roll, me, look, fur, hat, outfit, foe, foeAt, size) in new[]
             {
                 (0, "map_skies", new Vector3(-3.2f, 4.4f, 11), new Vector3(1.5f, 4.6f, 30), 58f, -5f, new System.Numerics.Vector3(-0.72f, 4.85f, 14.4f), new System.Numerics.Vector3(-0.75f, -0.15f, -1), 5, 2, 6, Foe.Marsh, new Vector3(4.4f, 3.4f, 19), 1.7f),
-                (1, "map_rust", new Vector3(0.6f, -13.6f, 93), new Vector3(0, -14.2f, 113), 60f, 5f, new System.Numerics.Vector3(1.45f, -13.35f, 95.6f), new System.Numerics.Vector3(-0.35f, 0, -1), 4, 1, 3, Foe.Corrupt, new Vector3(-0.9f, -13.3f, 103), 3.6f),
+                (1, "map_rust", new Vector3(0.6f, -13.6f, 93), new Vector3(0, -14.2f, 113), 60f, 5f, new System.Numerics.Vector3(1.45f, -13.35f, 95.6f), new System.Numerics.Vector3(-0.35f, 0, -1), 4, 1, 3, Foe.Corrupt, new Vector3(-1.0f, -13.5f, 101), 2.7f),
                 (2, "map_burn", new Vector3(-1, 2.6f, 48), new Vector3(1, 2.6f, 80), 56f, -4f, new System.Numerics.Vector3(0.45f, 3.0f, 51.2f), new System.Numerics.Vector3(-0.5f, -0.1f, -1), 2, 6, 5, Foe.Disc, new Vector3(-2.2f, 2.5f, 54), 1.7f)
             })
             {
@@ -177,10 +214,13 @@ FoeView o = Foes(new[] { (new System.Numerics.Vector3(foeAt.x, foeAt.y, foeAt.z)
     }
 }
 
+/// <summary>A real stage with you standing at its start and only this one enemy.</summary>
+static Enemy Meet(int stage, Foe kind) { Enter(stage, Mode.DiveRun); Click(); Run(4, () => Now.Sim.Countdown <= 0); Now.Sim.Enemies.Clear(); foreach (Ape b in Now.Sim.Apes) if (b != Now.Sim.Me) b.Out = true; for (int i = 0; i < Now.Sim.Taken.Length; i++) if (Now.Sim.Map.Spots[i].Kind == SpotKind.Scrap) Now.Sim.Taken[i] = true; Enemy e = Now.Sim.AddFoe(kind); Now.Sim.Me.Safe = 0; return e; }
+
 /// <summary>Enemies that belong to nobody, standing still for a picture.</summary>
 static FoeView Foes(System.Collections.Generic.IEnumerable<(System.Numerics.Vector3 At, Foe Kind, FoeState State, float Stun)> who, Vector3 eye, float size = 0)
 {
-    var s = new Sim(Now.Sim.Map, Mode.DiveRun, new Mods(), 1, true); foreach (var w in who) s.Enemies.Add(new Enemy { Kind = w.Kind, Pos = w.At, State = w.State, Stun = w.Stun, Size = size > 0 ? size : Sim.SizeOf(w.Kind), Aim = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(eye.x, eye.y, eye.z) - w.At), T = 0.5f });
+    var s = new Sim(Now.Sim.Map, Mode.DiveRun, new Mods(), 1, true); foreach (var w in who) { s.Enemies.Add(new Enemy { Kind = w.Kind, Pos = w.At, State = w.State, Stun = w.Stun, Size = size > 0 ? size : Sim.SizeOf(w.Kind), Aim = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(eye.x, eye.y, eye.z) - w.At), T = 0.5f }); Enemy n = s.Enemies[^1]; if (w.Kind == Foe.Shreddy) { n.Rings = new System.Numerics.Vector3[Sim.WormRings]; for (int i = 0; i < Sim.WormRings; i++) n.Rings[i] = w.At + new System.Numerics.Vector3(0.5f * MathF.Sin(i * 0.3f), -i * 0.25f, i * 0.33f); } }
     var v = new FoeView(); for (int i = 0; i < 60; i++) v.Tick(s, eye, Loop.Field<Fx>("_fx"), 1 / 72f, true); Loop.Field<Fx>("_fx").Clear(); return v;
 }
 

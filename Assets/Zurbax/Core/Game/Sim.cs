@@ -25,7 +25,9 @@ namespace Zurbax.Core
         public readonly List<Shot> Shots = new List<Shot>();
         public readonly List<Ev> Events = new List<Ev>();
         public readonly bool[] Taken;
+        /// <summary>One for every spot on the map, then a few for the ones Bomby throws.</summary>
         public readonly Blast[] Blasts;
+        public const int Thrown = 12;
 
         public double Time;
         /// <summary>Seconds left before Corrupt comes for you. Below zero is overtime.</summary>
@@ -57,12 +59,13 @@ namespace Zurbax.Core
             Route = new Route(World);
             Rng = new Rng(seed);
             Taken = new bool[map.Spots.Count];
-            Blasts = new Blast[map.Spots.Count];
+            Blasts = new Blast[map.Spots.Count + Thrown];
             _crumble = new float[map.Groups + 2];
             var list = new List<int>();
             for (int i = 0; i < map.Shapes.Count; i++) if (map.Shapes[i].Mat == Mat.Crumble) list.Add(i);
             _crumbleOrder = list.ToArray();
-            for (int i = 0; i < Blasts.Length; i++)
+            for (int i = map.Spots.Count; i < Blasts.Length; i++) Blasts[i] = new Blast { HeldBy = -1, Gone = true };
+            for (int i = 0; i < map.Spots.Count; i++)
             {
                 Spot s = map.Spots[i];
                 if (s.Kind == SpotKind.Hoop) _hoop = i;
@@ -128,12 +131,14 @@ namespace Zurbax.Core
             StepPunch(Me, dt);
             for (int i = 1; i < Apes.Count; i++) StepBot(Apes[i], dt, live);
             for (int i = 0; i < Apes.Count; i++) StepBody(Apes[i], dt);
+            StepSenses(dt);
             StepSpots(dt, live);
             StepBlasts(dt);
             StepShots(dt);
             StepGibs(dt);
             StepCrumble(dt);
             if (live) { StepEnemies(dt); StepMode(dt); }
+            StepDark(dt, live);
         }
 
         // ---------------------------------------------------------------- player
@@ -605,7 +610,7 @@ namespace Zurbax.Core
                     Vector3 to = b.Pos + b.Vel * dt;
                     if (World.SphereCast(b.Pos, to, 0.2f, out Hit h)) { b.Pos = h.Center; b.Vel = Vector3.Reflect(b.Vel, h.Normal) * 0.45f; }
                     else b.Pos = to;
-                    for (int e = 0; e < Enemies.Count; e++) if (Enemies[e].Here && (Enemies[e].Pos - b.Pos).Length() < Enemies[e].Size + 0.3f) b.Fuse = 0;
+                    for (int e = 0; e < Enemies.Count; e++) if (e != b.By - 1 && Enemies[e].Here && (Enemies[e].Pos - b.Pos).Length() < Enemies[e].Size + 0.3f) b.Fuse = 0;
                     if (b.Pos.Y < Map.WaterY) { b.Gone = true; continue; }
                 }
                 if (!b.Lit)
@@ -619,24 +624,27 @@ namespace Zurbax.Core
                 if (b.Fuse > 0) continue;
                 b.Gone = true;
                 for (int k = 0; k < 2; k++) if (_grip[k].Kind == Hold.Bomb && _grip[k].Id == i) _grip[k].Kind = Hold.None;
-                Boom(b.Pos);
+                Boom(b.Pos, b.By > 0 ? Cause.Bomby : Cause.Bomb, b.By - 1);
             }
         }
 
-        public void Boom(Vector3 at, Cause cause = Cause.Bomb)
+        /// <summary>How far a bang reaches, in metres.</summary>
+        public const float BoomAt = 2.8f;
+
+        public void Boom(Vector3 at, Cause cause = Cause.Bomb, int by = -1)
         {
             Say(EvKind.Boom, at);
             for (int k = 0; k < Apes.Count; k++)
             {
                 Ape a = Apes[k];
                 Vector3 d = a.Chest - at; float l = d.Length();
-                if (l > 2.8f || !a.Alive) continue;
-                float f = 1f - l / 2.8f * 0.6f;
+                if (l > BoomAt || !a.Alive) continue;
+                float f = 1f - l / BoomAt * 0.6f;
                 Vector3 push = M.Norm(d + M.Up * 0.7f, M.Up) * (11f * f * (Mods.BlastHurt < 1 ? 1.3f : 1f));
                 // Blast jumps are allowed: even a dodged bomb still throws you.
                 if (!Hurt(a, 40f * f * Mods.BlastHurt, cause, push, out bool parried) && !parried && a.Alive) Knock(a, push);
             }
-            for (int e = 0; e < Enemies.Count; e++) if (!Enemies[e].Late && (Enemies[e].Pos - at).Length() < 3f) StunFoe(e);
+            for (int e = 0; e < Enemies.Count; e++) if (e != by && !Enemies[e].Late && (Enemies[e].Pos - at).Length() < 2.4f + Enemies[e].Size) StunFoe(e);
         }
 
         // ---------------------------------------------------------------- body parts

@@ -9,7 +9,7 @@ namespace Zurbax.EditorTools
     {
         private const string Root = "Assets/Zurbax/Resources/";
 
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 6;
 
         private void OnPreprocessTexture()
         {
@@ -23,12 +23,10 @@ namespace Zurbax.EditorTools
             t.wrapModeU = tiles || sky ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; t.wrapModeV = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             // Blood and soak use alpha as a pattern, so their colours must be left alone where alpha is low.
             t.alphaIsTransparency = picture && t.DoesSourceTextureHaveAlpha();
-            t.textureCompression = TextureImporterCompression.CompressedHQ;
-            t.SetPlatformTextureSettings(new TextureImporterPlatformSettings
-            {
-                name = "Android", overridden = true, maxTextureSize = 2048,
-                format = sky || n.StartsWith("map_") ? TextureImporterFormat.ASTC_8x8 : bumps ? TextureImporterFormat.ASTC_5x5 : TextureImporterFormat.ASTC_6x6
-            });
+            // Every pixel of these is meant to be seen, and squeezing them would smear neighbours together. They are tiny, so
+            // they can stay exactly as they were painted.
+            t.textureCompression = TextureImporterCompression.Uncompressed;
+            t.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 2048, format = TextureImporterFormat.RGBA32, textureCompression = TextureImporterCompression.Uncompressed });
         }
 
         private void OnPreprocessAudio()

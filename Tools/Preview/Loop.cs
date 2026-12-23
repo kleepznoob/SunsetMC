@@ -109,11 +109,15 @@ namespace Preview
         /// <summary>Writes everything the camera sees as a list of draws. With a place to look from, the player's eyes stay where they are.</summary>
         public static void Shot(string name, Vector3? from = null, Vector3? to = null, float fov = 0, string hide = "", float roll = 0)
         {
+            // The enemies are flat and face whoever looks, so they have to know who that is.
+            if (from.HasValue && Now != null && Now.Sim.Enemies.Count > 0) { Fx fx = Field<Fx>("_fx"); Field<FoeView>("_foes").Tick(Now.Sim, from.Value, fx, 0, true); }
             Rig rig = Rig; Camera cam = rig.Cam; Vector3 eye = from ?? rig.Eye.position; Quaternion q = from.HasValue ? Quaternion.LookRotation(to.Value - from.Value) : rig.Eye.rotation; if (fov <= 0) fov = cam.fieldOfView; if (roll != 0) q *= Quaternion.Euler(0, 0, roll);
             using var bin = new BinaryWriter(File.Create(Path.Combine(Out, name + ".bin"))); var js = new StringBuilder(); var inv = System.Globalization.CultureInfo.InvariantCulture;
             string N(float f) => f.ToString("R", inv); string V(Vector3 v) => N(v.x) + "," + N(v.y) + "," + N(v.z);
             js.Append("{\"clear\":" + (Only != null ? "true" : "false") + ",\"eye\":[" + V(eye) + "],\"rot\":[" + N(q.x) + "," + N(q.y) + "," + N(q.z) + "," + N(q.w) + "],\"fov\":" + N(fov) + ",\"near\":" + N(cam.nearClipPlane) + ",\"far\":" + N(cam.farClipPlane) + ",\"time\":" + N(Time.time) + ",\"back\":[" + N(cam.backgroundColor.r) + "," + N(cam.backgroundColor.g) + "," + N(cam.backgroundColor.b) + "],\"fog\":[");
-            Shader.Globals.TryGetValue("_RipFogColor", out Vector4 fc); Shader.Globals.TryGetValue("_RipFogRange", out Vector4 fr); js.Append(N(fc.x) + "," + N(fc.y) + "," + N(fc.z) + "," + N(fr.x) + "," + N(fr.y) + "],\"draws\":[");
+            Shader.Globals.TryGetValue("_RipFogColor", out Vector4 fc); Shader.Globals.TryGetValue("_RipFogRange", out Vector4 fr); js.Append(N(fc.x) + "," + N(fc.y) + "," + N(fc.z) + "," + N(fr.x) + "," + N(fr.y) + "]");
+            foreach (string g in new[] { "Dark", "Torch", "TorchWay", "Fire" }) { Shader.Globals.TryGetValue("_Rip" + g, out Vector4 x); js.Append(",\"" + g + "\":[" + N(x.x) + "," + N(x.y) + "," + N(x.z) + "," + N(x.w) + "]"); }
+            js.Append(",\"draws\":[");
 
             Quaternion back = new Quaternion(-q.x, -q.y, -q.z, q.w); float ty = Mathf.Sin(fov * 0.5f * Mathf.Deg2Rad) / Mathf.Cos(fov * 0.5f * Mathf.Deg2Rad), tx = ty * 1.78f;
             bool Seen(Bounds b, Matrix4x4 m)

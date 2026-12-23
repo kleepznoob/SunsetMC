@@ -191,7 +191,7 @@ namespace Zurbax.Core
                         float k = r * (1 + lump * (MeshData.Hash(d * 3 + s.Pos) * 2 - 1));
                         if (pass == 0)
                         {
-                            float lit = M.Lerp(0.66f, 1f, M.Clamp01(d.Y * 0.62f + 0.55f)), side = Math.Abs((x / (float)seg * 4) % 2 - 1), up = Math.Abs(y / (float)rings * 2 - 1);
+                            float lit = M.Lerp(s.Mat == Mat.White ? 0.88f : 0.66f, 1f, M.Clamp01(d.Y * 0.62f + 0.55f)), side = Math.Abs((x / (float)seg * 4) % 2 - 1), up = Math.Abs(y / (float)rings * 2 - 1);
                             o.Vert(P(d * k), new Vector3(lit, lit, M.Lerp(lit, 1, 0.12f)), Cell(s.Mat, true, side, up));
                         }
                         else o.Vert(P(d * (k + line * (0.7f + 0.6f * MeshData.Hash(d)))), Vector3.Zero, Cell(Mat.Ink, true, 0.5f, 0.5f));

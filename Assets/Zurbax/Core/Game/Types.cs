@@ -4,7 +4,7 @@ namespace Zurbax.Core
 {
     public enum Mode : byte { DiveRun, LastLap, Hunt, Daily }
     public enum ApeClass : byte { Diver, Rusher, Floater }
-    public enum Cause : byte { None, Water, Thorn, Bomb, Cubey, Disc, Shreddy, Marsh, Bomby, Corrupt, TimeUp, Beast, Collapse, Bleed, Cut, Cheat }
+    public enum Cause : byte { None, Water, Thorn, Bomb, Cubey, Disc, Shreddy, Marsh, Bomby, Corrupt, TimeUp, Beast, Collapse, Bleed, Cut, Cheat, Toasty, Lootie, Magno, Ticky, Bulby, Boxy }
     /// <summary>Everything that can end up on the floor. Junk is a scrap of enemy; what follows it is what was inside an ape.</summary>
     public enum Part : byte { Head, Chest, Hips, ArmL, ArmR, Junk, Heart, Guts, Meat, Bone, Eye, Brain }
 
@@ -14,7 +14,9 @@ namespace Zurbax.Core
         Fuse, Boom, Aim, Goo, Splat, Shove, FoeStun, FoeRip, FoeJoin, TimeUp, WormUp, Grabbed, Freed,
         Respawn, Finish, Crumble, Regrow, Grab, Throw, Recycle, Splash, Volt, Go, Count, Collapse, Cut,
         Press, Vote, Buy, Deny, Quest, LevelUp, Unlock, Denied,
-        Foul, Gong, GongsDone, Dunk, Miss, Clap
+        Foul, Gong, GongsDone, Dunk, Miss, Clap,
+        Toss, Dig, Roll, LightsOut, TorchOn, LightsOn,
+        Pop, Eat, Crumbs, Steal, Pull, Alarm, Rewind, Flash, Scrape
     }
 
     /// <summary>Something that happened this step, for sound, particles and rumble.</summary>
@@ -61,9 +63,11 @@ namespace Zurbax.Core
         public float Thrown;
     }
 
-    public struct Shot { public Vector3 Pos, Vel; public float Life; public bool Dead; }
+    /// <summary>Marsh's goo, or a slice of toast.</summary>
+    public struct Shot { public Vector3 Pos, Vel; public float Life; public bool Dead, Toast; }
 
-    public struct Blast { public Vector3 Pos; public float Fuse; public bool Lit, Gone; public int HeldBy; public Vector3 Vel; public bool Loose; }
+    /// <summary>A bomb. By is the enemy that threw it plus one, so it does not hit itself, until you pick the bomb up.</summary>
+    public struct Blast { public Vector3 Pos; public float Fuse; public bool Lit, Gone; public int HeldBy, By; public Vector3 Vel; public bool Loose; }
 
     /// <summary>Upgrades and curses boiled down to numbers.</summary>
     public sealed class Mods
