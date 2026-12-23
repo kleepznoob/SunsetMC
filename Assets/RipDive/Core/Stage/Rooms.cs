@@ -76,7 +76,7 @@ namespace RipDive.Core
             Shell(b, -7, 7, -6, 7, 4.4f, 2.9f, 1.5f, Mat.Wood, Mat.Red);
             map.Spawn = new Vector3(0, 0, -2.2f); map.SpawnYaw = 0;
             b.Box(0, 1.6f, 6.93f, 8.2f, 3.0f, 0.14f, Mat.Dark, ShapeFlags.Decor);
-            b.Box(-6.93f, 1.6f, 0.2f, 0.14f, 3.0f, 8.0f, Mat.Dark, ShapeFlags.Decor); b.Box(6.93f, 1.6f, 0.2f, 0.14f, 3.0f, 6.4f, Mat.Ink, ShapeFlags.Decor);
+            b.Box(-6.93f, 1.6f, 0.2f, 0.14f, 3.0f, 8.0f, Mat.Dark, ShapeFlags.Decor); b.Box(6.93f, 1.6f, 0.2f, 0.14f, 3.0f, 6.4f, Mat.Dark, ShapeFlags.Decor);
             // The counter, with junk stacked on both ends.
             b.Box(0, 0.55f, -5.0f, 6.0f, 1.1f, 1.0f, Mat.Wood); b.Box(0, 1.14f, -5.0f, 6.3f, 0.1f, 1.3f, Mat.Accent); b.Crate(-2.4f, 1.19f, -5.0f, 0.6f, 14); b.Cyl(2.3f, 1.5f, -5.0f, 0.22f, 0.6f, Mat.Yellow);
             b.Crate(-6.1f, 0, -5.1f, 1.3f, 8); b.Crate(-6.0f, 1.3f, -5.2f, 0.9f, 30); b.Cyl(6.2f, 0.62f, -5.2f, 0.45f, 1.24f, Mat.Pipe); b.Cyl(5.2f, 0.62f, -5.4f, 0.45f, 1.24f, Mat.Red);

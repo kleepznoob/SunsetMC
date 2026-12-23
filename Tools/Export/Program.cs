@@ -122,7 +122,7 @@ static class Program
                 pieces = pieces.Select(p => new { g = p.Group, m = p.Mover, mesh = Pack(p.Mesh) }),
                 path = m.Path.Select(V), apes,
                 spots = m.Spots.Select(s => new { k = s.Kind.ToString(), p = V(s.Pos), d = V(s.Dir), s = s.Size, v = s.Variant }),
-                pads = pads.Select(p => new { p.Id, Kind = p.Kind.ToString(), pos = V(p.Pos), p.Yaw, p.W, p.H, p.Title, p.Body, p.Foot, p.Image, p.Tint, p.On, p.Off, dots = p.Dots })
+                pads = pads.Select(p => { PadFace f = PadSkin.Draw(p); return new { p.Id, pos = V(p.Pos), p.Yaw, mesh = Pack(f.Mesh), img = f.Image, at = new[] { f.ImageAt.X, f.ImageAt.Y, f.ImageSize.X, f.ImageSize.Y }, uv = new[] { f.UvMin.X, f.UvMin.Y, f.UvMax.X, f.UvMax.Y }, light = f.ImageLight, text = f.Texts.Select(t => new { t.Text, x = t.At.X, y = t.At.Y, w = t.Box.X, h = t.Box.Y, t.Size, t.Color, t.Align, t.Fat }) }; })
             });
         }
         foreach (var k in Parts()) Console.WriteLine($"{k.Key}: fur {k.Value.Fur.Tris.Count / 3}, rest {k.Value.Rest.Tris.Count / 3} triangles");

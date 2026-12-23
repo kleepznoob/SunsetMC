@@ -162,7 +162,7 @@ namespace RipDive.Core
         private static void Ball(MeshData o, Shape s, Func<Vector3, Vector3> P, float line)
         {
             // Leaves and clouds are lumpy balls rather than perfect ones.
-            float r = s.Half.X; int seg = r > 3 ? 18 : 14, rings = seg / 2;
+            float r = s.Half.X; int seg = r > 3 ? 20 : 16, rings = seg / 2;
             float lump = s.Mat == Mat.Leaf ? 0.07f : s.Mat == Mat.White ? 0.03f : 0f;
             for (int pass = 0; pass < (line > 0 ? 2 : 1); pass++)
             {

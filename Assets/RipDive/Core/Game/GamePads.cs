@@ -139,7 +139,7 @@ namespace RipDive.Core
 
             Pad lv = Find("levels");
             lv.Title = "BUY LEVELS";
-            lv.Body = "LEVEL " + Me.Level + (Me.Level >= Profile.MaxLevel ? " (MAX)" : "     " + Me.Xp + " / " + Profile.CostOf(Me.Level) + " XP") + "\n" + Me.Scrap + " SCRAP IN THE BANK   (1 SCRAP = 1 XP)";
+            lv.Body = "LEVEL " + Me.Level + (Me.Level >= Profile.MaxLevel ? " (MAX)" : "     " + Me.Xp + " / " + Profile.CostOf(Me.Level) + " XP") + "\n" + Me.Scrap + " SCRAP BANKED   (1 SCRAP = 1 XP)";
             lv.Foot = "NEXT  " + Looks.NextUnlock(Me.Level);
             Find("buy100").Off = Me.Scrap < 1 || Me.ToNext == 0; Find("buynext").Off = Me.Scrap < Me.ToNext || Me.ToNext == 0; Find("buyall").Off = Me.Scrap < 1 || Me.ToNext == 0;
             Find("buynext").Body = Me.ToNext > 0 ? Me.ToNext + " SCRAP" : "";
