@@ -5,6 +5,7 @@ import numpy as np
 SR = 48000; ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'); AUDIO = os.path.join(ROOT, 'Assets/Zurbax/Resources/Audio'); FONT = os.path.join(ROOT, 'Assets/Zurbax/Resources/Fonts/PatrickHandSC.ttf'); have = {}
 folder, out, clips = sys.argv[1], sys.argv[2], sys.argv[3:]
 def sound(n):
+    n = os.path.splitext(os.path.basename(n))[0]
     if n not in have: have[n] = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{AUDIO}/{n}.ogg', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, 'f4').astype(float)
     return have[n]
 def run(*a): subprocess.run(['ffmpeg', '-y', '-v', 'error', *a], check=True)
