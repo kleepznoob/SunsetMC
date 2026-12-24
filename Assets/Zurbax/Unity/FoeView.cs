@@ -44,8 +44,24 @@ namespace Zurbax.View
                 Vector3 at = Art.V(b.Pos); _art.Bomb(b, i); if (Random.value < 0.5f) fx.Spark(at + Vector3.up * 0.26f); if (b.Fuse > 0 && b.Fuse < 0.9f) fx.Ring(at, (eye - at).normalized, Sim.BoomAt * (1 - b.Fuse / 0.9f), new Color(1, 0.25f, 0.15f, 1));
             }
             for (int i = 0; i < sim.Shots.Count; i++) _art.Shot(sim.Shots[i], i);
+            if (Mirror.HasValue && sim.Me.Monster >= 0) _art.Self((Foe)sim.Me.Monster, Art.N(Mirror.Value + Vector3.down * 0.15f));
+            if (sim.Reached > 0) Reach(Art.V(sim.Me.RightArm ? sim.Me.HandR : sim.Me.HandL), Art.V(sim.Apes[sim.Reached].Chest), t, fx);
             // Filling a mesh forgets its box, and without one it is only drawn when you look at the middle of the map.
             Art.Fill(_ink, _art.Ink, false, false); _ink.bounds = Everywhere; Art.Fill(_fire, _art.Fire, false, false); _fire.bounds = Everywhere;
+        }
+
+        /// <summary>Where the monster you play stands behind the glass, when there is a mirror to see it in.</summary>
+        public Vector3? Mirror;
+
+        /// <summary>Corrupt's arm, a good deal longer than it should be.</summary>
+        private static void Reach(Vector3 from, Vector3 to, float t, Fx fx)
+        {
+            Vector3 way = to - from, side = Vector3.Cross(way.normalized, Vector3.up), last = from; float len = way.magnitude; const int n = 9;
+            for (int i = 1; i <= n; i++)
+            {
+                float f = i / (float)n, bend = Mathf.Sin(f * Mathf.PI) * Mathf.Min(0.5f, len * 0.08f); Vector3 p = from + way * f + side * (bend * Mathf.Sin(t * 9 + f * 7)) + Vector3.up * (bend * Mathf.Cos(t * 7 + f * 5));
+                fx.Line(last, p, 0.17f, Color.black); fx.Line(last, p, 0.11f, Art.Rgb(Looks.MonsterColor[(int)Foe.Corrupt])); last = p;
+            }
         }
 
         /// <summary>Stars when it is dazed, a sign and an aim line before it strikes, and what drips, burns and sparks.</summary>

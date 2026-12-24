@@ -13,6 +13,8 @@ namespace Zurbax.Core
         public bool IsBot, IsBeast;
         /// <summary>A stuffed practice ape. Stands still and grows its arms back.</summary>
         public bool IsDummy;
+        /// <summary>Which enemy this ape is playing, or -1 for a plain ape.</summary>
+        public int Monster = -1;
         /// <summary>Held still by the owner menu.</summary>
         public bool Frozen;
 
@@ -61,7 +63,10 @@ namespace Zurbax.Core
         internal Vector3 HopFrom, FallVel;
         internal float Leap, HopT = 1, HopTime = 0.5f, Wait, Speed = 5, Clumsy, Cool, HoldTime;
         internal bool Falling;
-        internal int Prey = -1, Goal = -1;
+        internal int Prey = -1, Goal = -1, Job = -1;
+        /// <summary>How long it still runs from a monster it has seen, and how far along its new arm is.</summary>
+        internal float Fear, Patch;
+        internal bool Tired;
         internal bool Rested;
         internal Vector3? FaceNext;
         internal Vector3 HopTo;

@@ -1,7 +1,7 @@
 # Where the sound effects come from
 
 All of these are CC0: free for anything, selling included, with no credit needed. Shortened and mixed for the game.
-The four songs and heart, wind, magnet, whistle, fire are made by `sound.py`.
+The five songs and heart, wind, magnet, whistle, fire are made by `sound.py`.
 
 | Sound | Made from | Source |
 |---|---|---|

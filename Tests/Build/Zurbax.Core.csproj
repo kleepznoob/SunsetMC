@@ -5,11 +5,13 @@
     <LangVersion>9.0</LangVersion>
     <AssemblyName>Zurbax.Core</AssemblyName>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Nullable>annotations</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/Zurbax/Core/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Zurbax.Tests" />
   </ItemGroup>
 </Project>

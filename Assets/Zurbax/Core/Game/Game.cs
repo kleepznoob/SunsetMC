@@ -127,7 +127,7 @@ namespace Zurbax.Core
         private void GoStage(int stage)
         {
             Stage = stage; Round++;
-            MapDef map = Stages.Build(Themes.All[stage].Id);
+            MapDef map = Mode == Mode.Monster ? Arenas.Build(Themes.All[stage].Id) : Stages.Build(Themes.All[stage].Id);
             bool run = Mode == Mode.DiveRun;
             Mods mods = Shop.Build(Upgrades, Curses);
             uint seed = _rng.Next();
@@ -153,6 +153,10 @@ namespace Zurbax.Core
                     // Whoever is the beast waits at the gate while everyone else gets away.
                     s.Apes[beast].IsBeast = true; s.Apes[beast].LateStart = 5f;
                     Say(beast == 0 ? "YOU ARE THE BEAST. GRAB A LIMB AND PULL." : s.Apes[beast].Name + " IS THE BEAST. RUN.", 6f);
+                    break;
+                case Mode.Monster:
+                    FillBots(s, Sim.Prey); s.Countdown = 3.5f; s.StartMonster((Foe)Me.Monster);
+                    Say("YOU ARE " + Sim.FoeNames[Me.Monster] + ". GET ALL " + Sim.Prey + ".\n" + Looks.PowerText[Me.Monster], 9f);
                     break;
                 default:
                     if (run) FillBots(s, 3);
@@ -362,6 +366,13 @@ namespace Zurbax.Core
                     _lastRun = (Sim.Won ? "You won LAST LAP." : "LAST LAP: finished " + place + ".") + "\n+" + won + " scrap.";
                     Say(Sim.Won ? "YOU ARE THE LAST APE STANDING" : "CUT. PLACE " + place, 4f);
                     break;
+                case Mode.Monster:
+                    int got = Sim.Kills * 25 + (Sim.Won ? 100 + (int)Math.Max(0, Sim.Timer) : 0);
+                    if (Sim.Won) Me.MonsterWins++;
+                    Me.AddScrap(got + kept);
+                    _lastRun = Sim.FoeNames[me.Monster] + " got " + Sim.Kills + " of " + Sim.Prey + ".\n" + (Sim.Won ? "Nobody left." : "Time ran out.") + "\n+" + (got + kept) + " scrap.";
+                    Say(Sim.Won ? "NOBODY LEFT   +" + got + " SCRAP" : (Sim.Prey - Sim.Kills) + " GOT AWAY   +" + got + " SCRAP", 4f);
+                    break;
                 default:
                     int earn = me.IsBeast ? me.Rips * 45 + (Sim.Won ? 80 : 0) : Sim.Won ? 180 : 40;
                     if (Sim.Won) Me.HuntWins++;
@@ -417,6 +428,8 @@ namespace Zurbax.Core
                 case EvKind.FoeRip: if (me) { Bump(Stat.FoeRips, 1); if (!Helped) Me.Rips++; } break;
                 case EvKind.Dunk: Dunked(e); break;
                 case EvKind.Miss: DunkRun = 0; break;
+                case EvKind.Fixed: int broken = 0; foreach (Machine m in Sim.Machines) if (!m.Fixed) broken++; Say("THEY FIXED A MACHINE. " + (int)Sim.FixCut + " SECONDS LESS.\n" + (broken > 0 ? broken + " STILL BROKEN" : "THAT WAS THE LAST ONE"), 3f); break;
+                case EvKind.LastApe: Say(Sim.Apes[e.Ape].Name + " IS THE LAST ONE. " + (int)Sim.LastTime + " SECONDS.", 4f); break;
                 case EvKind.Clap: Bump(Stat.HighFives, 1); break;
                 case EvKind.Ring: Bump(Stat.Rings, 1); break;
                 case EvKind.Hurt: if (me && e.Arg == (int)Cause.Bomb && Sim.Me.Alive) Bump(Stat.Bombs, 1); break;

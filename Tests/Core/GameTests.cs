@@ -608,7 +608,7 @@ public class GameTests
     }
 
     [Theory]
-    [InlineData(Mode.DiveRun)] [InlineData(Mode.LastLap)] [InlineData(Mode.Hunt)] [InlineData(Mode.Daily)]
+    [InlineData(Mode.DiveRun)] [InlineData(Mode.LastLap)] [InlineData(Mode.Hunt)] [InlineData(Mode.Daily)] [InlineData(Mode.Monster)]
     public void Ten_minutes_of_flailing_never_breaks_anything(Mode mode)
     {
         Game g = New(Rich(5000, 12), 21); var r = new Random(4);

@@ -38,6 +38,8 @@ namespace Zurbax.Core
         /// <summary>The stop to go to next, or -1 when there is no way.</summary>
         public int Toward(int from, int to) => _next[from, to];
         public bool IsLeap(int from, int to) => _leap[from, to];
+        /// <summary>How far it is on foot. A jump counts for a bit more.</summary>
+        public float Cost(int from, int to) => _cost[from, to];
         public bool Joined(int from, int to) => _cost[from, to] < 1e9f;
 
         /// <summary>True when the way is clear at chest and knee height and there is floor all along it.</summary>

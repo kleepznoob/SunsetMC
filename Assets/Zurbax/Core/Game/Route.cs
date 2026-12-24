@@ -75,7 +75,7 @@ namespace Zurbax.Core
                 float t = k / (n + 1f);
                 Vector3 p = Vector3.Lerp(a.Pos, b.Pos, t);
                 if (!_world.SphereCast(p + M.Up * 1.0f, p + M.Down * 1.4f, 0.12f, out Hit h) || h.Normal.Y < 0.7f || h.T < 0.02f) continue;
-                if (Math.Abs(h.Center.Y - 0.12f - p.Y) > 0.6f || !Wide(h.Center)) continue;
+                if (Math.Abs(h.Center.Y - 0.12f - p.Y) > 0.6f || !Wide(h.Center) || _world.Nearest(h.Center + M.Up * 0.5f, 0.1f, out _) < 0) continue;
                 Stops.Add(new Stop { Pos = h.Center + M.Down * 0.12f, Rides = -1, Ring = -1, Chunk = a.Chunk, Along = M.Lerp(a.Along, b.Along, t) });
             }
         }

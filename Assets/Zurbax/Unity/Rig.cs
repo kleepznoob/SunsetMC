@@ -35,6 +35,7 @@ namespace Zurbax.View
         private readonly List<XRInputSubsystem> _inputs = new List<XRInputSubsystem>();
         private readonly ArmDriver _arms = new ArmDriver();
         private Autopilot _pilot;
+        private Hunter _hunter;
         private ApeMotor _motor;
         private Vector3 _usedHead, _head, _lastHead;
         private Quaternion _headTurn = Quaternion.identity;
@@ -166,12 +167,12 @@ namespace Zurbax.View
             if (k.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             Leaving = k.backspaceKey.isPressed ? Leaving + dt : 0;
             bool locked = Cursor.lockState == CursorLockMode.Locked, click = m.leftButton.wasPressedThisFrame;
-            if (_pilotRoom != game.RoomNumber) { _pilotRoom = game.RoomNumber; _pilot = new Autopilot(); _yaw = M.YawOf(M.Flat(me.Look)); _pitch = 0; }
+            if (_pilotRoom != game.RoomNumber) { _pilotRoom = game.RoomNumber; _pilot = new Autopilot(); _hunter = new Hunter(); _yaw = M.YawOf(M.Flat(me.Look)); _pitch = 0; }
 
             if (Demo && game.Phase == Phase.Stage)
             {
-                PlayerInput auto = _pilot.Step(game.Sim, dt);
-                N3 go = M.Flat(me.Vel).LengthSquared() > 1 ? me.Vel : me.Look;
+                bool monster = game.Mode == Mode.Monster; PlayerInput auto = monster ? _hunter.Step(game.Sim, dt) : _pilot.Step(game.Sim, dt);
+                N3 go = monster ? auto.Pose.Look : M.Flat(me.Vel).LengthSquared() > 1 ? me.Vel : me.Look;
                 _yaw = Mathf.LerpAngle(_yaw, M.YawOf(M.Flat(go)), dt * 3f); _pitch = Mathf.Lerp(_pitch, 8f, dt * 2f);
                 return auto;
             }

@@ -6,7 +6,7 @@ namespace Zurbax.Core
 {
     public enum SpotKind : byte
     {
-        Scrap, ScrapBag, Beacon, Bomb, Thorn, BoostRing, VoltTile, Exit, Dummy, Recycler, Prop, Hoop, Bin
+        Scrap, ScrapBag, Beacon, Bomb, Thorn, BoostRing, VoltTile, Exit, Dummy, Recycler, Prop, Hoop, Bin, Machine
     }
 
     /// <summary>Something placed in a map that is not a solid block.</summary>

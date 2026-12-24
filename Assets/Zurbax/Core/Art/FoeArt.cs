@@ -153,9 +153,19 @@ namespace Zurbax.Core
             Put(Ink, at, b.Fuse < 0.8f || (int)(_t * 8) % 3 == 0 ? Cut.MiniHot : Cut.Mini, 0, Fuse, 1, 1);
         }
 
-        /// <summary>What is in the air: a slice of toast, or goo.</summary>
+        private readonly Enemy _self = new Enemy();
+        /// <summary>The monster you play, as the mirror shows it. Of the worm there is only room for the head.</summary>
+        public void Self(Foe kind, Vector3 at)
+        {
+            if (kind == Foe.Shreddy) { Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(77), 1, 1, 0); return; }
+            _self.Kind = kind; _self.Pos = at; _self.Size = Sim.SizeOf(kind) * 0.8f; Draw(_self, 77);
+        }
+
+        /// <summary>What is in the air: a slice of toast, goo, and what you throw when you are the monster.</summary>
         public void Shot(in Shot s, int id)
         {
+            if (s.Mine == 1) { Whole(Facing(s.Pos, 1.05f, _t * 11 * (id % 2 * 2 - 1) + id), Cut.CubeyMad + Again(id), 1, 1, 0); return; }
+            if (s.Mine == 2) { Whole(Facing(s.Pos, 0.95f, _t * 22), Cut.DiscMad + Again(id), 1, 1, 0); return; }
             if (s.Toast) { Put(Ink, Facing(s.Pos, 0.56f, _t * 6 * (id % 2 * 2 - 1) + id), Cut.Toast, 0, 0, 1, 1); return; }
             Board b = Facing(s.Pos, 0.5f, _t * 5 + id); float w = 1 + 0.2f * M.Sin(_t * 30 + id); Put(Ink, b, Cut.Goo + Again(id), 0, 0, w, 2 - w);
         }

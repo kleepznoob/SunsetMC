@@ -152,6 +152,8 @@ namespace Zurbax.Core
             if (a.Rush > 0) { t.MaxPush *= 1.3f; t.MaxFlow *= 1.35f; t.PushMul *= 1.15f; }
             if (a.Float > 0) { t.Gravity *= 0.3f; t.AirSteer *= 2f; }
             if (a.Sticky > 0) { t.MaxPush *= 0.68f; t.MaxFlow *= 0.6f; }
+            // Seeing stars.
+            if (a == Me && a.Stun > 0) { t.MaxPush *= 0.45f; t.MaxFlow *= 0.4f; }
             OwnerTuning(a, ref t);
             return t;
         }
@@ -161,7 +163,7 @@ namespace Zurbax.Core
             ApeMotor m = a.Motor;
             m.Tuning = TuningFor(a);
             m.LeftOn = a.LeftArm; m.RightOn = a.RightArm;
-            m.Frozen = !a.Alive || a.Finished || a.Out || (!live && !Safe) || a.LateStart > 0;
+            m.Frozen = !a.Alive || a.Finished || a.Out || (!live && !Safe) || a.LateStart > 0 || Digging > 0;
 
             ApeInput pose = RealPose = input.Pose;
             bool super = input.Super && a.Stamina >= SuperCost;
@@ -196,6 +198,7 @@ namespace Zurbax.Core
         public bool UseAbility(Ape a, Vector3 aim)
         {
             if (!a.Alive || a.Finished) return false;
+            if (a.IsBeast && a.Monster >= 0) return UsePower(a, aim);
             // Pressing again mid-dive reopens the parry window, so you can time it exactly.
             if (a.Motor != null && a.Motor.Diving > 0 && a.ParryWait <= 0)
             {
@@ -371,6 +374,7 @@ namespace Zurbax.Core
 
             if (a.IsDummy) a.Respawn = 4f;
             if (Mode == Mode.Hunt && !Safe) a.Out = true;
+            if (Mode == Mode.Monster) { a.Out = true; Kills++; Timer += KillGain; }
             if (cause == Cause.Cut || (Mode == Mode.LastLap && (cause == Cause.Collapse || cause == Cause.TimeUp))) a.Out = true;
             if (a == Me && !Safe && (Mode == Mode.DiveRun || Mode == Mode.Daily))
             {
@@ -614,6 +618,7 @@ namespace Zurbax.Core
                     if (World.SphereCast(b.Pos, to, 0.2f, out Hit h)) { b.Pos = h.Center; b.Vel = Vector3.Reflect(b.Vel, h.Normal) * 0.45f; }
                     else b.Pos = to;
                     for (int e = 0; e < Enemies.Count; e++) if (e != b.By - 1 && Enemies[e].Here && (Enemies[e].Pos - b.Pos).Length() < Enemies[e].Size + 0.3f) b.Fuse = 0;
+                    if (Mode == Mode.Monster) for (int k = 1; k < Apes.Count; k++) if (Apes[k].Alive && (Apes[k].Chest - b.Pos).Length() < 0.8f) b.Fuse = 0;
                     if (b.Pos.Y < Map.WaterY) { b.Gone = true; continue; }
                 }
                 if (!b.Lit)
@@ -646,6 +651,7 @@ namespace Zurbax.Core
                 Vector3 push = M.Norm(d + M.Up * 0.7f, M.Up) * (11f * f * (Mods.BlastHurt < 1 ? 1.3f : 1f));
                 // Blast jumps are allowed: even a dodged bomb still throws you.
                 if (!Hurt(a, 40f * f * Mods.BlastHurt, cause, push, out bool parried) && !parried && a.Alive) Knock(a, push);
+                if (Mode == Mode.Monster && a != Me && a.Alive && !parried) a.Stun = Math.Max(a.Stun, 1.3f);
             }
             for (int e = 0; e < Enemies.Count; e++) if (e != by && !Enemies[e].Late && (Enemies[e].Pos - at).Length() < 2.4f + Enemies[e].Size) StunFoe(e);
         }

@@ -80,6 +80,7 @@ namespace Zurbax.View
                 if (g.Mode == Mode.DiveRun) line = "STAGE " + g.Round + "   SPARES " + s.Spares;
                 else if (g.Mode == Mode.Hunt) line = me.IsBeast ? "CATCH THEM" : "REACH THE HATCH";
                 else if (g.Mode == Mode.Daily) line = "DAILY DIVE";
+                else if (g.Mode == Mode.Monster) line = s.Alive + " LEFT     " + Looks.PowerNames[Mathf.Max(0, me.Monster)] + (s.PowerIn > 0 ? " IN " + Mathf.CeilToInt(s.PowerIn) : " READY");
             }
             else if (g.VoteClock > 0 && !Reading(g, eye)) { clock = Mathf.CeilToInt(g.VoteClock).ToString(); line = g.Phase == Phase.Shop ? "SHOP CLOSES" : "VOTE CLOSES"; }
             _timer.Set(clock, 0.13f, color, true, true, 2f); _line.Set(line, 0.05f, 0xFFFFFF, true, true, 2f);
@@ -107,7 +108,7 @@ namespace Zurbax.View
             _scrap.Set((stage || g.Phase == Phase.Shop ? s.Scrap : g.Me.Scrap) + " SCRAP", 0.024f, 0xFFC21A, true, true, 0.4f);
 
             // What covers the eyes.
-            _hurt = Mathf.Max(0, _hurt - dt * 2.2f); float red = _hurt * 0.45f, dark = Mathf.Clamp01(g.Fade);
+            _hurt = Mathf.Max(0, _hurt - dt * 2.2f); float red = _hurt * 0.45f, dark = Mathf.Clamp01(Mathf.Max(g.Fade, s.Digging > 0 ? 0.97f : 0));
             // Bulby's flash: white at once, then slowly the world again.
             float white = 0.97f * Mathf.SmoothStep(0, 1, s.Blind / 1.7f); if (white > dark && white > red) { dark = red = 0; } else white = 0;
             _black.transform.position = eye.position; _blackMat.color = white > 0 ? new Color(1, 0.98f, 0.92f, white) : dark > red ? new Color(0, 0, 0, dark) : new Color(0.55f, 0, 0.02f, red); Show(_black, white > 0.004f || dark > 0.004f || red > 0.004f);

@@ -21,7 +21,7 @@ namespace Zurbax.Core
     public static class Servers
     {
         public const int Max = 8, Pages = 4, CodeMax = 8, CodeMin = 3;
-        public static readonly string[] ModeNames = { "DIVE RUN", "LAST LAP", "HUNT", "DAILY" };
+        public static readonly string[] ModeNames = { "DIVE RUN", "LAST LAP", "HUNT", "DAILY", "MONSTER" };
         private static readonly string[] Regions = { "US EAST", "US WEST", "EUROPE", "BRAZIL", "ASIA" };
         private static readonly int[] Pings = { 34, 71, 96, 128, 164 };
 
@@ -33,7 +33,7 @@ namespace Zurbax.Core
             {
                 int r = rng.Int(Regions.Length), n = 1000 + rng.Int(9000), b = rng.Int(Max), wave = rng.Int(1000);
                 int players = M.Clamp(1 + b + (int)Math.Round(1.6 * Math.Sin(time * 0.05 + wave)), 1, Max);
-                string name = Regions[r] + " " + n; got.Add(new ServerInfo { Name = name, Code = CodeOf(name), Mode = (Mode)(i % 3), Players = players, Max = Max, Ping = Pings[r] + (int)(5 * Math.Sin(time * 0.6 + wave)) });
+                string name = Regions[r] + " " + n; got.Add(new ServerInfo { Name = name, Code = CodeOf(name), Mode = i == 4 ? Mode.Monster : (Mode)(i % 3), Players = players, Max = Max, Ping = Pings[r] + (int)(5 * Math.Sin(time * 0.6 + wave)) });
             }
             return got;
         }

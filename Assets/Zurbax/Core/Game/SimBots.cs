@@ -50,6 +50,7 @@ namespace Zurbax.Core
             if (!a.Alive || a.Finished || a.Out) return;
             if (a.Frozen) { a.Vel = Vector3.Zero; return; }
             if (Safe) { Loiter(a, dt); a.Vel = (a.Head - before) / dt; return; }
+            if (Mode == Mode.Monster) { StepPrey(a, dt, live); a.Vel = (a.Head - before) / dt; return; }
             if (!live || a.LateStart > 0) { Pose(a, StopFor(a, a.Stop), StopFor(a, a.Stop), 1, 0); return; }
 
             if (a.Falling)
@@ -207,7 +208,7 @@ namespace Zurbax.Core
             for (int i = Apes.Count - 1; i >= 0; i--)
             {
                 Ape o = Apes[i];
-                if (o == a || !o.Alive || o.IsBot && o.Id > a.Id || Math.Abs(o.Head.Y - a.Head.Y) > 1.6f) continue;
+                if (o == a || !o.Alive || o.IsBeast || o.IsBot && o.Id > a.Id || Math.Abs(o.Head.Y - a.Head.Y) > 1.6f) continue;
                 Vector3 d = M.Flat(a.Head - o.Head); float len = d.Length(), room = o.IsBot ? Room * 0.7f : Room;
                 if (len >= room) continue;
                 Vector3 dir = len > 0.05f ? d / len : M.Rotate(Quaternion.CreateFromAxisAngle(M.Up, a.Id * 2.1f), M.Forward), step = dir * Math.Min(room - len, dt * 4f);

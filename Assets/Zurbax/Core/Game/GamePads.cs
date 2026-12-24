@@ -35,14 +35,17 @@ namespace Zurbax.Core
 
             string[] text =
             {
-                "Beat the clock to the shop. Buy upgrades, take a curse, go again.",
-                "3 laps, 6 apes. The slowest get cut and the track falls apart.",
+                "Beat the clock to the shop. Upgrade. Go again.",
+                "3 laps, 6 apes. The slowest get cut.",
                 "One ape is the beast. Grab a limb and pull.",
-                "Same 3 stages and curses for everyone today. One clock."
+                "Same 3 stages for everyone today. One clock.",
+                "You are the monster. Get every ape in time."
             };
             Wall g = Rooms.Games, s = Rooms.ServersWall, q = Rooms.QuestWall, l = Rooms.LevelWall, w = Rooms.Wardrobe;
             On(g, "games", PadKind.Board, 0, 2.83f, 7.0f, 0.42f, "WHAT ARE WE PLAYING", "", "", 0xFFFFFF, false, 0);
-            for (int i = 0; i < 4; i++) On(g, "mode" + i, PadKind.Card, -2.64f + i * 1.76f, 1.55f, 1.68f, 1.95f, Servers.ModeNames[i], text[i], "mode_" + i, new[] { 0x3FA9F5, 0xFF8A2B, 0xE23B3B, 0xFFC21A }[i], true, 0);
+            for (int i = 0; i < 5; i++) On(g, "mode" + i, PadKind.Card, -2.8f + i * 1.4f, 1.72f, 1.34f, 1.72f, Servers.ModeNames[i], text[i], "mode_" + i, new[] { 0x3FA9F5, 0xFF8A2B, 0xE23B3B, 0xFFC21A, 0x8E6BFF }[i], true, 0);
+            // Which monster you are when you are one. Touching any of these picks that mode too.
+            for (int k = 0; k < Sim.Monsters; k++) { int i = Looks.MonsterOrder[k]; On(g, "monster" + i, PadKind.Card, -2.92f + k * 1.168f, 0.45f, 1.1f, 0.72f, Sim.FoeNames[i], "", "foe_" + Sim.FoeNames[i].ToLowerInvariant(), 0x8E6BFF, true, 0); }
 
             On(s, "servers", PadKind.Board, -1.15f, 2.75f, 4.1f, 0.5f, "PUBLIC SERVERS", "", "", 0x3FA9F5, false, 0);
             for (int i = 0; i < 5; i++) On(s, "server" + i, PadKind.Button, -1.15f, 2.27f - i * 0.36f, 4.1f, 0.32f, "", "", "", 0x23272F, true, 0);
@@ -144,8 +147,10 @@ namespace Zurbax.Core
 
         private void RefreshLobby()
         {
-            for (int i = 0; i < 4; i++) Find("mode" + i).On = (int)Mode == i;
-            Find("mode0").Foot = Me.BestRounds > 0 ? "BEST: STAGE " + Me.BestRounds : ""; Find("mode1").Foot = "WINS: " + Me.LapWins; Find("mode2").Foot = "WINS: " + Me.HuntWins;
+            for (int i = 0; i < 5; i++) Find("mode" + i).On = (int)Mode == i;
+            Sim.Me.Monster = Mode == Mode.Monster ? Me.Monster : -1;
+            for (int i = 0; i < Sim.Monsters; i++) { Pad p = Find("monster" + i); bool open = Me.Level >= Looks.MonsterLevel[i]; p.On = Mode == Mode.Monster && Me.Monster == i; p.Off = !open; p.Foot = open ? Looks.PowerNames[i] : "LEVEL " + Looks.MonsterLevel[i]; }
+            Find("mode0").Foot = Me.BestRounds > 0 ? "BEST: STAGE " + Me.BestRounds : ""; Find("mode1").Foot = "WINS: " + Me.LapWins; Find("mode2").Foot = "WINS: " + Me.HuntWins; Find("mode4").Foot = "WINS: " + Me.MonsterWins;
             Find("mode3").Foot = Me.DailyDay == Today ? "TODAY: " + Clock(Me.DailyBest) : "NOT RUN TODAY";
 
             Pad lv = Find("levels");
@@ -243,6 +248,7 @@ namespace Zurbax.Core
             else if (id.StartsWith("own", StringComparison.Ordinal)) { ok = PressOwner(id, out left); if (left) return; }
             else if ((n = Num(id, "vote")) >= 0) Vote(0, n);
             else if ((n = Num(id, "mode")) >= 0) { if (_hatchOpen < 0) { Mode = (Mode)n; } }
+            else if ((n = Num(id, "monster")) >= 0) { ok = Me.Level >= Looks.MonsterLevel[n]; if (ok && _hatchOpen < 0) { Me.Monster = n; Mode = Mode.Monster; Say("YOU ARE " + Sim.FoeNames[n] + ".\n" + Looks.PowerText[n], 4f); } }
             else if (id == "buy100") ok = Buy(100);
             else if (id == "buynext") ok = Me.Scrap >= Me.ToNext && Buy(Me.ToNext);
             else if (id == "buyall") ok = Buy(Me.Scrap);

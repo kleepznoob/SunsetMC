@@ -18,14 +18,23 @@ namespace Zurbax.View
         private readonly List<Piece> _pieces = new List<Piece>();
         private readonly List<Thing> _spots = new List<Thing>();
         private readonly List<GameObject> _bombs = new List<GameObject>();
+        /// <summary>For every machine a red, a yellow and a green lamp, and the bar that fills up.</summary>
+        private readonly List<GameObject[]> _machines = new List<GameObject[]>();
+        private readonly Mesh[] _lamps = new Mesh[4];
         private readonly GameObject _sky, _water;
         private Transform _root;
         private Sim _sim;
 
+        /// <summary>Works an arena out the moment somebody wants to be the monster.</summary>
+        public static void Prepare(int stage)
+        {
+            string id = Themes.All[stage].Id, name = Arenas.NameOf(id); if (!Built.ContainsKey(name) && !Coming.ContainsKey(name)) Coming[name] = Task.Run(() => MapMesher.Build(Arenas.Build(id)));
+        }
+
         /// <summary>Works the three stages out on other threads while the player is still in the lobby.</summary>
         public static void Prepare()
         {
-            foreach (Theme t in Themes.All) { string id = t.Id; Coming[id] = Task.Run(() => MapMesher.Build(Stages.Build(id))); }
+            foreach (Theme t in Themes.All) { string id = t.Id; Coming[t.Name] = Task.Run(() => MapMesher.Build(Stages.Build(id))); }
         }
 
         public MapView()
@@ -35,6 +44,7 @@ namespace Zurbax.View
             _water = Art.Object("Water", null, sheet); _water.transform.localScale = new Vector3(800, 800, 1); _water.transform.rotation = Quaternion.Euler(90, 0, 0);
             _things[SpotKind.Scrap] = Art.Make(ApeModel.ScrapNut()); _things[SpotKind.ScrapBag] = Art.Make(ApeModel.ScrapBag()); _things[SpotKind.Bomb] = Art.Make(ApeModel.Bomb());
             _things[SpotKind.BoostRing] = Art.Make(ApeModel.Ring(0x3FA9F5)); _things[SpotKind.Thorn] = Art.Make(ApeModel.ThornFlower());
+            for (int i = 0; i < 4; i++) { var d = MeshData.Block(new System.Numerics.Vector3(0, 0.5f, 0), System.Numerics.Vector3.One, new[] { 0xFF3B30, 0xFFC21A, 0x4CE05A, 0x4CE05A }[i]); _lamps[i] = Art.Make(d); }
         }
 
         public void Enter(Sim sim)
@@ -67,13 +77,20 @@ namespace Zurbax.View
                 if (s.Kind == SpotKind.BoostRing) o.transform.localRotation = Quaternion.LookRotation(Art.V(s.Dir)); else o.transform.localRotation = Quaternion.Euler(0, i * 57, 0);
                 _spots.Add(new Thing { Object = o, Spot = i, Kind = s.Kind, At = at, Size = size });
             }
+            _machines.Clear();
+            foreach (Machine m in sim.Machines)
+            {
+                var set = new GameObject[4]; Quaternion q = Quaternion.LookRotation(Art.V(m.Front - m.Pos)); Vector3 at = Art.V(m.Pos);
+                for (int i = 0; i < 4; i++) { set[i] = Art.Object(i < 3 ? "Lamp" : "Bar", _root, _lamps[i], plain); set[i].transform.localPosition = at + q * (i < 3 ? new Vector3(0.4f, 1.85f, -0.1f) : new Vector3(-0.28f, 0.5f, 0.41f)); set[i].transform.localRotation = q; set[i].transform.localScale = new Vector3(0.3f, 0.26f, 0.3f); }
+                _machines.Add(set);
+            }
             for (int i = 0; i < sim.Blasts.Length; i++) _bombs.Add(sim.Blasts[i].Gone ? null : Art.Object("Bomb", _root, _things[SpotKind.Bomb], plain));
         }
 
         private static List<MapPiece> Pieces(MapDef map)
         {
             if (Built.TryGetValue(map.Name, out List<MapPiece> p)) return p;
-            if (Coming.TryGetValue(map.Theme.Id, out Task<List<MapPiece>> t) && System.Array.IndexOf(Themes.All, map.Theme) >= 0)
+            if (Coming.TryGetValue(map.Name, out Task<List<MapPiece>> t))
             {
                 try { p = t.Result; } catch (System.Exception e) { Debug.LogException(e); }
             }
@@ -123,6 +140,15 @@ namespace Zurbax.View
                 float beat = b.Lit ? 0.12f * Mathf.Abs(Mathf.Sin(t * (10 + 14 * Mathf.Clamp01(1.4f - b.Fuse)))) : 0;
                 o.transform.localPosition = Art.V(b.Pos); o.transform.localScale = Vector3.one * (1 + beat);
                 if (b.Lit && Random.value < 0.4f) fx.Spark(Art.V(b.Pos) + Vector3.up * 0.32f);
+            }
+
+            for (int i = 0; i < _machines.Count; i++)
+            {
+                Machine m = _sim.Machines[i]; bool busy = m.Crew > 0; int lit = m.Fixed ? 2 : m.Done > 0 && (!busy || t * 4 % 1 < 0.5f) ? 1 : m.Done > 0 ? -1 : 0; Vector3 at = Art.V(m.Pos), front = Art.V(m.Front);
+                for (int k = 0; k < 3; k++) if (_machines[i][k].activeSelf != (k == lit)) _machines[i][k].SetActive(k == lit);
+                _machines[i][3].transform.localScale = new Vector3(0.6f, Mathf.Max(0.001f, 0.52f * m.Done), 0.03f);
+                if ((at - eye).sqrMagnitude > 45f * 45f) continue;
+                if (busy && Random.value < 0.3f) fx.Spark(Vector3.Lerp(at, front, 0.45f) + Vector3.up * 0.9f); if (Random.value < (m.Fixed ? 0.05f : 0.015f)) fx.Smoke(at + Vector3.up * 2.2f, 1, 0.22f, m.Fixed ? 1 : 0.3f);
             }
 
             for (int i = 0; i < _sim.Map.Spots.Count; i++)

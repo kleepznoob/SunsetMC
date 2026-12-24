@@ -38,7 +38,8 @@ namespace Zurbax.Core
             if (Can.NoHurt) { a.Hp = Mods.Hp; a.Bleed = 0; }
         }
 
-        private bool Untouchable(Ape a) => Can.NoHurt && a == Me;
+        /// <summary>Nothing hurts the monster you play either. Dazed is the worst it gets.</summary>
+        private bool Untouchable(Ape a) => a == Me && (Can.NoHurt || a.IsBeast && Mode == Mode.Monster);
 
         /// <summary>Health and arms back, right now.</summary>
         public void Mend(Ape a)

@@ -163,6 +163,8 @@ namespace Zurbax.View
             _mic.Tick(_game.Me.Mic && _boot == null, dt); s.Me.Talk = _mic.Voice.Open; s.Me.TalkRound = _mic.Voice.Round; if (_boot == null) _game.MicNote = _mic.Note;
             _rig.Follow(); Vector3 eye = _rig.Eye.position; bool blood = _game.Me.Gore == 0;
             _fx.Begin(_rig.Eye, dt);
+            _foes.Mirror = _twin != null && _twin.Root.activeSelf ? new Vector3(eye.x, eye.y, 2 * Rooms.MirrorZ - eye.z) : (Vector3?)null;
+            if (_game.Phase == Phase.Lobby && _game.Mode == Mode.Monster && _game.VoteClock > 0) MapView.Prepare(_game.Winner());
             _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx, dt, blood); _night.Tick(s, _rig, _foes);
             if (_foes.FireHeat > 0 && (_crackle -= dt) <= 0) { _crackle = 0.42f; _sfx.Play("fire", _foes.FireAt, 0.4f); }
             while (_apes.Count < s.Apes.Count) _apes.Add(new ApeView(s.Apes[_apes.Count]));
@@ -199,6 +201,9 @@ namespace Zurbax.View
             return s;
         }
 
+        /// <summary>Every ape you get is a bit more time on your clock.</summary>
+        private void Bonus(in Ev e) { if (e.Ape > 0 && _game.Mode == Mode.Monster && _game.Phase == Phase.Stage && !_game.Sim.LastApe && !_game.Sim.Over) _hud.Big("+" + (int)Sim.KillGain + " SECONDS", 1.1f, 0x9CF28A); }
+
         private void Happened(in Ev e)
         {
             Vector3 at = Art.V(e.Pos), dir = Art.V(e.Dir); bool me = e.Ape == 0, gore = _game.Me.Gore == 0, party = _game.Me.Gore == 1; float far = (at - _rig.Eye.position).magnitude;
@@ -211,8 +216,8 @@ namespace Zurbax.View
                 case EvKind.Hurt: Sound("hurt", me ? 1 : 0.6f); if (me) { _hud.Hurt(e.Power); Both(Mathf.Clamp01(0.4f + e.Power * 0.5f), 0.15f); } break;
                 case EvKind.RipArm: Sound("rip"); if (party) _fx.Paper(at, 24, Color.white); if (me) { _hud.Hurt(1); Both(1, 0.35f); } else if (far < 2) Both(0.9f, 0.2f); break;
                 case EvKind.RipHead: Sound("rip_big"); if (party) _fx.Paper(at, 34, Color.white); if (me) { _hud.Hurt(1); Both(1, 0.5f); } else if (far < 2) Both(1, 0.3f); break;
-                case EvKind.RipHalf: Sound("rip_big", 1, 0.85f); if (party) _fx.Paper(at, 40, Color.white); if (me) { _hud.Hurt(1); Both(1, 0.5f); } else if (far < 2) Both(1, 0.35f); break;
-                case EvKind.Death: Sound(gore ? "death" : "stun"); if (party) _fx.Paper(at, 40, Color.white); if (me) { _hud.Hurt(1); Both(1, 0.4f); } break;
+                case EvKind.RipHalf: Bonus(e); Sound("rip_big", 1, 0.85f); if (party) _fx.Paper(at, 40, Color.white); if (me) { _hud.Hurt(1); Both(1, 0.5f); } else if (far < 2) Both(1, 0.35f); break;
+                case EvKind.Death: Bonus(e); Sound(gore ? "death" : "stun"); if (party) _fx.Paper(at, 40, Color.white); if (me) { _hud.Hurt(1); Both(1, 0.4f); } break;
                 case EvKind.Parry: Sound("parry"); _fx.Bang(at + (me ? _rig.Eye.forward * 0.8f : Vector3.zero), 0.7f); _fx.Stars(at + (me ? _rig.Eye.forward * 0.8f : Vector3.zero), 8, 4f); if (me) { Both(1, 0.12f); _hud.Big("PARRY", 0.6f, 0xFFE45C); } break;
                 case EvKind.Dive: Sound(e.Arg == 0 ? "dive" : "ability", 0.8f); _fx.Dust(at - Vector3.up * 0.3f, Vector3.up, 4, 0.3f); if (me) Both(0.5f, 0.1f); break;
                 case EvKind.Launch: Sound("launch", Mathf.Clamp01(e.Power) * 0.5f); if (e.Arg == 1) { _fx.Ripple(at - Vector3.up * 0.4f, 0.7f, Color.white); Both(0.4f, 0.08f); } break;
@@ -230,7 +235,7 @@ namespace Zurbax.View
                 case EvKind.Goo: Sound("goo"); break;
                 case EvKind.Splat: Sound("goo_hit"); _fx.Goo(at, 8); if (me) Both(0.6f, 0.15f); break;
                 case EvKind.Shove: Sound("shove"); _fx.Bang(at, 0.8f); if (me) Both(0.9f, 0.15f); break;
-                case EvKind.FoeStun: Sound("stun"); _fx.Stars(at, 8, 3f); break;
+                case EvKind.FoeStun: Sound("stun"); _fx.Stars(at, 8, 3f); if (me) { _hud.Big("PARRIED", 1f, 0xFF5A46); Both(1, 0.4f); } break;
                 case EvKind.FoeRip: Sound("foe_rip"); _fx.Bang(at, 1.6f); _fx.Smoke(at, 5, 0.8f); if (me) Both(1, 0.3f); break;
                 case EvKind.FoeJoin: _sfx.Play("foe_join", at, 0.8f, 1, true); break;
                 case EvKind.TimeUp: _sfx.Play("whistle", at, 1, 1, true); _sfx.Play("corrupt", at, 1, 1, true); Both(1, 0.6f); break;
@@ -242,6 +247,12 @@ namespace Zurbax.View
                 case EvKind.Crumbs: Sound("eat", 0.35f, 1.3f); _fx.Dust(at, Vector3.up, 3, 0.15f); break;
                 case EvKind.Steal: Sound("steal"); if (me) { Both(0.8f, 0.2f); if (e.Arg > 0) _hud.Big("-" + e.Arg + " SCRAP", 0.8f, 0xFF6B5E); } break;
                 case EvKind.Pull: if (e.Arg == 1) Sound("magnet"); if (me) Both(0.2f, 0.06f); break;
+                case EvKind.Power:
+                    Sound(new[] { "roll", "throw", "dig", "goo", "toss", "stretch" }[e.Arg], e.Arg == (int)Foe.Corrupt && e.Power < 1 ? 0.4f : 1); if (e.Arg == (int)Foe.Bomby) Sound("fuse"); if (e.Arg == (int)Foe.Corrupt && e.Power >= 1) _sfx.Play("corrupt", at, 0.7f);
+                    _rig.Buzz(_game.Sim.Me.RightArm ? 1 : 0, 0.8f, 0.15f); break;
+                case EvKind.Fixed: Sound("power_up"); _sfx.Play("beacon", at, 0.45f, 0.8f, true); _fx.Stars(at + Vector3.up * 1.6f, 14, 4f); _hud.Big("-" + (int)Sim.FixCut + " SECONDS", 1.2f, 0xFF5A46); Both(0.4f, 0.2f); break;
+                case EvKind.Clank: Sound(e.Arg % 2 == 0 ? "land_metal" : "scrape", 0.7f, 0.9f + e.Power * 0.4f); break;
+                case EvKind.LastApe: _sfx.Play("whistle", at, 0.9f, 1, true); Both(0.8f, 0.4f); break;
                 case EvKind.Alarm: Sound("alarm"); if (me) Both(0.4f, 0.2f); break;
                 case EvKind.Rewind: Sound("rewind"); if (me) { _hud.Big("BACK " + (int)Sim.Rewinds + " SECONDS", 1f, 0xFFE45C); Both(0.7f, 0.3f); } break;
                 case EvKind.Flash: Sound("flash"); if (me) Both(0.8f, 0.2f); break;

@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Zurbax.Core
 {
-    public enum Mode : byte { DiveRun, LastLap, Hunt, Daily }
+    public enum Mode : byte { DiveRun, LastLap, Hunt, Daily, Monster }
     public enum ApeClass : byte { Diver, Rusher, Floater }
     public enum Cause : byte { None, Water, Thorn, Bomb, Cubey, Disc, Shreddy, Marsh, Bomby, Corrupt, TimeUp, Beast, Collapse, Bleed, Cut, Cheat, Toasty, Lootie, Magno, Ticky, Bulby, Boxy }
     /// <summary>Everything that can end up on the floor. Junk is a scrap of enemy; what follows it is what was inside an ape.</summary>
@@ -16,7 +16,8 @@ namespace Zurbax.Core
         Press, Vote, Buy, Deny, Quest, LevelUp, Unlock, Denied,
         Foul, Gong, GongsDone, Dunk, Miss, Clap,
         Toss, Dig, Roll, LightsOut, TorchOn, LightsOn,
-        Pop, Eat, Crumbs, Steal, Pull, Alarm, Rewind, Flash, Scrape
+        Pop, Eat, Crumbs, Steal, Pull, Alarm, Rewind, Flash, Scrape,
+        Power, Fixed, Clank, LastApe
     }
 
     /// <summary>Something that happened this step, for sound, particles and rumble.</summary>
@@ -63,8 +64,8 @@ namespace Zurbax.Core
         public float Thrown;
     }
 
-    /// <summary>Marsh's goo, or a slice of toast.</summary>
-    public struct Shot { public Vector3 Pos, Vel; public float Life; public bool Dead, Toast; }
+    /// <summary>Marsh's goo, a slice of toast, or something you threw. Mine is 0 when it is an enemy's, else the monster you play, counted from 1. Hit has a bit for every ape it already cut.</summary>
+    public struct Shot { public Vector3 Pos, Vel; public float Life, Age; public bool Dead, Toast; public byte Mine; public int Hit; }
 
     /// <summary>A bomb. By is the enemy that threw it plus one, so it does not hit itself, until you pick the bomb up.</summary>
     public struct Blast { public Vector3 Pos; public float Fuse; public bool Lit, Gone; public int HeldBy, By; public Vector3 Vel; public bool Loose; }

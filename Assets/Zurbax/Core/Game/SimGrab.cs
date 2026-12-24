@@ -63,7 +63,7 @@ namespace Zurbax.Core
             for (int i = 1; i < Apes.Count; i++)
             {
                 Ape v = Apes[i];
-                if (!v.Alive || v.Finished || !(v.IsDummy || a.IsBeast)) continue;
+                if (!v.Alive || v.Finished || !(v.IsDummy || a.IsBeast) || Mode == Mode.Monster && (a.Stun > 0 || v.Safe > 0 && !InHand(v))) continue;
                 for (int p = 0; p < 4; p++)
                 {
                     if (p == 0 && !v.LeftArm || p == 1 && !v.RightArm) continue;
@@ -78,6 +78,7 @@ namespace Zurbax.Core
                 if (d < best) { best = d; kind = Hold.Foe; id = i; }
             }
             if (kind == Hold.None) return;
+            if (kind == Hold.Limb && Mode == Mode.Monster && Apes[id].Parry > 0) { Parried(Apes[id]); Daze(); return; }
             ref Grip g = ref _grip[h];
             g.Kind = kind; g.Id = id; g.Limb = limb; g.Time = 0;
             g.Offset = kind == Hold.Limb ? hand - Anchor(Apes[id], limb) : kind == Hold.Foe ? hand - Enemies[id].Pos : Vector3.Zero;
@@ -232,7 +233,7 @@ namespace Zurbax.Core
                     Ape v = Apes[i];
                     if (!v.Alive || v.Finished || (v.Head - hand).Length() > 0.36f && (v.Chest - hand).Length() > 0.36f) continue;
                     if (a.HeldBy == -2 - i) Free(a);
-                    v.Stun = v.IsBeast ? 1.1f : 0.5f;
+                    v.Stun = v.IsBeast ? 1.1f : Mode == Mode.Monster ? 0.9f : 0.5f;
                     v.Look = M.Norm(M.Flat(a.Head - v.Head), M.Forward);
                     Say(EvKind.Shove, hand, i, h, M.Clamp01(_handVel[h].Length() / 6f), _handVel[h]);
                     _punchWait = 0.4f;

@@ -177,10 +177,10 @@ namespace Zurbax.View
             Show(Root, show); if (_tag != null) _tag.Show(false);
             if (!show) return;
 
-            int color = a.IsBeast ? ApeParts.BeastFur : ApeParts.ColorOf(a.Fur);
-            if (color != _color || a.Outfit != _outfit)
+            bool monster = a.Monster >= 0; int color = monster ? Looks.MonsterColor[a.Monster] : a.IsBeast ? ApeParts.BeastFur : ApeParts.ColorOf(a.Fur), outfit = monster ? 0 : a.Outfit;
+            if (color != _color || outfit != _outfit)
             {
-                _color = color; _outfit = a.Outfit; bool dressed = Looks.Outfits[_outfit].Covers; _body.sharedMesh = ApeParts.Body(color, _outfit); _soak.sharedMesh = ApeParts.Soak(_outfit);
+                _color = color; _outfit = outfit; bool dressed = Looks.Outfits[_outfit].Covers; _body.sharedMesh = ApeParts.Body(color, _outfit); _soak.sharedMesh = ApeParts.Soak(_outfit);
                 _chestWound.GetComponent<MeshFilter>().sharedMesh = ApeParts.Inside("chestw" + (dressed ? _outfit : 0), () => ApeParts.Outside(Bone.Chest, _outfit).Wound);
                 // Torn shoulders have to come out past the cloth.
                 _socketL.transform.localPosition = new Vector3(dressed ? -ApeModel.Thick : 0, 0, 0); _socketR.transform.localPosition = new Vector3(dressed ? ApeModel.Thick : 0, 0, 0);
@@ -200,7 +200,8 @@ namespace Zurbax.View
             {
                 PartPose p = _pose.Bones[i]; Vector3 s = Art.V(p.Scale); s.x = Mathf.Abs(s.x);
                 bool arm = i >= (int)Bone.UpperL, left = i % 2 == 1;
-                if (i == 0 && mine || arm && !(left ? armL : armR)) s = Vector3.zero;
+                // A monster is a drawing with the arms of an ape.
+                if (i == 0 && mine || arm && !(left ? armL : armR) || monster && !mine && !arm) s = Vector3.zero;
                 if (a.IsBeast && i == 0 && !mine) s *= 1.12f;
                 _bones[i].SetPositionAndRotation(Art.V(p.Pos), Art.Q(p.Rot)); _bones[i].localScale = s;
             }
@@ -234,6 +235,9 @@ namespace Zurbax.View
             }
             if (a.Volt > 0 && Random.value < 0.15f) fx.Sign(at + Random.insideUnitSphere * 0.6f, 0.2f, 7, new Color(0.7f, 1, 1));
             if (a.Stun > 0) for (int i = 0; i < 3; i++) { float w = Time.time * 5 + i * 2.1f; fx.Sign(at + new Vector3(Mathf.Cos(w) * 0.3f, 0.4f, Mathf.Sin(w) * 0.3f), 0.16f, 3, Color.white); }
+            // A diver about to turn your grab against you.
+            if (sim.Mode == Mode.Monster && !you && a.Parry > 0) fx.Ring(at + Vector3.down * 0.25f, (rig.Eye.position - at).normalized, 0.75f, new Color(1, 0.86f, 0.2f, 1));
+            if (sim.LastApe && !you) fx.Sign(at + Vector3.up * (1.0f + 0.12f * Mathf.Sin(Time.time * 5)), 0.6f, 15, Color.white, 180);
             if (a.IsBeast && !mine) fx.Sign(at + Vector3.up * 0.95f, 0.45f, 14, Color.white);
         }
     }

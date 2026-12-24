@@ -64,6 +64,7 @@ static void Play(string what)
         case "stage0": case "stage1": case "stage2":
             Demo(what[5] - '0', Mode.DiveRun, 26, true); break;
         case "lap": Demo(1, Mode.LastLap, 24, true); break;
+        case "monster0": case "monster1": case "monster2": Monster(what[7] - '0'); break;
         case "hunt": for (int i = 0; i < 3; i++) Hunt(i); break;
         case "gore": Gore(); break;
         case "shop":
@@ -226,7 +227,7 @@ FoeView o = Foes(new[] { (new System.Numerics.Vector3(foeAt.x, foeAt.y, foeAt.z)
             break;
         case "who": Boot(null); Run(2); Console.WriteLine("    lobby"); Loop.Who(); Demo(0, Mode.DiveRun, 9, false); Console.WriteLine("    stage"); Loop.Who(); Demo(1, Mode.Hunt, 14, false); Console.WriteLine("    hunt"); Loop.Who(); break;
         case "vr": Vr(); break;
-        case "long": for (int i = 0; i < 6; i++) { Demo(i % 3, (Mode)(i % 4), 60, false); Console.WriteLine($"      {(Mode)(i % 4)}: {Now.Phase}, apes {Now.Sim.Apes.Count}"); } break;
+        case "long": for (int i = 0; i < 6; i++) { Demo(i % 3, (Mode)(i % 5), 60, false); Console.WriteLine($"      {(Mode)(i % 5)}: {Now.Phase}, apes {Now.Sim.Apes.Count}"); } break;
         default: throw new Exception("no scenario called " + what);
     }
 }
@@ -267,6 +268,30 @@ static void Demo(int stage, Mode mode, float seconds, bool shots)
     Tap('t'); int n = shots ? 6 : 1;
     for (int i = 0; i < n; i++) { Run(seconds / n); if (shots) { Shot(mode + "_" + stage + "_" + i); if (i % 2 == 1) { Vector3 e = Loop.Rig.Eye.position; Shot(mode + "_" + stage + "_" + i + "out", e + new Vector3(4, 3.5f, -7), e, 65, "Messages,Wrist,Letters"); } } }
     Tap('t');
+}
+
+/// <summary>You as the monster: the cards, the mirror, the arena from above, and the demo player at work.</summary>
+static void Monster(int k)
+{
+    const string hide = "Messages,Wrist,Bars"; int kind = new[] { 5, 0, 2 }[k];
+    var rich = new Profile(); rich.AddScrap(Profile.TotalFor(30) + 9000); rich.BuyXp(Profile.TotalFor(30)); Boot(SaveFile.Write(rich)); Run(1f); Now.Press("monster" + kind); Run(0.4f); Vector3 wall = U(Now.Find("mode2").Pos), off = U(Now.Find("mode2").Normal); Shot("cards", wall + off * 3.7f + Vector3.down * 0.25f, wall + Vector3.down * 0.35f, 60, hide);
+    Vector3 glass = new Vector3(0, 1.2f, Rooms.MirrorZ); Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(0, 0, Rooms.MirrorZ + 1.7f), 180); Look(glass); Run(0.6f); Shot("mirror", new Vector3(0.9f, 1.5f, Rooms.MirrorZ + 2.4f), glass + new Vector3(0, 0, -1.6f), 60, hide);
+    Now.Vote(0, k); Run(40, () => { if (Now.Phase == Phase.Lobby) for (int i = 0; i < Now.Sim.Apes.Count; i++) Now.Vote(i, k); return Now.Phase == Phase.Stage; });
+    Console.WriteLine($"      {Now.Sim.Map.Name}, {Now.Sim.Apes.Count} apes, {Now.Sim.Machines.Count} machines, monster {(Foe)Now.Sim.Me.Monster}");
+    Run(1f); Shot("gate"); Shot("above", new Vector3(16, 30, -30), new Vector3(0, 0, 0), 60, hide); Run(5f); Machine m = Now.Sim.Machines[0]; Vector3 at = U(m.Pos), front = U(m.Front) - at; Run(20, () => m.Crew > 0); Shot("machine", at + front * 3.2f + new Vector3(1.6f, 2f, 0), at + Vector3.up, 60, hide);
+    Tap('t'); int shots = 0;
+    for (int f = 0; f < 72 * 120 && shots < 7 && Now.Phase == Phase.Stage; f++)
+    {
+        Frame(); int was = shots;
+        foreach (Ev e in Now.Events.ToArray())
+        {
+            if (was != shots) break;
+            if (e.Kind == EvKind.Power && shots < 5) { Run(kind == 2 ? 1.0f : 0.25f); Shot($"power{shots++}"); }
+            else if (e.Kind == EvKind.RipHalf || e.Kind == EvKind.RipHead || e.Kind == EvKind.Death && e.Ape > 0) { Run(0.1f); Shot($"kill{shots++}"); }
+            else if (e.Kind == EvKind.LastApe) { Run(0.3f); Shot($"last{shots++}"); }
+        }
+    }
+    Run(120, () => Now.Phase != Phase.Stage); Run(1.5f); Console.WriteLine("      " + Now.Banner.Replace("\n", " / ")); Shot("end");
 }
 
 static void Hunt(int k)

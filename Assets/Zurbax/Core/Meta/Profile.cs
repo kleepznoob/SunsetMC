@@ -18,6 +18,8 @@ namespace Zurbax.Core
         public string Name = NoName;
         public int Fur, Hat, Outfit;
         public ApeClass Class;
+        /// <summary>Which monster you are when you play one: a place in the Foe list.</summary>
+        public int Monster;
         /// <summary>One bit for each hat and each outfit you own. The first one is none at all.</summary>
         public long Hats = 1, Outfits = 1;
 
@@ -29,7 +31,7 @@ namespace Zurbax.Core
         public int Level => LevelAt(_paid.Value);
         public int Xp { get { int l = Level; return l >= MaxLevel ? 0 : _paid.Value - TotalFor(l); } }
 
-        public int BestRounds, RunsPlayed, LapWins, HuntWins, Rips;
+        public int BestRounds, RunsPlayed, LapWins, HuntWins, MonsterWins, Rips;
         public readonly float[] BestTimes = new float[3];
         public float DailyBest;
         public int DailyDay;
@@ -110,13 +112,14 @@ namespace Zurbax.Core
             _earned.Value = earned; _spent.Value = spent; _paid.Value = paid;
             if (!Owns(Hat)) Hat = 0; if (!OwnsOutfit(Outfit)) Outfit = 0;
             if (Level < Looks.ClassLevel[(int)Class]) Class = ApeClass.Diver;
+            if (Level < Looks.MonsterLevel[Monster]) Monster = 0;
         }
 
         /// <summary>Drops all progress but keeps the name, fur and settings.</summary>
         public void Forget()
         {
-            _earned.Value = _spent.Value = _paid.Value = 0; Hats = Outfits = 1; Hat = Outfit = 0; Class = ApeClass.Diver;
-            BestRounds = RunsPlayed = LapWins = HuntWins = Rips = 0; Array.Clear(BestTimes, 0, BestTimes.Length); DailyBest = 0; DailyDay = 0;
+            _earned.Value = _spent.Value = _paid.Value = 0; Hats = Outfits = 1; Hat = Outfit = Monster = 0; Class = ApeClass.Diver;
+            BestRounds = RunsPlayed = LapWins = HuntWins = MonsterWins = Rips = 0; Array.Clear(BestTimes, 0, BestTimes.Length); DailyBest = 0; DailyDay = 0;
             QuestDay = Streak = BestStreak = 0; Array.Clear(QuestCount, 0, QuestCount.Length); Array.Clear(QuestPaid, 0, QuestPaid.Length);
             GongBest = 0; Dunks = DunkBest = DunkDay = DunksPaid = 0;
         }
@@ -130,7 +133,7 @@ namespace Zurbax.Core
             void W(string k, object v) => b.Append(k).Append('=').Append(Convert.ToString(v, CultureInfo.InvariantCulture)).Append('\n');
             W("v", 2); W("name", Name.Replace("\n", " ").Replace("=", " ")); W("earned", _earned.Value); W("spent", _spent.Value); W("paid", _paid.Value);
             W("fur", Fur); W("hat", Hat); W("class", (int)Class); W("hats", Hats); W("outfit", Outfit); W("outfits", Outfits);
-            W("rounds", BestRounds); W("runs", RunsPlayed); W("laps", LapWins); W("hunts", HuntWins); W("rips", Rips);
+            W("rounds", BestRounds); W("runs", RunsPlayed); W("laps", LapWins); W("hunts", HuntWins); W("mon", Monster); W("monwins", MonsterWins); W("rips", Rips);
             for (int i = 0; i < BestTimes.Length; i++) W("time" + i, BestTimes[i]);
             W("daily", DailyBest); W("dailyday", DailyDay);
             W("qday", QuestDay); W("streak", Streak); W("beststreak", BestStreak);
@@ -163,11 +166,11 @@ namespace Zurbax.Core
                 p._earned.Value = (int)Math.Min(big, life); p._spent.Value = (int)Math.Min(big, spent); p._paid.Value = paid;
             }
             else { p._earned.Value = I("earned", 0, 0, big); p._spent.Value = I("spent", 0, 0, big); p._paid.Value = I("paid", 0, 0, TotalFor(MaxLevel)); }
-            p.Fur = I("fur", 0, 0, Looks.Furs.Length - 1); p.Hat = I("hat", 0, 0, Looks.Hats.Length - 1); p.Class = (ApeClass)I("class", 0, 0, 2);
+            p.Fur = I("fur", 0, 0, Looks.Furs.Length - 1); p.Hat = I("hat", 0, 0, Looks.Hats.Length - 1); p.Class = (ApeClass)I("class", 0, 0, 2); p.Monster = I("mon", 0, 0, Sim.Monsters - 1);
             long Bits(string k) => d.TryGetValue(k, out string h) && long.TryParse(h, NumberStyles.Integer, CultureInfo.InvariantCulture, out long l) ? l | 1L : 1L;
             p.Hats = Bits("hats"); p.Outfits = Bits("outfits"); p.Outfit = I("outfit", 0, 0, Looks.Outfits.Length - 1);
             p.Balance();
-            p.BestRounds = I("rounds", 0, 0, big); p.RunsPlayed = I("runs", 0, 0, big); p.LapWins = I("laps", 0, 0, big); p.HuntWins = I("hunts", 0, 0, big); p.Rips = I("rips", 0, 0, big);
+            p.BestRounds = I("rounds", 0, 0, big); p.RunsPlayed = I("runs", 0, 0, big); p.LapWins = I("laps", 0, 0, big); p.HuntWins = I("hunts", 0, 0, big); p.MonsterWins = I("monwins", 0, 0, big); p.Rips = I("rips", 0, 0, big);
             for (int i = 0; i < p.BestTimes.Length; i++) p.BestTimes[i] = F("time" + i, 0, 0, 1e5f);
             p.DailyBest = F("daily", 0, 0, 1e5f); p.DailyDay = I("dailyday", 0, 0, big);
             p.QuestDay = I("qday", 0, 0, big); p.Streak = I("streak", 0, 0, big); p.BestStreak = I("beststreak", 0, 0, big);

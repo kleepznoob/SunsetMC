@@ -47,11 +47,23 @@ namespace Zurbax.Core
         public static readonly string[] ClassText = { "Right trigger: dive where you aim. Best parry.", "Right trigger: 3 seconds of wild arm speed.", "Right trigger: pop up and hang in the air." };
         public static readonly int[] ClassLevel = { 1, 5, 10 };
 
+        /// <summary>The monsters you can be, in the order of the Foe list: the level each opens at, what its trigger does, and the colour of its arms.</summary>
+        public static readonly int[] MonsterLevel = { 1, 3, 12, 5, 8, 16 };
+        public static readonly string[] PowerNames = { "SPLIT", "THROW", "DIG", "SPIT", "BOMB", "REACH" };
+        public static readonly string[] PowerText =
+        {
+            "TRIGGER: cubes knock them over.", "TRIGGER: a disc takes an arm off.", "TRIGGER: dig, and come up close.",
+            "TRIGGER: goo slows them down.", "TRIGGER: throw a bomb.", "TRIGGER: a long arm drags one over."
+        };
+        public static readonly int[] MonsterColor = { 0x8E6BFF, 0xDFE4F0, 0x86C93C, 0xFFD9E4, 0x3B3652, 0x5A2030 };
+        /// <summary>Cheapest first, which is how they hang on the wall.</summary>
+        public static readonly int[] MonsterOrder = { 0, 1, 3, 4, 2, 5 };
+
         public static readonly (int Level, string Text)[] Track =
         {
-            (2, "BLAST FUR in the shop, PARTY HAT, SCARF"), (3, "AIR HOP in the shop, BUCKET, XMAS SWEATER"), (4, "MOSSY FUR in the shop"), (5, "RUSHER class, LONG PARRY"),
-            (6, "TIGHT SOCKETS in the shop, DUCK RING"), (7, "BUTCHER in the shop, PLUNGER"), (8, "FEATHER BONES in the shop, BIG HAT"), (9, "BEACH SHIRT"), (10, "FLOATER class, HORNS"),
-            (13, "HERO CAPE"), (15, "STUCK SAW hat"), (18, "WIZARD ROBE"), (20, "WIZARD HAT"), (25, "SCRAP CROWN hat"), (30, "NUT CHAIN")
+            (2, "BLAST FUR in the shop, PARTY HAT, SCARF"), (3, "AIR HOP in the shop, BUCKET, XMAS SWEATER, be DISC"), (4, "MOSSY FUR in the shop"), (5, "RUSHER class, LONG PARRY, be MARSH"),
+            (6, "TIGHT SOCKETS in the shop, DUCK RING"), (7, "BUTCHER in the shop, PLUNGER"), (8, "FEATHER BONES in the shop, BIG HAT, be BOMBY"), (9, "BEACH SHIRT"), (10, "FLOATER class, HORNS"),
+            (12, "be SHREDDY"), (13, "HERO CAPE"), (15, "STUCK SAW hat"), (16, "be CORRUPT"), (18, "WIZARD ROBE"), (20, "WIZARD HAT"), (25, "SCRAP CROWN hat"), (30, "NUT CHAIN")
         };
 
         public static string NextUnlock(int level)

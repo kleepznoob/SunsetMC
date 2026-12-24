@@ -68,6 +68,7 @@ namespace Zurbax.Core
                     break;
                 case Mode.LastLap: StepLaps(dt); break;
                 case Mode.Hunt: StepHunt(); break;
+                case Mode.Monster: StepMonster(dt); break;
             }
         }
 

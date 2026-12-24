@@ -456,7 +456,8 @@ namespace Zurbax.Core
         {
             for (int i = Shots.Count - 1; i >= 0; i--)
             {
-                Shot s = Shots[i]; if (s.Toast) s.Vel.Y -= 9.81f * dt;
+                Shot s = Shots[i]; if (s.Mine > 0) { if (StepMine(ref s, dt)) Shots.RemoveAt(i); else Shots[i] = s; continue; }
+                if (s.Toast) s.Vel.Y -= 9.81f * dt;
                 Vector3 to = s.Pos + s.Vel * dt;
                 s.Life -= dt;
                 if (s.Toast && Eaten(to)) { Shots.RemoveAt(i); continue; }

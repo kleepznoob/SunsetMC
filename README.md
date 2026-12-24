@@ -34,7 +34,8 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 ## What is in it
 
 - **3 hand-built stages:** BLUE SKIES (floating islands), RUSTWORKS (an abandoned base), SUNBURN (desert). Ten sections each. Nothing is generated.
-- **4 modes:** DIVE RUN (endless rounds), LAST LAP (3 laps, the slowest get cut, the track falls apart), HUNT (one ape is the beast and rips the rest), DAILY (the same three stages and curses for everybody, one clock).
+- **5 modes:** DIVE RUN (endless rounds), LAST LAP (3 laps, the slowest get cut, the track falls apart), HUNT (one ape is the beast and rips the rest), DAILY (the same three stages and curses for everybody, one clock), MONSTER (below).
+- **MONSTER: you against 7 apes.** Pick who you are on the wall: Cubey (level 1), Disc (3), Marsh (5), Bomby (8), Shreddy (12) or Corrupt (16). Each has one power on the right trigger; the ripping you do with your hands. The apes fix five machines, and each one takes 15 seconds off your clock. Each kill gives 8 back. The last ape gets both arms back and 40 seconds. Divers can parry a grab (yellow ring), Rushers sprint, Floaters put arms back on. Three arenas of its own, one per map: WINDY FARM, BOILER HALL and OLD FORT (`Arenas.cs`).
 - **The vote wall:** three pictures, one per map. Touch one: its frame turns white and your dot appears under the picture. Everyone's dots show.
 - **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 22 curses, 12 enemies, 3 classes.
 - **Every enemy has one trick:** Cubey splits in three, Disc comes back, Shreddy digs under you, Marsh spits goo, Bomby throws bombs, Corrupt takes arms, Toasty shoots toast you can catch and eat, Lootie looks like scrap and steals yours, Magno pulls you in, Ticky puts you back 3 seconds, Bulby blinds you if you look, Boxy only moves when you do not look.
