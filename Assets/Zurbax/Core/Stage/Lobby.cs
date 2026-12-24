@@ -27,7 +27,7 @@ namespace Zurbax.Core
         /// <summary>Front of the computer in the lobby, the middle of its keyboard, and the side of it with the button.</summary>
         public static readonly Wall Screen = new Wall(3.95f, -8.26f, 0), Button = new Wall(2.74f, -8.68f, -90);
         public static readonly Vector3 KeysAt = new Vector3(3.95f, 0.35f, -7.79f);
-        public const float KeysWide = 2.2f, KeysHigh = 0.9f, KeysTilt = 56f;
+        public const float KeysWide = 2.2f, KeysHigh = 0.9f, KeysTilt = 56f, KeyGive = 0.1f;
         /// <summary>Glass of the mirror. Behind it is a real little room where your twin lives.</summary>
         public const float MirrorZ = -9.12f, MirrorWide = 1.75f, MirrorDeep = 3.1f, LoftY = 3.5f;
         /// <summary>Middle of the hoop.</summary>
@@ -145,9 +145,9 @@ namespace Zurbax.Core
         {
             float x = Screen.At.X, z = Screen.At.Z;
             b.Slab(x, 0.58f, -8.59f, 2.9f, 0.58f, 0.78f, Mat.Wood); b.Box(x, 1.245f, z - 0.36f, 2.38f, 1.29f, 0.7f, Mat.White); b.Box(x, 1.2f, z - 0.36f, 2.42f, 0.1f, 0.5f, Mat.Dark, ShapeFlags.Decor);
-            // The keyboard leans on a block. Its face is what the fingers land on.
-            Vector3 n = M.Rotate(M.Euler(-KeysTilt, 0, 0), M.Forward), k = KeysAt - n * 0.06f;
-            b.Box(k.X, k.Y, k.Z, KeysWide + 0.06f, KeysHigh + 0.05f, 0.1f, Mat.Dark, ShapeFlags.None, 0, -KeysTilt);
+            // The keyboard leans on a block. What stops a hand is further in than what you see: keys give way, and typing must not shove you off.
+            Vector3 n = M.Rotate(M.Euler(-KeysTilt, 0, 0), M.Forward), k = KeysAt - n * 0.075f, stop = KeysAt - n * (0.05f + KeyGive);
+            b.Box(k.X, k.Y, k.Z, KeysWide + 0.06f, KeysHigh + 0.05f, 0.1f, Mat.Dark, ShapeFlags.Decor, 0, -KeysTilt); b.Box(stop.X, stop.Y, stop.Z, KeysWide + 0.06f, KeysHigh + 0.05f, 0.1f, Mat.Dark, ShapeFlags.Hidden, 0, -KeysTilt);
         }
 
         /// <summary>Outside: a wooden court over nothing at all. Practice apes on one side, the hoop at the far end.</summary>

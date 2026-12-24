@@ -55,6 +55,32 @@ public class ComputerTests
     }
 
     [Fact]
+    public void Typing_a_whole_name_does_not_push_you_off_the_keyboard()
+    {
+        Game g = New(); Run(g, 1f); g.Press("tab2"); while (g.Me.Name.Length > 0 && g.Me.Name != Profile.NoName) g.Type('<'); Pad k = g.Find("keys");
+        g.Sim.Place(g.Sim.Me, new Vector3(Rooms.Screen.At.X, 0, -7.0f), 0, Idle.Pose); PlayerInput Hand(Vector3 to) { PlayerInput i = Idle; i.Pose.Look = -M.Forward; i.Pose.Right = to - g.Sim.Me.Motor.Rig; return i; }
+        Run(g, 0.5f, () => Hand(k.Pos + k.Normal * 0.2f)); Vector3 from = g.Sim.Me.Head;
+        foreach (char c in "GORILLA") { Vector3 at = k.KeySpot(c); for (int i = 0; i < 24; i++) g.Step(Hand(at + k.Normal * (0.16f - 0.18f * M.Sin(i / 23f * 3.1416f))), Dt); }
+        Assert.EndsWith("GORILLA", g.Me.Name); Assert.True(M.FlatDist(from, g.Sim.Me.Head) < 0.03f, "pushed " + M.FlatDist(from, g.Sim.Me.Head));
+    }
+
+    [Fact]
+    public void No_board_or_button_is_drawn_inside_the_wall_it_hangs_on()
+    {
+        foreach (bool shop in new[] { false, true })
+        {
+            Game g = New(); Run(g, 0.5f); if (shop) typeof(Game).GetMethod("GoShop", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(g, null);
+            Shape[] walls = g.Sim.Map.Shapes.Where(s => (s.Flags & ShapeFlags.Hidden) == 0 && s.Mat != Mat.Leaf).Select(MapMesher.Drawn).ToArray(); Assert.True(g.Pads.Count > 8);
+            foreach (Pad p in g.Pads)
+                for (int i = 0; i < 25; i++)
+                {
+                    Vector3 at = p.Pos + p.Normal * 0.001f + p.Right * (p.W * (i % 5 / 4f - 0.5f) * 0.96f) + p.Up * (p.H * (i / 5 / 4f - 0.5f) * 0.96f);
+                    foreach (Shape s in walls) Assert.True(s.Distance(at, out _) > 0, p.Id + " is inside something " + s.Mat + " at spot " + i + ", " + s.Kind + " " + s.Pos + " by " + s.Distance(at, out _));
+                }
+        }
+    }
+
+    [Fact]
     public void Only_the_page_you_picked_is_there()
     {
         Game g = New(); Assert.Equal(Game.Page.Server, g.Screen); Assert.False(g.Find("join").Hidden); Assert.True(g.Find("fur0").Hidden); Assert.True(g.Find("turn").Hidden);

@@ -85,6 +85,12 @@ After adding files under `Assets` without Unity, run `python3 Tools/Unity/meta.p
     dotnet Tools/Preview/bin/Release/net8.0/Preview.dll Tools/out/gore gore
     node Tools/Preview/shot.js Tools/out/gore 1100 620
 
+A scripted headset player can also try the game on film, with ticks that are real checks:
+
+    node Tools/Preview/film.js Tools/out/film 14 lobby rip     # quick look: one picture sheet per clip
+    node Tools/Preview/film.js Tools/out/film 1 lobby rip      # every frame
+    python3 Tools/Preview/film_mix.py Tools/out/film Tools/out/film.mp4 lobby rip
+
 Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who ape mouth clothes names computer foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
 
 `node Tools/Art/render.js Assets/Zurbax/Resources/Art atlas_ape` draws the fur and the cloth patterns again. `dotnet run --project Tools/Export -- <folder>` writes the ape, hats and outfits as OBJ files.

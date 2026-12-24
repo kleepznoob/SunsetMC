@@ -13,6 +13,7 @@ using Random = System.Random;
 // dotnet run --project Tools/Preview -- <output folder> <scenario> ...
 string dir = args.Length > 0 ? args[0] : "Tools/out"; Repo = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(Repo, "Assets"))) Repo = Path.GetDirectoryName(Repo);
 Out = Path.GetFullPath(dir); Directory.CreateDirectory(Out); UnityEngine.Resources.Root = Path.Combine(Repo, "Assets/Zurbax/Resources");
+if (args.Length > 1 && args[1] == "film") { Film.Make(args[2]); return 0; }
 foreach (string what in args.Skip(1)) { Console.WriteLine("== " + what); Play(what); Console.WriteLine("      referee: " + (Now == null || Now.FairLog.Count == 0 ? "no fouls" : string.Join(", ", Now.FairLog))); }
 Report(); return Debug.Said.Keys.Any(k => !k.StartsWith("WARNING")) ? 1 : 0;
 

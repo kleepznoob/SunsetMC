@@ -16,7 +16,7 @@ namespace Zurbax.Core
         public Pad Find(string id) { foreach (Pad p in Pads) if (p.Id == id) return p; return null; }
 
         /// <summary>Puts a pad on a wall: how far right and up of the middle of it, as you look at it.</summary>
-        private Pad On(Wall w, string id, PadKind kind, float right, float up, float width, float height, string title = "", string body = "", string image = "", int tint = 0xFFC21A, bool touch = true, float off = 0.06f)
+        private Pad On(Wall w, string id, PadKind kind, float right, float up, float width, float height, string title = "", string body = "", string image = "", int tint = 0xFFC21A, bool touch = true, float off = 0.075f)
         {
             Vector3 p = w.On(right, up, off);
             return Add(id, kind, p.X, p.Y, p.Z, w.Yaw, width, height, title, body, image, tint, touch);
@@ -64,7 +64,7 @@ namespace Zurbax.Core
             for (int i = 0; i < 3; i++) On(w, "class" + i, PadKind.Card, -8.0f + (i - 1) * 1.18f, 1.35f, 1.12f, 1.7f, Looks.ClassNames[i], Looks.ClassText[i], "class_" + i, new[] { 0x3FA9F5, 0xE23B3B, 0x8E5BE0 }[i]);
             ComputerPads();
 
-            On(new Wall(-7.0f, 3.4f, 122), "run", PadKind.Board, 0, 2.95f, 2.1f, 1.05f, "LAST RUN", "", "", 0xFFFFFF, false, 0.52f);
+            On(new Wall(-7.0f, 3.4f, 122), "run", PadKind.Board, 0, 2.8f, 2.1f, 1.05f, "LAST RUN", "", "", 0xFFFFFF, false, 0.68f);
             On(Rooms.Gongs[0], "gongs", PadKind.Board, 0, 2.4f, 2.0f, 1.0f, "GONG RUN", "", "", 0xE23B3B, false, 0);
             for (int i = 0; i < Rooms.Gongs.Length; i++) On(Rooms.Gongs[i], "gong" + i, PadKind.Gong, 0, Rooms.GongY[i], 0.96f, 0.96f, (i + 1).ToString(), i == 0 ? "HIT TO START" : "", "", 0xFFC21A);
             On(Rooms.CourtWall, "court", PadKind.Board, 0, 2.35f, 3.3f, 1.4f, "HEAD HOOP", "", "", 0xFF8A2B, false, 0.06f);

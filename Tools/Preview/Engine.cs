@@ -238,7 +238,9 @@ namespace UnityEngine
     {
         internal static readonly Dictionary<string, int> Played = new Dictionary<string, int>();
         public AudioClip clip { get; set; } public float volume { get; set; } public float pitch { get; set; } public float spatialBlend { get; set; } public float minDistance { get; set; } public float maxDistance { get; set; } public float dopplerLevel { get; set; } public bool loop { get; set; } public bool playOnAwake { get; set; } public int priority { get; set; } public AudioRolloffMode rolloffMode { get; set; }
-        public void Play() { if (clip == null) Debug.LogWarning("PlayOneShot was called with a null AudioClip."); else Played[clip.name] = Played.TryGetValue(clip.name, out int n) ? n + 1 : 1; }
+        /// <summary>Told about every sound that starts, so a film can have them too.</summary>
+        public static Action<AudioSource> Heard;
+        public void Play() { Heard?.Invoke(this); if (clip == null) Debug.LogWarning("PlayOneShot was called with a null AudioClip."); else Played[clip.name] = Played.TryGetValue(clip.name, out int n) ? n + 1 : 1; }
         public void Stop() { }
     }
 
