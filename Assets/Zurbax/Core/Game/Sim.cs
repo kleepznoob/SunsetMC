@@ -332,6 +332,8 @@ namespace Zurbax.Core
             else { a.Stun = Math.Max(a.Stun, 0.45f); }
         }
 
+        private const float ParryTop = 20f;
+
         private void Parried(Ape a)
         {
             a.Stamina = Math.Min(Mods.Stamina, a.Stamina + 35f);
@@ -340,7 +342,8 @@ namespace Zurbax.Core
             if (a.Motor != null)
             {
                 Vector3 v = a.Motor.Velocity, f = M.Norm(M.Flat(v), M.Norm(M.Flat(a.Look), M.Forward));
-                a.Motor.Kick(f * Math.Max(12f, M.Flat(v).Length() + 2.5f) + M.Up * Math.Max(4.5f, v.Y));
+                // A bit faster each time, but not without end: with a crowd round you it used to add up to more than anybody can do.
+                float fast = M.Flat(v).Length(); a.Motor.Kick(f * Math.Max(12f, Math.Max(fast, Math.Min(fast + 2.5f, ParryTop))) + M.Up * Math.Max(4.5f, v.Y));
             }
         }
 

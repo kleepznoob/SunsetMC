@@ -55,7 +55,8 @@ namespace Zurbax.Core
             "HARD. Look away when it lights up, or you see nothing.",
             "HARD. It only moves when you do not look."
         };
-        private static readonly float[] FoeSize = { 0.6f, 0.6f, 1f, 0.62f, 0.6f, 0.6f, 0.55f, 0.42f, 0.6f, 0.55f, 0.55f, 0.6f };
+        /// <summary>From the middle of each to its edge. An ape is about half a metre across, so all of them are a good deal bigger than you.</summary>
+        private static readonly float[] FoeSize = { 1f, 1f, 1.35f, 1.02f, 1f, 1f, 0.92f, 0.7f, 1f, 0.92f, 0.92f, 1f };
         public static float SizeOf(Foe f) => FoeSize[(int)f];
         /// <summary>Scrap for tearing one in half.</summary>
         public static readonly int[] FoePay = { 30, 30, 40, 40, 60, 60, 30, 30, 40, 40, 60, 60 };
@@ -114,7 +115,7 @@ namespace Zurbax.Core
                     e.Stun -= dt; e.Vel *= Math.Max(0, 1 - 4 * dt); e.Pos += e.Vel * dt;
                     // Dazed enemies sink to where you can reach them.
                     Vector3 floor = Map.At(Map.Progress(e.Pos, out _), out _);
-                    if (e.Pos.Y > floor.Y + 1.0f) e.Pos.Y -= Math.Min(3f * dt, e.Pos.Y - floor.Y - 1.0f);
+                    if (e.Pos.Y > floor.Y + 1.25f) e.Pos.Y -= Math.Min(3f * dt, e.Pos.Y - floor.Y - 1.25f);
                     if (M.FlatDist(e.Pos, floor) > 1f) e.Pos += M.Norm(M.Flat(floor - e.Pos), Vector3.Zero) * 2f * dt;
                     if (e.Rings != null) Follow(e);
                     if (e.Stun <= 0) e.Calm(4f);
@@ -133,7 +134,7 @@ namespace Zurbax.Core
                     float speed = Math.Min(14f, 4.5f + e.T * 0.32f);
                     e.Vel = Vector3.Lerp(e.Vel, M.Norm(to, M.Forward) * speed, Math.Min(1, dt * 2.5f));
                     e.Pos += e.Vel * dt;
-                    if (d < 0.85f && a.Safe <= 0) { Die(a, Cause.TimeUp, e.Vel * 0.4f, true); if (a.IsBot) e.T = Math.Max(0, e.T - 8f); }
+                    if (d < 1.1f && a.Safe <= 0) { Die(a, Cause.TimeUp, e.Vel * 0.4f, true); if (a.IsBot) e.T = Math.Max(0, e.T - 8f); }
                     continue;
                 }
                 switch (e.Kind)
@@ -159,25 +160,25 @@ namespace Zurbax.Core
             float hop = (float)Math.Abs(Math.Sin(Time * 3.2 + i)); if (e.State != FoeState.Strike) e.Lap = Math.Max(0, e.Lap - 5f * dt);
             if (e.State == FoeState.Drift)
             {
-                Float(e, a.Head + fwd * 4.4f + side * 1.8f * M.Sin((float)Time * 0.6f + i) + M.Up * (hop * 0.8f - 0.6f), 7.5f, dt);
+                Float(e, a.Head + fwd * 5.4f + side * 2.2f * M.Sin((float)Time * 0.6f + i) + M.Up * (hop * 0.8f - 0.3f), 7.5f, dt);
                 if (e.Next <= 0 && d < 8f) { e.Go(FoeState.Warn); Say(EvKind.Aim, e.Pos, a.Id, (int)e.Kind); }
             }
             else if (e.State == FoeState.Warn)
             {
-                Float(e, a.Head + fwd * 4f + M.Up * 0.5f, 6f, dt);
+                Float(e, a.Head + fwd * 5f + M.Up * 0.5f, 6f, dt);
                 if (e.T < 0.75f) e.Aim = M.Norm(to + a.Vel * 0.2f, -fwd);
                 if (e.T > 1.05f) { e.Go(FoeState.Strike); e.Lap = 0; }
             }
             else
             {
                 // Falls apart into three on the way, so stepping aside is not enough: go between them.
-                e.Pos += e.Aim * 10f * dt; e.Lap = Math.Min(CubeGap, e.T * 4f); bool hit = false; for (int k = -1; k <= 1; k++) { Vector3 p = CubeAt(e, k); hit |= (a.Chest - p).Length() < 0.68f || (a.Head - p).Length() < 0.62f; }
+                e.Pos += e.Aim * 10f * dt; e.Lap = Math.Min(CubeGap, e.T * 6f); bool hit = false; for (int k = -1; k <= 1; k++) { Vector3 p = CubeAt(e, k); hit |= (a.Chest - p).Length() < 0.95f || (a.Head - p).Length() < 0.88f; }
                 if (hit) { if (Bite(i, a, 10, Cause.Cubey, e.Aim * 6.5f + M.Up * 3f)) Say(EvKind.Shove, e.Pos, a.Id); if (e.Stun <= 0) e.Calm(Rng.Range(5f, 8f)); }
                 else if (e.T > 0.9f) e.Calm(Rng.Range(4f, 7f));
             }
         }
 
-        private const float CubeGap = 1.7f;
+        public const float CubeGap = 2.6f;
         /// <summary>Where the pieces of a Cubey are that has fallen apart: -1, 0 and 1.</summary>
         public static Vector3 CubeAt(Enemy e, int k) => e.Pos + M.Norm(Vector3.Cross(M.Up, e.Aim), M.Right) * (k * e.Lap);
 
@@ -205,8 +206,8 @@ namespace Zurbax.Core
         // ---------------------------------------------------------------- Shreddy
 
         public const int WormRings = 30;
-        /// <summary>From one ring to the next. Thirty of them make twelve and a half metres of worm.</summary>
-        public const float WormGap = 0.42f;
+        /// <summary>From one ring to the next. Thirty of them make seventeen metres of worm.</summary>
+        public const float WormGap = 0.57f;
 
         /// <summary>
         /// Swims through the ground and the air in big loops round you. Stand still and it comes up under your feet and
@@ -218,12 +219,12 @@ namespace Zurbax.Core
             if (e.State == FoeState.Hold)
             {
                 // It has your arm and lifts you off the floor by it.
-                if (a.HeldBy == i) { e.Pos = Vector3.Lerp(e.Pos, a.HeldAt + M.Down * 0.6f, Math.Min(1, dt * 12)); if (e.T < 1.2f) a.HeldAt += M.Up * (0.8f * dt); e.Aim = M.Norm(a.Head - e.Pos, M.Up); }
+                if (a.HeldBy == i) { e.Pos = Vector3.Lerp(e.Pos, a.HeldAt + M.Down * 0.8f, Math.Min(1, dt * 12)); if (e.T < 1.2f) a.HeldAt += M.Up * (0.8f * dt); e.Aim = M.Norm(a.Head - e.Pos, M.Up); }
                 else { e.Vel = M.Down * 9f; e.Calm(Rng.Range(4f, 7f)); }
             }
             else if (e.State == FoeState.Drift)
             {
-                float lap = e.Lap; Vector3 goal = a.Head + (side * M.Cos(lap) + fwd * M.Sin(lap)) * 8.5f + M.Up * (-2.6f + 4.6f * M.Sin(lap * 2));
+                float lap = e.Lap; Vector3 goal = a.Head + (side * M.Cos(lap) + fwd * M.Sin(lap)) * 9.5f + M.Up * (-2.6f + 4.6f * M.Sin(lap * 2));
                 if ((goal - e.Pos).Length() < 5f) e.Lap += dt * 1.1f;
                 Swim(e, goal, 9f + Math.Max(0, d - 13f) * 1.6f, 3f, dt);
                 // Loitering is what brings it up from below.
@@ -244,7 +245,7 @@ namespace Zurbax.Core
             else if (e.State == FoeState.Warn)
             {
                 // Down in front of you, up out of the ground like a cobra, a look, and then it lets itself fall on you.
-                Vector3 stand = a.Head + fwd * 6f + M.Up * 1.6f;
+                Vector3 stand = a.Head + fwd * 7f + M.Up * 2f;
                 if (e.Shots < 2)
                 {
                     Vector3 goal = e.Shots == 0 ? stand + fwd * 3f + M.Down * 7f : stand; float left = (goal - e.Pos).Length();
@@ -280,7 +281,7 @@ namespace Zurbax.Core
             if (e.Bump > 0 || e.State == FoeState.Hold || !a.Alive || a.Safe > 0) return;
             for (int k = 2; k < WormRings; k++)
             {
-                Vector3 off = a.Chest - e.Rings[k]; if (off.Length() > 1.1f) continue;
+                Vector3 off = a.Chest - e.Rings[k]; if (off.Length() > 1.45f) continue;
                 // That much worm just pushes you out of the way.
                 e.Bump = 1.2f; Knock(a, M.Norm(M.Flat(off), side) * 5f + M.Up * 3f); Say(EvKind.Shove, e.Rings[k], a.Id); break;
             }
@@ -332,7 +333,7 @@ namespace Zurbax.Core
             if (e.State == FoeState.Drift)
             {
                 float hop = (float)Math.Abs(Math.Sin(Time * 3.6 + i));
-                Float(e, a.Head + fwd * 7f + side * 2.5f * M.Sin((float)Time * 0.8f) + M.Up * (hop * 0.9f - 0.6f), 8f, dt);
+                Float(e, a.Head + fwd * 7f + side * 2.5f * M.Sin((float)Time * 0.8f) + M.Up * (hop * 0.9f - 0.3f), 8f, dt);
                 if (e.Next > 0 || d > 13f) return;
                 e.Go(FoeState.Warn); e.Shots = 3; e.Size = FoeSize[(int)Foe.Bomby];
                 if (e.Trick == Throws) Say(EvKind.Aim, e.Pos, a.Id, (int)e.Kind); else Say(EvKind.Fuse, e.Pos, a.Id);
@@ -398,12 +399,12 @@ namespace Zurbax.Core
         {
             if (e.State == FoeState.Drift)
             {
-                Float(e, a.Head - fwd * 3.6f + side * 2.6f * M.Sin((float)Time * 0.7f + i) + M.Up * 0.9f, 9.5f, dt);
+                Float(e, a.Head - fwd * 4.2f + side * 2.8f * M.Sin((float)Time * 0.7f + i) + M.Up * 1.3f, 9.5f, dt);
                 if (e.Next <= 0 && d < 8f) { e.Go(FoeState.Warn); Say(EvKind.Aim, e.Pos, a.Id, (int)e.Kind); }
             }
             else if (e.State == FoeState.Warn)
             {
-                Float(e, a.Head + side * 2.4f + fwd * 1.5f + M.Up * 0.6f, 9.5f, dt);
+                Float(e, a.Head + side * 3f + fwd * 1.8f + M.Up * 0.8f, 9.5f, dt);
                 if (e.T < 0.65f) e.Aim = M.Norm(to + a.Vel * 0.25f, -fwd);
                 if (e.T > 0.85f) e.Go(FoeState.Strike);
             }

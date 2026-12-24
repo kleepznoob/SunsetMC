@@ -68,7 +68,7 @@ namespace Zurbax.Core
                 if (e.T < 0.9f) return;
                 for (int k = -1; k <= 1; k += 2)
                 {
-                    const float t = 1.15f; Vector3 from = e.Pos + M.Up * 0.6f + side * (0.18f * k), goal = a.Chest + a.Vel * 0.5f + side * (k < 0 ? 0 : (Rng.Chance(0.5f) ? 1 : -1) * Rng.Range(0.6f, 1.1f));
+                    const float t = 1.15f; Vector3 from = e.Pos + M.Up * 0.9f + side * (0.27f * k), goal = a.Chest + a.Vel * 0.5f + side * (k < 0 ? 0 : (Rng.Chance(0.5f) ? 1 : -1) * Rng.Range(0.6f, 1.1f));
                     Shots.Add(new Shot { Pos = from, Vel = (goal - from) / t + M.Up * (9.81f * 0.5f * t), Life = 2.6f, Toast = true });
                 }
                 Say(EvKind.Pop, e.Pos, a.Id); e.Go(FoeState.Strike);
@@ -101,7 +101,7 @@ namespace Zurbax.Core
             {
                 // Off along the track with it, a bit slower than an ape in a hurry. Catch it and you get twice as much back.
                 e.Lap += 5.4f * dt; Float(e, Map.At(Math.Min(Map.Length - 1f, e.Lap), out _) + M.Up * (0.9f + 0.35f * Math.Abs(M.Sin((float)Time * 9f))), 9f, dt); e.Aim = M.Norm(e.Vel, e.Aim);
-                bool caught = d < 0.95f || a.LeftArm && (a.HandL - e.Pos).Length() < 0.65f || a.RightArm && (a.HandR - e.Pos).Length() < 0.65f;
+                bool caught = d < 1.2f || a.LeftArm && (a.HandL - e.Pos).Length() < 0.9f || a.RightArm && (a.HandR - e.Pos).Length() < 0.9f;
                 if (e.T > 0.7f && caught) StunFoe(i); else if (e.T > 10f || e.Lap > Map.Length - 1f) Hide(e, Rng.Range(4f, 7f));
             }
         }
@@ -125,7 +125,7 @@ namespace Zurbax.Core
             // Whoever holds on to something stays where they are.
             if (a.Motor != null && a.Safe <= 0 && d < 16f && Vector3.Dot(a.Motor.Velocity, way) < 9f) a.Motor.Push(way * (24f * dt));
             if ((int)(e.T * 10) >= e.Shots) { e.Shots++; Say(EvKind.Pull, e.Pos, a.Id, e.Shots); }
-            if (Touches(e, a) || (e.Pos - a.Chest).Length() < 1.15f) { Bite(i, a, 14, Cause.Magno, -way * 7f + M.Up * 3f); if (e.Stun <= 0) e.Calm(Rng.Range(5f, 7f)); }
+            if (Touches(e, a) || (e.Pos - a.Chest).Length() < 1.55f) { Bite(i, a, 14, Cause.Magno, -way * 7f + M.Up * 3f); if (e.Stun <= 0) e.Calm(Rng.Range(5f, 7f)); }
             else if (e.T > PullTime) { if (a.IsBot && Rng.Chance(0.4f)) Bite(i, a, 14, Cause.Magno, Vector3.Zero); if (e.Stun <= 0) e.Calm(Rng.Range(4.5f, 6.5f)); }
         }
 
@@ -135,7 +135,7 @@ namespace Zurbax.Core
         {
             if (e.State == FoeState.Drift)
             {
-                Float(e, a.Head + fwd * 3.6f + side * 1.8f * M.Sin((float)Time * 0.8f) + M.Up * 0.4f, 8.5f, dt);
+                Float(e, a.Head + fwd * 4.1f + side * 1.8f * M.Sin((float)Time * 0.8f) + M.Up * 0.4f, 8.5f, dt);
                 if (e.Next <= 0 && d < 5f) { e.Go(FoeState.Warn); Say(EvKind.Alarm, e.Pos, a.Id); }
                 return;
             }
@@ -196,7 +196,7 @@ namespace Zurbax.Core
             e.Aim = M.Norm(M.Flat(to), M.Forward); e.Pos += e.Aim * 6.4f * dt;
             // You cannot see it coming, but you can hear it.
             e.Bump -= dt; if (e.Bump <= 0) { e.Bump = 0.55f; Say(EvKind.Scrape, e.Pos, a.Id); }
-            if (d < 1.9f) e.Go(FoeState.Strike);
+            if (d < 2.4f) e.Go(FoeState.Strike);
         }
     }
 }

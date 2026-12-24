@@ -70,7 +70,7 @@ namespace Zurbax.View
             if (e.Kind == Foe.Corrupt)
             {
                 Vector3 side = Vector3.Cross(Vector3.up, to).normalized; float size = Wide(e);
-                if (Random.value < dt * 16) fx.Ember(at + side * (Random.Range(-0.45f, 0.45f) * size) + Vector3.up * (Random.Range(-0.1f, 0.7f) * size)); if (Random.value < dt * 3) fx.Smoke(at + Vector3.up * size, 1, 0.3f, 0.35f);
+                if (Random.value < dt * 16) fx.Ember(at + side * (Random.Range(-0.45f, 0.45f) * size) + Vector3.up * (Random.Range(0.3f, 1.1f) * size)); if (Random.value < dt * 3) fx.Smoke(at + Vector3.up * (size * 1.4f), 1, 0.4f, 0.35f);
             }
             if (e.Stun > 0) { for (int k = 0; k < 3; k++) { float w = t * 5 + k * 2.1f; fx.Sign(at + new Vector3(Mathf.Cos(w) * e.Size, e.Size * 1.5f, Mathf.Sin(w) * e.Size), 0.24f, 3, Color.white); } return; }
             if (e.Kind == Foe.Bomby && Random.value < (e.State == FoeState.Warn ? 0.9f : 0.4f)) fx.Spark(at + Vector3.up * (e.Size * 1.55f));
@@ -78,17 +78,17 @@ namespace Zurbax.View
             // Rings run from you into the magnet while it pulls.
             if (e.Kind == Foe.Magno && e.State == FoeState.Strike) for (int k = 0; k < 3; k++) { float f = 1 - (t * 1.4f + k / 3f) % 1f; Loop(fx, at + way * (0.9f + f * Mathf.Max(0, to.magnitude - 2f)), way, 0.5f + 0.5f * f, 9, 0.05f, new Color(1, 0.89f, 0.36f, 1)); }
             // How far the alarm reaches, and a second ring that closes: when it is shut, it goes off.
-            if (e.Kind == Foe.Ticky && e.State == FoeState.Warn) { Vector3 low = at - Vector3.up * 1.05f; Loop(fx, low, Vector3.up, Sim.AlarmReach, 22, 0.09f, new Color(1, 0.25f, 0.15f, 1)); Loop(fx, low, Vector3.up, Sim.AlarmReach * Mathf.Clamp01(1 - e.T / Sim.AlarmTime), 16, 0.07f, new Color(1, 0.9f, 0.4f, 1)); }
+            if (e.Kind == Foe.Ticky && e.State == FoeState.Warn) { Vector3 low = at - Vector3.up * 1.35f; Loop(fx, low, Vector3.up, Sim.AlarmReach, 22, 0.09f, new Color(1, 0.25f, 0.15f, 1)); Loop(fx, low, Vector3.up, Sim.AlarmReach * Mathf.Clamp01(1 - e.T / Sim.AlarmTime), 16, 0.07f, new Color(1, 0.9f, 0.4f, 1)); }
             if (e.Kind == Foe.Lootie && e.State == FoeState.Angry && Random.value < dt * 14) fx.Stars(at, 1, 1.5f);
             if (e.State == FoeState.Warn && e.Kind != Foe.Lootie && (e.Kind != Foe.Shreddy || e.Shots > 1))
             {
-                fx.Sign(at + Vector3.up * (e.Size * (e.Kind == Foe.Bomby ? 2.6f : e.Kind == Foe.Corrupt ? 2.4f : 1.7f)), 0.55f + 0.1f * Mathf.Sin(t * 20), 14, Color.white); bool rolls = e.Kind == Foe.Bomby && e.Trick == Sim.Rolls;
-                if (e.Kind == Foe.Cubey) for (int k = -1; k <= 1; k++) fx.Line(at, Art.V(Sim.CubeAt(e, k) + e.Aim * 9f) + Vector3.Cross(Vector3.up, Art.V(e.Aim)).normalized * (1.7f * k), 0.04f + 0.02f * Mathf.Sin(t * 40), new Color(1, 0.25f, 0.2f, 0.85f));
+                fx.Sign(at + Vector3.up * (e.Size * (e.Kind == Foe.Bomby ? 2.6f : e.Kind == Foe.Corrupt ? 3.1f : 1.7f)), 0.55f + 0.1f * Mathf.Sin(t * 20), 14, Color.white); bool rolls = e.Kind == Foe.Bomby && e.Trick == Sim.Rolls;
+                if (e.Kind == Foe.Cubey) for (int k = -1; k <= 1; k++) fx.Line(at, Art.V(Sim.CubeAt(e, k) + e.Aim * 9f) + Vector3.Cross(Vector3.up, Art.V(e.Aim)).normalized * (Sim.CubeGap * k), 0.04f + 0.02f * Mathf.Sin(t * 40), new Color(1, 0.25f, 0.2f, 0.85f));
                 if (e.Kind == Foe.Disc || e.Kind == Foe.Corrupt || e.Kind == Foe.Shreddy || rolls) fx.Line(at, at + Art.V(e.Aim) * (rolls ? 9f : 14f), 0.05f + 0.03f * Mathf.Sin(t * 40), new Color(1, 0.25f, 0.2f, 0.85f));
                 if (e.Kind == Foe.Bomby && e.Trick == Sim.Drops) fx.Ring(at, to.normalized, 2.8f * Mathf.Clamp01(e.T / 1.05f), new Color(1, 0.25f, 0.15f, 1));
             }
             // The floor shakes where the worm is about to come out.
-            if (e.Kind == Foe.Shreddy && e.Trick == 0 && e.State == FoeState.Warn) { Vector3 hole = Art.V(e.Spot) + Vector3.up * 4.15f; fx.Ring(hole, Vector3.up, 1.1f + 0.15f * Mathf.Sin(t * 30), new Color(1, 0.25f, 0.15f, 1)); if (Random.value < 0.35f) fx.Dust(hole + Random.insideUnitSphere * 0.7f, Vector3.up, 1, 0.45f); }
+            if (e.Kind == Foe.Shreddy && e.Trick == 0 && e.State == FoeState.Warn) { Vector3 hole = Art.V(e.Spot) + Vector3.up * 4.15f; fx.Ring(hole, Vector3.up, 1.5f + 0.15f * Mathf.Sin(t * 30), new Color(1, 0.25f, 0.15f, 1)); if (Random.value < 0.35f) fx.Dust(hole + Random.insideUnitSphere * 0.7f, Vector3.up, 1, 0.45f); }
             if (e.Late && to.magnitude < 25f && Random.value < 0.2f) fx.Smoke(at + Random.insideUnitSphere * 0.6f, 1, 0.5f, 0.35f);
         }
 

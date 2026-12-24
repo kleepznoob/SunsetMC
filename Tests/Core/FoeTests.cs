@@ -40,12 +40,30 @@ public class FoeTests
     [Fact]
     public void Cubey_falls_apart_into_three_and_a_gap_between_them_is_safe()
     {
-        foreach (float aside in new[] { 0f, 0.95f, 1.7f })
+        foreach (float aside in new[] { 0f, Sim.CubeGap * 0.5f, Sim.CubeGap })
         {
             Sim s = Arena(); Enemy e = s.AddFoe(Foe.Cubey); Vector3 right = Vector3.Cross(M.Up, -M.Forward); e.Pos = s.Me.Chest + M.Forward * 8f + right * aside; e.Aim = -M.Forward; e.Go(FoeState.Strike); e.Lap = 0; float widest = 0;
             Run(s, 1.2f, null, () => { widest = Math.Max(widest, (Sim.CubeAt(e, 1) - Sim.CubeAt(e, -1)).Length()); return e.State != FoeState.Strike; });
-            Assert.InRange(widest, 3.2f, 3.5f); if (aside == 0.95f) Assert.Equal(100, s.Me.Hp); else Assert.Equal(90, s.Me.Hp);
+            Assert.InRange(widest, Sim.CubeGap * 2 - 0.2f, Sim.CubeGap * 2 + 0.1f); if (aside == Sim.CubeGap * 0.5f) Assert.Equal(100, s.Me.Hp); else Assert.Equal(90, s.Me.Hp);
             Run(s, 1f); Assert.Equal(0, e.Lap);
+        }
+    }
+
+    [Fact]
+    public void Parrying_a_whole_crowd_does_not_add_up_to_a_speed_nobody_can_reach()
+    {
+        Sim s = Arena(); for (int i = 0; i < 12; i++) s.AddFoe(Foe.Disc); float top = 0;
+        for (int i = 0; i < 12; i++) { s.Me.Safe = 0; s.Me.Parry = 1; s.Hurt(s.Me, 10, Cause.Disc, M.Up, out bool parried); Assert.True(parried); top = Math.Max(top, M.Flat(s.Me.Motor.Velocity).Length()); }
+        Assert.InRange(top, 15f, 20.1f);
+    }
+
+    [Fact]
+    public void Every_enemy_is_bigger_than_you_and_its_drawing_is_bigger_than_what_can_hit_you()
+    {
+        for (Foe f = 0; f < Foe.Count; f++)
+        {
+            var art = new FoeArt(); var e = new Enemy { Kind = f, Size = Sim.SizeOf(f), Aim = -M.Forward, State = FoeState.Warn, T = 1 }; if (f == Foe.Shreddy) { e.Rings = new Vector3[Sim.WormRings]; for (int i = 0; i < e.Rings.Length; i++) e.Rings[i] = M.Down * (i * Sim.WormGap); }
+            art.Begin(M.Forward * -8f, 1, Dt); art.Draw(e, 0); float wide = art.Ink.Pos.Concat(art.Fire.Pos).Max(p => Math.Abs(p.X)); Assert.True(wide > 0.9f && wide > Sim.SizeOf(f), $"{f} is {wide * 2:0.0} m wide and hits at {Sim.SizeOf(f)}");
         }
     }
 

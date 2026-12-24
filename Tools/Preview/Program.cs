@@ -150,8 +150,8 @@ static void Play(string what)
             // All of them in two rows, then each one calm, about to strike and dazed.
             Boot(null); Run(0.2f);
             {
-                var o = new System.Numerics.Vector3(-16, 4, 2); float[] at = { -4.6f, -2.8f, -0.9f, 0.95f, 2.7f, 4.7f }; Vector3 front = U(o) + new Vector3(0, 0.3f, -8);
-                FoeView v = Foes(Enumerable.Range(0, 12).Select(i => (new System.Numerics.Vector3(o.X - at[i % 6], o.Y + (i < 6 ? 1.35f : -1.35f), o.Z), (Foe)i, i == (int)Foe.Lootie ? FoeState.Strike : FoeState.Drift, 0f)), front); Shot("group", front, U(o), 50, "Messages,Wrist,Bars"); v.Clear(); Frame();
+                var o = new System.Numerics.Vector3(-16, 4, 2); float[] at = { -8.6f, -5.1f, -1.9f, 1.9f, 5f, 8.4f }; Vector3 front = U(o) + new Vector3(0, 0.3f, -13);
+                FoeView v = Foes(Enumerable.Range(0, 12).Select(i => (new System.Numerics.Vector3(o.X - at[i % 6], o.Y + (i < 6 ? 2.6f : -1.7f), o.Z), (Foe)i, i == (int)Foe.Lootie ? FoeState.Strike : FoeState.Drift, 0f)), front); Rack(1, _ => new Ape { Fur = 5 }, _ => o + new System.Numerics.Vector3(0, 0.55f, 0), out ApeView[] ape); Shot("group", front, U(o), 50, "Messages,Wrist,Bars"); ape[0].Free(); v.Clear(); Frame();
                 for (int k = int.TryParse(Environment.GetEnvironmentVariable("FROM"), out int first) ? first : 0; k < 12; k++) for (int s = 0; s < 3; s++)
                 {
                     Vector3 eye = U(o) + new Vector3(s == 1 ? 1.3f : s == 2 ? -1.6f : 0, 0.4f, -2.9f); v = Foes(new[] { (o, (Foe)k, s == 1 ? k == 2 ? FoeState.Hold : k >= 6 ? FoeState.Strike : FoeState.Warn : FoeState.Drift, s == 2 ? 5f : 0) }, eye); Shot(((Foe)k).ToString().ToLower() + "_" + s, eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.1f : 0), 42, "Messages,Wrist,Bars"); v.Clear(); Frame();

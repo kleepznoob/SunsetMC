@@ -496,7 +496,7 @@ public class GameTests
             bool glows = f == Foe.Bulby && stun <= 0 && (st == FoeState.Strike || st == FoeState.Angry || st == FoeState.Warn && e.T > 0.4f); Assert.True(art.Ink.Tris.Count > 0 != glows); Assert.Equal(f == Foe.Corrupt || glows, art.Fire.Tris.Count > 0); Assert.Equal(f == Foe.Corrupt, art.FireHeat > 0);
             foreach (MeshData m in new[] { art.Ink, art.Fire })
             {
-                Assert.All(m.Tris, i => Assert.InRange(i, 0, m.Pos.Count - 1)); Assert.All(m.Uv, u => Assert.True(u.X >= 0 && u.X <= 1 && u.Y >= 0 && u.Y <= 1)); Assert.All(m.Pos, p => Assert.True(M.Finite(p) && p.Length() < (f == Foe.Shreddy ? 16 : 4.6f), $"{f} {st} {p}"));
+                Assert.All(m.Tris, i => Assert.InRange(i, 0, m.Pos.Count - 1)); Assert.All(m.Uv, u => Assert.True(u.X >= 0 && u.X <= 1 && u.Y >= 0 && u.Y <= 1)); Assert.All(m.Pos, p => Assert.True(M.Finite(p) && p.Length() < (f == Foe.Shreddy ? 21 : 8.2f), $"{f} {st} {p}"));
                 if (k < 10 && f != Foe.Shreddy) for (int i = 0; i < m.Tris.Count; i += 3) { Vector3 a = m.Pos[m.Tris[i]], n = Vector3.Cross(m.Pos[m.Tris[i + 1]] - a, m.Pos[m.Tris[i + 2]] - a); Assert.True(Math.Abs(Vector3.Dot(M.Norm(n, M.Up), M.Norm(eye, M.Up))) > 0.75f, $"{f} {st} is seen from the side"); }
             }
         }

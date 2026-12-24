@@ -36,8 +36,10 @@ namespace Zurbax.Core
         public bool Blood = true;
 
         /// <summary>How wide a drawing's square is in metres, for the ones that are one piece.</summary>
-        private static readonly float[] Wide = { 1.95f, 1.5f, 2.65f, 1.75f, 1.65f, 1.4f, 1.5f, 1.15f, 1.7f, 1.55f, 1.6f, 1.7f };
+        private static readonly float[] Wide = { 3.5f, 2.7f, 3.8f, 3.15f, 3f, 2.5f, 2.7f, 2.05f, 3.05f, 2.8f, 2.9f, 3.05f };
         private const float Times = 5f;
+        /// <summary>From Corrupt's chest up to its neck, where its drawing hangs from.</summary>
+        private const float Chest = 0.42f;
         /// <summary>A bomb's fuse sticks out on top, so its drawing hangs this much higher than its middle.</summary>
         private const float Fuse = 0.156f;
 
@@ -111,8 +113,8 @@ namespace Zurbax.Core
                     break;
                 case Foe.Lootie:
                     // Turns and bobs like any other piece of scrap, until you are close.
-                    if (!dazed && e.State == FoeState.Drift) { c = Cut.LootieHide; roll = 0; size *= 0.58f; w = 0.1f + 0.9f * Math.Abs(M.Cos(_t * 1.92f + id)); break; }
-                    c = dazed ? Cut.LootieDazed : (e.State == FoeState.Angry ? Cut.LootieRun : Cut.LootieBite) + k; if (e.State == FoeState.Warn && !dazed) size *= 0.58f + 0.42f * M.Clamp01(e.T / 0.16f); if (e.State == FoeState.Angry && !dazed) { roll = 0.2f * M.Sin(_t * 9); h = 0.92f + 0.12f * Math.Abs(M.Sin(_t * 9)); } break;
+                    if (!dazed && e.State == FoeState.Drift) { c = Cut.LootieHide; roll = 0; size *= 0.33f; w = 0.1f + 0.9f * Math.Abs(M.Cos(_t * 1.92f + id)); break; }
+                    c = dazed ? Cut.LootieDazed : (e.State == FoeState.Angry ? Cut.LootieRun : Cut.LootieBite) + k; if (e.State == FoeState.Warn && !dazed) size *= 0.33f + 0.67f * M.Clamp01(e.T / 0.16f); if (e.State == FoeState.Angry && !dazed) { roll = 0.2f * M.Sin(_t * 9); h = 0.92f + 0.12f * Math.Abs(M.Sin(_t * 9)); } break;
                 case Foe.Magno: c = Pick(Cut.Magno, struck ? Cut.MagnoOn : Cut.MagnoMad, Cut.MagnoDazed, Cut.MagnoShut); if (struck) { h = 1 + 0.07f * M.Sin(_t * 24); w = 1 - 0.07f * M.Sin(_t * 24); } break;
                 case Foe.Ticky:
                     c = Pick(Cut.Ticky, Cut.TickyRing, Cut.TickyDazed, Cut.TickyShut); up = 0.06f; if (dazed) break;
@@ -127,7 +129,7 @@ namespace Zurbax.Core
                 default: Corrupt(e, id, size, dazed, mad, struck || e.Late && !dazed, k); return;
             }
             if (e.Kind == Foe.Bomby) up = Fuse;
-            if (e.Kind == Foe.Cubey && !dazed && e.Lap > 0.05f) { size *= 1 - 0.17f * Math.Min(1.7f, e.Lap); for (int i = -1; i <= 1; i++) Whole(Facing(Sim.CubeAt(e, i), size, roll * (i == 0 ? 1 : i * 0.8f) + i), c, w, h, 0); return; }
+            if (e.Kind == Foe.Cubey && !dazed && e.Lap > 0.05f) { size *= 1 - 0.29f * Math.Min(1, e.Lap / Sim.CubeGap); for (int i = -1; i <= 1; i++) Whole(Facing(Sim.CubeAt(e, i), size, roll * (i == 0 ? 1 : i * 0.8f) + i), c, w, h, 0); return; }
             Whole(Facing(e.Pos, size, roll), c, w, h, dazed ? e.Pull : 0, up, lit);
         }
 
@@ -154,11 +156,11 @@ namespace Zurbax.Core
         }
 
         private readonly Enemy _self = new Enemy();
-        /// <summary>The monster you play, as the mirror shows it. Of the worm there is only room for the head.</summary>
+        /// <summary>The monster you play, as the mirror shows it: no bigger than an ape, because that is who is inside. Of the worm there is only room for the head.</summary>
         public void Self(Foe kind, Vector3 at)
         {
             if (kind == Foe.Shreddy) { Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(77), 1, 1, 0); return; }
-            _self.Kind = kind; _self.Pos = at; _self.Size = Sim.SizeOf(kind) * 0.8f; Draw(_self, 77);
+            _self.Kind = kind; _self.Pos = kind == Foe.Corrupt ? at + M.Down * 0.35f : at; _self.Size = Sim.SizeOf(kind) * 0.44f; Draw(_self, 77);
         }
 
         /// <summary>What is in the air: a slice of toast, goo, and what you throw when you are the monster.</summary>
@@ -177,18 +179,18 @@ namespace Zurbax.Core
         /// </summary>
         private void Worm(Enemy e, int id, bool dazed, bool mad, int k)
         {
-            const float fat = 0.95f, cell = 512f / 472f; int n = e.Rings.Length; Vector3 last = e.Rings[0];
+            const float fat = 1.35f, cell = 512f / 472f; int n = e.Rings.Length; Vector3 last = e.Rings[0];
             for (int i = 1; i < n; i++)
             {
                 float f = i / (n - 1f), r = fat * (1 + 0.05f * M.Sin(i * 1.1f - _t * 6)) * (f > 0.55f ? M.Lerp(1, 0.6f, (f - 0.55f) / 0.45f) : 1); Vector3 p = e.Rings[i], along = M.Norm(last - p, M.Up); last = p;
                 // It never stops wriggling, least of all in the middle.
-                p += M.Norm(Vector3.Cross(along, M.Up), M.Right) * (0.2f * M.Sin(_t * 5 - i * 0.62f) * M.Clamp01(i / 5f)); Board b = Facing(p, 2 * r * cell, dazed ? 0 : 0.25f * M.Sin(i * 2.4f)); float back = -0.03f * i;
-                float hang = 0.42f + 1.3f * Math.Abs(Vector3.Dot(along, b.N)), grow = 1 + hang / Math.Max(0.5f, (_eye - p).Length()); Put(Ink, b, Cut.WormInk, 0, 0, grow, grow, back - hang);
+                p += M.Norm(Vector3.Cross(along, M.Up), M.Right) * (0.27f * M.Sin(_t * 5 - i * 0.62f) * M.Clamp01(i / 5f)); Board b = Facing(p, 2 * r * cell, dazed ? 0 : 0.25f * M.Sin(i * 2.4f)); float back = -0.04f * i;
+                float hang = 0.57f + 1.75f * Math.Abs(Vector3.Dot(along, b.N)), grow = 1 + hang / Math.Max(0.5f, (_eye - p).Length()); Put(Ink, b, Cut.WormInk, 0, 0, grow, grow, back - hang);
                 if (i == n - 1) { Put(Ink, b, Cut.Tail, 0, 0, 1, 1, back - 0.02f, (float)Math.Atan2(-Vector3.Dot(-along, b.X), Vector3.Dot(-along, b.Y))); continue; }
                 Put(Ink, b, i % 5 == 3 ? Cut.RingRough : i % 2 == 0 ? Cut.Ring : Cut.RingBare, 0, 0, 1, 1, back);
             }
-            Vector3 at = e.Rings[0]; bool chew = e.State == FoeState.Hold && !dazed; float sway = dazed ? 0.3f * M.Sin(_t * 6) : chew ? 0.22f * M.Sin(_t * 31) : 0.08f * M.Sin(_t * 3 + id); Board h = Facing(at, 2.65f * (1 + (mad ? 0.05f * M.Sin(_t * 17) : 0)), sway);
-            float look = Vector3.Dot(e.Aim, h.N); const float near = 0.4f;
+            Vector3 at = e.Rings[0]; bool chew = e.State == FoeState.Hold && !dazed; float sway = dazed ? 0.3f * M.Sin(_t * 6) : chew ? 0.22f * M.Sin(_t * 31) : 0.08f * M.Sin(_t * 3 + id); Board h = Facing(at, Wide[(int)Foe.Shreddy] * (1 + (mad ? 0.05f * M.Sin(_t * 17) : 0)), sway);
+            float look = Vector3.Dot(e.Aim, h.N); const float near = 0.54f;
             if (dazed || look > 0.42f || chew) { Cut c = dazed ? Cut.WormDazed : chew ? (int)(_t * 9) % 2 == 0 ? Cut.WormChew : Cut.WormMad : (mad ? Cut.WormMad : Cut.Worm) + k; if (dazed && e.Pull > 0.02f) { Whole(new Board { At = h.At + h.N * near, X = h.X, Y = h.Y, N = h.N, Size = h.Size }, c, 1, 1, e.Pull); return; } Put(Ink, h, c, 0, 0.098f, 1, 1, near); return; }
             if (look < -0.6f) { Put(Ink, h, Cut.WormAway, 0, 0.098f, 1, 1, near); return; }
             // On its way past: the drawing from the side, turned the way it goes, eyes up.
@@ -201,7 +203,7 @@ namespace Zurbax.Core
         {
             // It jerks from one place to the next, like a bad tape.
             int beat = (int)(_t * 11); float Jerk(int s) => mad && MeshData.Hash(new Vector3(beat, s, id)) > 0.72f ? (MeshData.Hash(new Vector3(s, beat, 7)) - 0.5f) * 0.16f : 0;
-            float pull = dazed ? e.Pull * 0.5f / size : 0, breath = 0.012f * M.Sin(_t * 3.1f), swing = 0.09f * M.Sin(_t * 1.9f), big = lunge ? 1.12f : 1; Board b = Facing(e.Pos + M.Up * 0.12f, size * big, dazed ? 0.2f * M.Sin(_t * 7) : 0.04f * M.Sin(_t * 1.4f));
+            float pull = dazed ? e.Pull * 0.5f / size : 0, breath = 0.012f * M.Sin(_t * 3.1f), swing = 0.09f * M.Sin(_t * 1.9f), big = lunge ? 1.12f : 1; Board b = Facing(e.Pos + M.Up * (Chest * size), size * big, dazed ? 0.2f * M.Sin(_t * 7) : 0.04f * M.Sin(_t * 1.4f));
             float burn = (mad ? 1.12f : dazed ? 0.62f : 1) * (e.Late ? 1.2f : 1); int f = (int)(_t * 9) % 4;
             // Two jagged layers from the shoulders up, all the way round its head, and a bit on everything else that is left.
             Put(Fire, b, Cut.Fire + f, 0, -0.33f + 0.75f * burn, 1.59f, 1.59f * burn, -0.16f); FireAt = b.On(0, 0.35f); FireHeat = burn * (0.86f + 0.14f * M.Sin(_t * 23) * M.Sin(_t * 7.3f));
