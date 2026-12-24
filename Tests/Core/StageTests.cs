@@ -26,10 +26,10 @@ public class StageTests
     {
         MapDef map = Stages.Build(id);
         _out.WriteLine($"{map.Name}: {map.Shapes.Count} blocks, {map.Chunks} sections, {map.Length:0} m, {map.Spots.Count} spots");
-        Assert.Equal(10, map.Chunks);
-        Assert.InRange(map.Length, 200f, 420f);
+        Assert.Equal(16, map.Chunks);
+        Assert.InRange(map.Length, 440f, 700f); Assert.Equal(5, map.SkullWays.Count);
         Assert.True(map.Shapes.Count > 120);
-        Assert.Equal(2, map.Spots.Count(s => s.Kind == SpotKind.Beacon));
+        Assert.InRange(map.Spots.Count(s => s.Kind == SpotKind.Beacon), 4, 5);
         Assert.Single(map.Spots, s => s.Kind == SpotKind.Exit);
         Assert.All(map.Shapes, s => Assert.True(s.Half.X > 0.01f && s.Half.Y > 0.01f && s.Half.Z > 0.01f && M.Finite(s.Pos)));
         var w = new CollisionWorld(map);
@@ -61,7 +61,7 @@ public class StageTests
         var s = NewRun(id, mods: new Mods { Hp = 1e6f });
         var pilot = new Autopilot();
         float dt = 1f / 72f; int worst = 0; float at = 0; int seen = 1;
-        while (!s.Over && s.Clock < 400f)
+        while (!s.Over && s.Clock < 700f)
         {
             PlayerInput input = pilot.Step(s, dt);
             int falls = pilot.Falls;
@@ -73,7 +73,31 @@ public class StageTests
         }
         _out.WriteLine($"{id}: won {s.Won} in {s.Clock:0.0}s, falls {pilot.Falls}, scrap {s.Scrap}");
         Assert.True(s.Won, $"stuck at stop {worst}/{s.Route.Stops.Count} section {s.Route.Stops[Math.Min(worst, s.Route.Stops.Count - 1)].Chunk} aim {s.Route.At(worst, s.Time)} me {s.Me.Head} vel {s.Me.Vel} hp {s.Me.Hp}");
-        Assert.InRange(pilot.Falls, 0, 4);
+        Assert.InRange(pilot.Falls, 0, 5);
+    }
+
+    /// <summary>Every gold skull can really be climbed to, hold by hold, with nothing but two hands.</summary>
+    [Theory] [MemberData(nameof(Ids))]
+    public void Every_skull_can_be_reached(string id)
+    {
+        var bad = new System.Text.StringBuilder();
+        for (int k = 0; k < 5; k++)
+        {
+            MapDef map = Stages.Build(id); Vector3[] way = map.SkullWays[k]; int spot = map.Spots.FindIndex(x => x.Kind == SpotKind.Skull && x.Variant == k); int chunk = map.Spots[spot].Chunk;
+            map.Spots.RemoveAll(x => x.Kind == SpotKind.BoostRing); spot = map.Spots.FindIndex(x => x.Kind == SpotKind.Skull && x.Variant == k);
+            map.Path.Clear(); map.PathChunk.Clear(); foreach (Vector3 w in way) { map.Path.Add(w); map.PathChunk.Add(chunk); } map.Path.Add(way[^1] + M.Up * 0.02f); map.PathChunk.Add(chunk); map.Measure();
+            var s = new Sim(map, Mode.DiveRun, new Mods { Hp = 1e6f }, 7, false); s.AddPlayer("me", 0, 0, 1, ApeClass.Diver); s.Place(s.Me, way[0] + M.Up * 0.7f, map.SpawnYaw, default);
+            var pilot = new Autopilot(); float t = 0, at = 0; int seen = 1, tries = 1;
+            for (; t < 90 && !s.Taken[spot] && !s.Over; t += 1f / 72f)
+            {
+                if (pilot.Next != seen) { seen = pilot.Next; at = t; }
+                if (t - at > 7) { if (++tries > 5) break; s.Place(s.Me, way[0] + M.Up * 0.7f, map.SpawnYaw, default); pilot = new Autopilot(); seen = 1; at = t; }
+                PlayerInput input = pilot.Step(s, 1f / 72f); s.Events.Clear(); s.Step(input, 1f / 72f);
+            }
+            _out.WriteLine($"{id} skull {k}: {(s.Taken[spot] ? "found" : "LOST")} in {t:0.0}s, tries {tries}, falls {pilot.Falls}, stop {pilot.Next}/{s.Route.Stops.Count}/{way.Length}");
+            if (!s.Taken[spot]) bad.Append($"{id} skull {k} section {chunk}: stop {pilot.Next} of {s.Route.Stops.Count} ({way.Length} holds) at {s.Route.At(Math.Min(pilot.Next, s.Route.Stops.Count - 1), s.Time)}, me {s.Me.Head}, falls {pilot.Falls}\n");
+        }
+        Assert.True(bad.Length == 0, bad.ToString());
     }
 
     // ------------------------------------------------------------------ flicker

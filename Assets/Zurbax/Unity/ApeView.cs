@@ -42,7 +42,8 @@ namespace Zurbax.View
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Fresh() { Bodies.Clear(); Hats.Clear(); Insides.Clear(); System.Array.Clear(Mouths, 0, Mouths.Length); System.Array.Clear(Soaks, 0, Soaks.Length); }
 
-        public static int ColorOf(int fur) => Looks.Furs[M.Clamp(fur, 0, Looks.Furs.Length - 1)];
+        /// <summary>RAINBOW never stays one colour for long.</summary>
+        public static int ColorOf(int fur) => fur == Looks.Furs.Length - 1 ? Looks.Rainbow[(int)(Time.time * 5) % Looks.Rainbow.Length] : Looks.Furs[M.Clamp(fur, 0, Looks.Furs.Length - 1)];
 
         /// <summary>A whole ape as one mesh on nine stiff bones, so a full room of them stays cheap.</summary>
         public static Mesh Body(int color, int outfit)
@@ -177,7 +178,7 @@ namespace Zurbax.View
             Show(Root, show); if (_tag != null) _tag.Show(false);
             if (!show) return;
 
-            bool monster = a.Monster >= 0; int color = monster ? Looks.MonsterColor[a.Monster] : a.IsBeast ? ApeParts.BeastFur : ApeParts.ColorOf(a.Fur), outfit = monster ? 0 : a.Outfit;
+            bool monster = a.Monster >= 0; int color = monster ? a.Gold ? Looks.Furs[Looks.Common] : Looks.MonsterColor[a.Monster] : a.IsBeast ? ApeParts.BeastFur : ApeParts.ColorOf(a.Fur), outfit = monster ? 0 : a.Outfit;
             if (color != _color || outfit != _outfit)
             {
                 _color = color; _outfit = outfit; bool dressed = Looks.Outfits[_outfit].Covers; _body.sharedMesh = ApeParts.Body(color, _outfit); _soak.sharedMesh = ApeParts.Soak(_outfit);
@@ -233,6 +234,9 @@ namespace Zurbax.View
                 float high = Mathf.Clamp01((at.y - hit.Center.Y) / 14f);
                 fx.Shadow(Art.V(hit.Center - hit.Normal * 0.1f), Art.V(hit.Normal), 0.34f + high * 0.5f, 0.9f - high * 0.55f);
             }
+            // Gold and diamond glitter, a ghost smokes, and rainbow does a bit of everything.
+            int rare = monster ? a.Gold ? 0 : -1 : a.Fur - Looks.Common;
+            if (rare >= 0 && !a.IsBeast && Random.value < dt * (2 + rare * 2)) { Vector3 near = at + new Vector3(Random.Range(-0.35f, 0.35f), Random.Range(-0.6f, 0.25f), Random.Range(-0.35f, 0.35f)); if (rare == 2) fx.Smoke(near, 1, 0.16f); else if (rare == 3) fx.Paper(near, 1, Color.white); else fx.Stars(near, 1, 0.4f); }
             if (a.Volt > 0 && Random.value < 0.15f) fx.Sign(at + Random.insideUnitSphere * 0.6f, 0.2f, 7, new Color(0.7f, 1, 1));
             if (a.Stun > 0) for (int i = 0; i < 3; i++) { float w = Time.time * 5 + i * 2.1f; fx.Sign(at + new Vector3(Mathf.Cos(w) * 0.3f, 0.4f, Mathf.Sin(w) * 0.3f), 0.16f, 3, Color.white); }
             // A diver about to turn your grab against you.

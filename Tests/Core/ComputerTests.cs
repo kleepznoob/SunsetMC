@@ -85,8 +85,8 @@ public class ComputerTests
     {
         Game g = New(); Assert.Equal(Game.Page.Server, g.Screen); Assert.False(g.Find("join").Hidden); Assert.True(g.Find("fur0").Hidden); Assert.True(g.Find("turn").Hidden);
         g.Press("fur3"); Assert.Equal(0, g.Me.Fur);
-        g.Press("tab1"); Assert.True(g.Find("join").Hidden); g.Press("fur3"); Assert.Equal(3, g.Me.Fur); Assert.Equal(3, g.Sim.Me.Fur); Assert.Equal(Looks.FurNames[3], g.Find("pc").Body);
-        Assert.Equal(Looks.Furs.Length, Looks.FurNames.Length); Assert.Equal(Looks.Furs.Length, Looks.Furs.Distinct().Count()); g.Press("fur" + (Looks.Furs.Length - 1)); Assert.Equal(g.Me.Fur, Profile.Load(g.Me.Save()).Fur);
+        g.Press("tab1"); Assert.True(g.Find("join").Hidden); g.Press("fur3"); Assert.Equal(3, g.Me.Fur); Assert.Equal(3, g.Sim.Me.Fur); Assert.StartsWith(Looks.FurNames[3], g.Find("pc").Body);
+        Assert.Equal(Looks.Furs.Length, Looks.FurNames.Length); Assert.Equal(Looks.Furs.Length, Looks.Furs.Distinct().Count()); g.Press("fur" + Looks.Common); Assert.Equal(3, g.Me.Fur); g.Press("fur" + (Looks.Common - 1)); Assert.Equal(Looks.Common - 1, g.Me.Fur); Assert.Equal(g.Me.Fur, Profile.Load(g.Me.Save()).Fur);
         g.Press("tab3"); g.Press("turn"); Assert.Equal(45, g.Me.SnapTurn); g.Press("gore"); Assert.Equal(1, g.Me.Gore); g.Press("vig"); Assert.False(g.Me.Vignette);
         g.Press("vol"); Assert.Equal(1f, g.Me.Volume, 3); g.Press("vol"); Assert.Equal(0, g.Me.Volume); g.Press("music"); Assert.InRange(g.Me.Music, 0.55f, 0.65f); g.Press("mic"); Assert.False(g.Me.Mic);
         // Typing there does nothing to your name.

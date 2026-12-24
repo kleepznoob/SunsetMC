@@ -138,7 +138,7 @@ namespace Zurbax.Core
             int face = p.On && dark ? 0x3B5A2C : p.Off ? Darker(p.Tint, dark ? 0.7f : 0.45f) : p.Tint, ink = p.Off ? (dark ? 0x77747E : 0xB9B4C0) : dark ? White : 0x000000;
             if (p.On && !dark) { face = White; ink = 0; }
             Slab(f.Mesh, 0, 0, p.W, p.H, 0, face, seed, true);
-            if (p.W > 2.5f)
+            if (p.W > 2.5f && p.Body != "")
             {
                 // Rows: what it is, the numbers, what touching does.
                 float s = Math.Min(0.19f, p.H * 0.6f), l = -p.W * 0.5f + 0.08f, r = p.W * 0.5f - 0.05f, go = 0.78f, info = p.Id[0] == 'q' ? 0.5f : 1.12f, name = r - go - info - 0.06f - l;
@@ -214,7 +214,8 @@ namespace Zurbax.Core
         {
             int seed = Seed(p);
             Slab(f.Mesh, 0, 0, p.W, p.H, 0, p.On ? White : 0x3A3742, seed, true);
-            Slab(f.Mesh, 0, 0, p.W - 0.07f, p.H - 0.07f, -0.006f, p.Tint, seed + 1, false);
+            Slab(f.Mesh, 0, 0, p.W - 0.07f, p.H - 0.07f, -0.006f, p.Off ? Darker(p.Tint, 0.4f) : p.Tint, seed + 1, false);
+            if (p.Foot != "") f.Texts.Add(new PadText { Text = p.Foot, At = Vector2.Zero, Box = new Vector2(p.W, p.H), Size = 0.055f, Color = White, Outline = true });
             if (p.On) { Dot(f.Mesh, 0, 0, 0.062f, -0.010f, 0x000000, seed); Dot(f.Mesh, 0, 0, 0.044f, -0.014f, White, seed); }
         }
 

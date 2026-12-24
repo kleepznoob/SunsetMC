@@ -577,7 +577,7 @@ public class GameTests
         s.AddPlayer("me", 0, 0, 1, ApeClass.Diver); s.Place(s.Me, map.Spawn, 0, Idle.Pose);
         for (int i = 0; i < 5; i++) s.AddBot("b" + i, i, 0, 1, 0.05f);
         var pilot = new Autopilot(); int lap = 1, cuts = 0;
-        for (int i = 0; i < 72 * 700 && !s.Over; i++)
+        for (int i = 0; i < 72 * 1000 && !s.Over; i++)
         {
             PlayerInput p = pilot.Step(s, Dt);
             cuts += s.Events.Count(e => e.Kind == EvKind.Cut); s.Events.Clear();

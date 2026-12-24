@@ -7,8 +7,8 @@ namespace Zurbax.Core
     {
         public const int LapsToWin = 3;
         private static readonly int[] CutsPerLap = { 2, 2, 1 };
-        private static readonly float[] FrontDelay = { 22f, 16f, 11f };
-        private static readonly float[] FrontSpeed = { 2.6f, 3.1f, 3.6f };
+        private static readonly float[] FrontDelay = { 40f, 28f, 18f };
+        private static readonly float[] FrontSpeed = { 2.3f, 2.8f, 3.4f };
 
         /// <summary>First section still standing. Everything before it has fallen into the sea.</summary>
         public int Front;

@@ -108,7 +108,7 @@ namespace Zurbax.Core
             // Dark plates behind the boards on the solid walls, and a post for the first gong.
             void Plate(Wall w, float right, float up, float wide, float high) { Vector3 c = w.On(right, up, 0.01f); b.Box(c.X, c.Y, c.Z, wide, high, 0.08f, Mat.Dark, ShapeFlags.Decor, w.Yaw); }
             Plate(QuestWall, 0, 1.6f, 3.8f, 2.7f); Plate(LevelWall, 0, 1.6f, 3.5f, 2.7f);
-            Plate(Wardrobe, 4.3f, 1.35f, 3.87f, 2.4f); Plate(Wardrobe, 8.35f, 1.35f, 2.95f, 2.4f); Plate(Wardrobe, -8.0f, 1.35f, 3.7f, 2.1f);
+            Plate(Wardrobe, 4.76f, 1.35f, 4.79f, 2.4f); Plate(Wardrobe, 8.8f, 1.35f, 2.95f, 2.4f); Plate(Wardrobe, -8.0f, 1.35f, 3.7f, 2.1f);
             Vector3 g = Gongs[0].On(0, 0, -0.16f); b.Cyl(g.X, 1.4f, g.Z, 0.1f, 2.8f, Mat.Red); b.Cyl(g.X, 0.06f, g.Z, 0.4f, 0.12f, Mat.Dark);
             foreach (int i in new[] { 1, 2, 3, 4 }) { Vector3 p = Gongs[i].On(0, GongY[i], -0.02f); b.Box(p.X, p.Y, p.Z, 0.3f, 1.3f, 0.12f, Mat.Red, ShapeFlags.None, Gongs[i].Yaw); }
         }

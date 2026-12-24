@@ -42,7 +42,7 @@ namespace Zurbax.View
             _sky = Art.Object("Sky", null, Art.Dome(150f)); _sky.GetComponent<MeshFilter>().sharedMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 4000);
             Mesh sheet = Art.Card(new Vector2(-40, -40), new Vector2(40, 40));
             _water = Art.Object("Water", null, sheet); _water.transform.localScale = new Vector3(800, 800, 1); _water.transform.rotation = Quaternion.Euler(90, 0, 0);
-            _things[SpotKind.Scrap] = Art.Make(ApeModel.ScrapNut()); _things[SpotKind.ScrapBag] = Art.Make(ApeModel.ScrapBag()); _things[SpotKind.Bomb] = Art.Make(ApeModel.Bomb());
+            _things[SpotKind.Scrap] = Art.Make(ApeModel.ScrapNut()); _things[SpotKind.ScrapBag] = Art.Make(ApeModel.ScrapBag()); _things[SpotKind.Bomb] = Art.Make(ApeModel.Bomb()); _things[SpotKind.Skull] = Art.Make(ApeModel.Skull());
             _things[SpotKind.BoostRing] = Art.Make(ApeModel.Ring(0x3FA9F5)); _things[SpotKind.Thorn] = Art.Make(ApeModel.ThornFlower());
             for (int i = 0; i < 4; i++) { var d = MeshData.Block(new System.Numerics.Vector3(0, 0.5f, 0), System.Numerics.Vector3.One, new[] { 0xFF3B30, 0xFFC21A, 0x4CE05A, 0x4CE05A }[i]); _lamps[i] = Art.Make(d); }
         }
@@ -73,7 +73,7 @@ namespace Zurbax.View
             {
                 Spot s = map.Spots[i]; if (s.Kind == SpotKind.Bomb || !_things.TryGetValue(s.Kind, out Mesh m) || s.Kind == SpotKind.Thorn && s.Variant != 0) continue;
                 GameObject o = Art.Object(s.Kind.ToString(), _root, m, plain); Vector3 at = Art.V(s.Pos); o.transform.localPosition = at;
-                float size = s.Kind == SpotKind.BoostRing ? s.Size : s.Kind == SpotKind.Scrap ? 1.6f : 1f; o.transform.localScale = Vector3.one * size;
+                float size = s.Kind == SpotKind.BoostRing ? s.Size : s.Kind == SpotKind.Scrap ? 1.6f : s.Kind == SpotKind.Skull ? 1.5f : 1f; o.transform.localScale = Vector3.one * size;
                 if (s.Kind == SpotKind.BoostRing) o.transform.localRotation = Quaternion.LookRotation(Art.V(s.Dir)); else o.transform.localRotation = Quaternion.Euler(0, i * 57, 0);
                 _spots.Add(new Thing { Object = o, Spot = i, Kind = s.Kind, At = at, Size = size });
             }
@@ -123,10 +123,11 @@ namespace Zurbax.View
 
             foreach (Thing s in _spots)
             {
-                float d = (s.At - eye).sqrMagnitude; bool show = d < 65f * 65f && !(_sim.Taken[s.Spot] && (s.Kind == SpotKind.Scrap || s.Kind == SpotKind.ScrapBag));
+                float d = (s.At - eye).sqrMagnitude; bool show = d < 65f * 65f && !(_sim.Taken[s.Spot] && (s.Kind == SpotKind.Scrap || s.Kind == SpotKind.ScrapBag || s.Kind == SpotKind.Skull));
                 if (s.Object.activeSelf != show) s.Object.SetActive(show);
                 if (!show || d > 30f * 30f) continue;
                 if (s.Kind == SpotKind.Scrap || s.Kind == SpotKind.ScrapBag) s.Object.transform.SetPositionAndRotation(s.At + Vector3.up * Mathf.Sin(t * 2.4f + s.Spot) * 0.05f, Quaternion.Euler(0, t * 110 + s.Spot * 40, 0));
+                else if (s.Kind == SpotKind.Skull) { s.Object.transform.SetPositionAndRotation(s.At + Vector3.up * Mathf.Sin(t * 1.8f + s.Spot) * 0.06f, Quaternion.Euler(0, t * 60, 0)); if (Random.value < 0.06f) fx.Stars(s.At, 1, 0.6f); }
                 else if (s.Kind == SpotKind.BoostRing) s.Object.transform.localScale = Vector3.one * (s.Size * (1 + 0.04f * Mathf.Sin(t * 5 + s.Spot)));
                 else if (s.Kind == SpotKind.Thorn) s.Object.transform.localRotation = Quaternion.Euler(Mathf.Sin(t * 1.7f + s.Spot) * 7, s.Spot * 57, Mathf.Cos(t * 1.3f + s.Spot) * 7);
             }

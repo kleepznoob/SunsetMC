@@ -51,7 +51,8 @@ namespace Zurbax.Core
             for (int i = 0; i < 5; i++) On(s, "server" + i, PadKind.Button, -1.15f, 2.27f - i * 0.36f, 4.1f, 0.32f, "", "", "", 0x23272F, true, 0);
             On(s, "more", PadKind.Button, -2.35f, 0.42f, 1.7f, 0.34f, "MORE", "", "", 0x3FA9F5, true, 0);
             On(s, "testnote", PadKind.Board, -0.2f, 0.42f, 2.2f, 0.34f, "", "TEST SERVERS: THE OTHER APES ARE BOTS", "", 0x8C929C, false, 0);
-            On(s, "records", PadKind.Board, 2.1f, 1.62f, 2.15f, 2.76f, "THIS LOBBY", "", "", 0xFFFFFF, false, 0);
+            On(s, "records", PadKind.Board, 2.1f, 1.8f, 2.15f, 2.4f, "TOP 10", "", "", 0xFFFFFF, false, 0);
+            for (int i = 0; i < 3; i++) On(s, "top" + i, PadKind.Button, 1.385f + i * 0.715f, 0.42f, 0.68f, 0.34f, new[] { "RANK", "TIME", "KILLS" }[i], "", "", 0xFFC21A, true, 0);
 
             On(q, "quests", PadKind.Board, 0, 2.45f, 3.5f, 0.66f, "DAILY QUESTS", "", "", 0xFFC21A, false);
             for (int i = 0; i < Quests.PerDay; i++) On(q, "quest" + i, PadKind.Button, 0, 1.78f - i * 0.58f, 3.5f, 0.5f, "", "", "", 0x23272F);
@@ -61,9 +62,11 @@ namespace Zurbax.Core
             On(l, "buynext", PadKind.Button, 0, 0.86f, 1.02f, 0.56f, "NEXT LEVEL", "", "", 0x5DBB3F);
             On(l, "buyall", PadKind.Button, 1.09f, 0.86f, 1.02f, 0.56f, "SPEND ALL", "", "", 0xE23B3B);
 
+            On(l, "star", PadKind.Button, 0, 0.38f, 3.2f, 0.32f, "", "", "", 0xFFC21A);
+
             // Hats and clothes on one side of the mirror, the computer and the classes on the other.
-            for (int k = 0; k < Looks.HatOrder.Length; k++) { int i = Looks.HatOrder[k]; On(w, "hat" + i, PadKind.Card, 4.3f + (k % 4 - 1.5f) * 0.92f, 2.05f - (k / 4) * 0.72f, 0.88f, 0.68f, Looks.Hats[i].Name, "", "hat_" + Looks.Hats[i].Id, 0xFF7AB8); }
-            for (int i = 0; i < Looks.Outfits.Length; i++) On(w, "outfit" + i, PadKind.Card, 8.35f + (i % 3 - 1) * 0.92f, 2.05f - (i / 3) * 0.72f, 0.88f, 0.68f, Looks.Outfits[i].Name, "", "outfit_" + Looks.Outfits[i].Id, 0x3FA9F5);
+            for (int k = 0; k < Looks.HatOrder.Length; k++) { int i = Looks.HatOrder[k]; On(w, "hat" + i, PadKind.Card, 4.76f + (k % 5 - 2) * 0.92f, 2.05f - (k / 5) * 0.72f, 0.88f, 0.68f, Looks.Hats[i].Name, "", "hat_" + Looks.Hats[i].Id, 0xFF7AB8); }
+            for (int i = 0; i < Looks.Outfits.Length; i++) On(w, "outfit" + i, PadKind.Card, 8.8f + (i % 3 - 1) * 0.92f, 2.05f - (i / 3) * 0.72f, 0.88f, 0.68f, Looks.Outfits[i].Name, "", "outfit_" + Looks.Outfits[i].Id, 0x3FA9F5);
             for (int i = 0; i < 3; i++) On(w, "class" + i, PadKind.Card, -8.0f + (i - 1) * 1.18f, 1.35f, 1.12f, 1.7f, Looks.ClassNames[i], Looks.ClassText[i], "class_" + i, new[] { 0x3FA9F5, 0xE23B3B, 0x8E5BE0 }[i]);
             ComputerPads();
 
@@ -96,7 +99,7 @@ namespace Zurbax.Core
                 for (int a = 0; a < Votes.Length; a++) if (Votes[a] == i) p.Dots.Add(Looks.Furs[Sim.Apes[a].Fur]);
                 p.On = Votes.Length > 0 && Votes[0] == i;
                 p.Off = Mode == Mode.Daily;
-                p.Foot = Me.BestTimes[i] > 0 ? "BEST " + Clock(Me.BestTimes[i]) : "";
+                p.Foot = (Me.BestTimes[i] > 0 ? "BEST " + Clock(Me.BestTimes[i]) + "   " : "") + "SKULLS " + Me.SkullsOn(i) + "/" + Profile.MapSkulls;
             }
             Pad sign = Find("sign");
             if (sign != null)
@@ -149,7 +152,7 @@ namespace Zurbax.Core
         {
             for (int i = 0; i < 5; i++) Find("mode" + i).On = (int)Mode == i;
             Sim.Me.Monster = Mode == Mode.Monster ? Me.Monster : -1;
-            for (int i = 0; i < Sim.Monsters; i++) { Pad p = Find("monster" + i); bool open = Me.Level >= Looks.MonsterLevel[i]; p.On = Mode == Mode.Monster && Me.Monster == i; p.Off = !open; p.Foot = open ? Looks.PowerNames[i] : "LEVEL " + Looks.MonsterLevel[i]; }
+            for (int i = 0; i < Sim.Monsters; i++) { Pad p = Find("monster" + i); bool open = Me.Level >= Looks.MonsterLevel[i]; p.On = Mode == Mode.Monster && Me.Monster == i; p.Off = !open; p.Foot = open ? Me.GoldArms(i) ? "GOLD " + Me.MonsterKills[i] : Looks.PowerNames[i] + " " + Me.MonsterKills[i] + "/" + Profile.GoldKills : "LEVEL " + Looks.MonsterLevel[i]; }
             Find("mode0").Foot = Me.BestRounds > 0 ? "BEST: STAGE " + Me.BestRounds : ""; Find("mode1").Foot = "WINS: " + Me.LapWins; Find("mode2").Foot = "WINS: " + Me.HuntWins; Find("mode4").Foot = "WINS: " + Me.MonsterWins;
             Find("mode3").Foot = Me.DailyDay == Today ? "TODAY: " + Clock(Me.DailyBest) : "NOT RUN TODAY";
 
@@ -188,15 +191,14 @@ namespace Zurbax.Core
             for (int i = 0; i < Looks.Outfits.Length; i++) Tagged(Find("outfit" + i), Looks.Outfits[i], Me.Outfit == i, Me.OwnsOutfit(i));
             void Tagged(Pad p, HatInfo h, bool on, bool owned)
             {
-                p.On = on; p.Off = !owned && (Me.Level < h.Level || Me.Scrap < h.Cost);
-                p.Foot = on ? "ON" : owned ? "WEAR" : Me.Level < h.Level ? "LEVEL " + h.Level : h.Cost + " SCRAP";
+                p.On = on; p.Off = !owned && (h.Found || Me.Level < h.Level || Me.Scrap < h.Cost);
+                p.Foot = on ? "ON" : owned ? "WEAR" : h.Found ? "15 SKULLS" : Me.Level < h.Level ? "LEVEL " + h.Level : h.Cost + " SCRAP";
             }
             RefreshComputer();
             for (int i = 0; i < 3; i++) { Pad p = Find("class" + i); p.On = (int)Me.Class == i; p.Off = Me.Level < Looks.ClassLevel[i]; p.Foot = p.On ? "YOU" : p.Off ? "LEVEL " + Looks.ClassLevel[i] : "PICK"; }
 
             var b = new StringBuilder();
-            for (int i = 0; i < Sim.Apes.Count; i++) if (!Sim.Apes[i].IsDummy && !Sim.Apes[i].Out) b.Append("LV ").Append(Sim.Apes[i].Level).Append("   ").Append(Sim.Apes[i].Name).Append(i == 0 ? "  (YOU)\n" : "\n");
-            Find("records").Body = b.ToString();
+            RefreshGlory();
             Find("run").Body = _lastRun;
 
             Find("servers").Body = Boxed ? "PENALTY BOX UNTIL TOMORROW" : "";
@@ -253,6 +255,8 @@ namespace Zurbax.Core
             else if (id == "buynext") ok = Me.Scrap >= Me.ToNext && Buy(Me.ToNext);
             else if (id == "buyall") ok = Buy(Me.Scrap);
             else if ((n = Num(id, "server")) >= 0) { ok = !p.Off; if (ok && !p.On) { JoinServer(Servers.List(_serverPage, _time)[n]); return; } }
+            else if ((n = Num(id, "top")) >= 0) PickTop(n);
+            else if (id == "star") ok = TurnIn();
             else if (id == "more") _serverPage = (_serverPage + 1) % Servers.Pages;
             else if ((n = Num(id, "quest")) >= 0) { int pay = Quests.Claim(Me, n); ok = pay > 0; if (ok) { Say("+" + pay + " SCRAP", 2f); Tell(EvKind.Buy, p.Pos, 0); } }
             else if ((n = Num(id, "hat")) >= 0) ok = Wear(n);
@@ -281,7 +285,7 @@ namespace Zurbax.Core
             HatInfo h = Looks.Hats[hat];
             if (!Me.Owns(hat))
             {
-                if (Me.Level < h.Level || !Me.Spend(h.Cost)) return false;
+                if (h.Found || Me.Level < h.Level || !Me.Spend(h.Cost)) return false;
                 Me.Hats |= 1L << hat;
                 Tell(EvKind.Unlock, Sim.Me.Head, 0, hat);
             }

@@ -77,7 +77,7 @@ namespace Zurbax.Core
         {
             Ape a = s.AddPlayer(Me.Name, Me.Fur, Me.Hat, Me.Level, Me.Class, Me.Outfit);
             s.RealPose = _pose; a.Motor.RigYaw = _rigYaw;
-            s.Place(a, s.Map.Spawn, s.Map.SpawnYaw);
+            s.Place(a, s.Map.Spawn, s.Map.SpawnYaw); ShowOff(a);
             return a;
         }
 
@@ -86,11 +86,11 @@ namespace Zurbax.Core
             var rng = new Rng(Rng.Hash(Server.Name ?? "x") + 3);
             int first = rng.Int(Sim.BotNames.Length);
             for (int i = 0; i < n; i++)
-                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (Me.Fur + 1 + i * 3) % Looks.Furs.Length, 0, M.Clamp(Me.Level - 4 + rng.Int(12), 1, Profile.MaxLevel), M.Clamp01(rng.Range(0f, 0.55f) + Math.Min(0.42f, Me.Level * 0.021f)));
+                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (Me.Fur + 1 + i * 3) % Looks.Common, 0, M.Clamp(Me.Level - 4 + rng.Int(12), 1, Profile.MaxLevel), M.Clamp01(rng.Range(0f, 0.55f) + Math.Min(0.42f, Me.Level * 0.021f)));
             // They wear what somebody of their level could have bought.
             var pick = new Rng(Rng.Hash(Server.Name ?? "x") + 9);
-            int Dress(HatInfo[] shop, int level) { int k = 1; while (k < shop.Length && shop[k].Level <= level) k++; return k <= 1 ? 0 : 1 + pick.Int(k - 1); }
-            foreach (Ape a in s.Apes) if (a.IsBot && !a.IsDummy) { if (pick.Int(5) > 0) a.Hat = Dress(Looks.Hats, a.Level); if (pick.Int(5) > 1) a.Outfit = Dress(Looks.Outfits, a.Level); }
+            int Dress(HatInfo[] shop, int level) { int k = 1; while (k < shop.Length && shop[k].Level <= level && !shop[k].Found) k++; return k <= 1 ? 0 : 1 + pick.Int(k - 1); }
+            foreach (Ape a in s.Apes) if (a.IsBot && !a.IsDummy) { if (pick.Int(5) > 0) a.Hat = Dress(Looks.Hats, a.Level); if (pick.Int(5) > 1) a.Outfit = Dress(Looks.Outfits, a.Level); a.Rank = pick.Int(500) + Math.Min(1800, a.Level * 45); a.Stars = pick.Int(5) == 0 ? 1 + pick.Int(2) : 0; }
         }
 
         public void GoLobby()
@@ -172,7 +172,7 @@ namespace Zurbax.Core
                     break;
             }
             if (Mode == Mode.LastLap) Say("3 LAPS. SLOWEST TWO GET CUT.", 4f);
-            _fell = false;
+            _fell = false; HideFound();
         }
 
         // ---------------------------------------------------------------- voting
@@ -307,7 +307,7 @@ namespace Zurbax.Core
             if (!Sim.Over) return;
             if (_over < 0)
             {
-                if (!Helped && Sim.Won && Sim.Clock < Referee.Fastest(Sim.Map)) { ThrowOut(Foul.Early); return; }
+                if (!Helped && Mode != Mode.Monster && Sim.Won && Sim.Clock < Referee.Fastest(Sim.Map)) { ThrowOut(Foul.Early); return; }
                 _over = 0; Settle();
             }
             _over += dt;
@@ -322,7 +322,7 @@ namespace Zurbax.Core
         private void Settle()
         {
             if (Helped) { SettleHelped(); return; }
-            Me.RunsPlayed++;
+            Me.RunsPlayed++; KeepSkulls();
             int kept = Sim.Scrap;
             Ape me = Sim.Me;
             switch (Mode)
@@ -341,7 +341,7 @@ namespace Zurbax.Core
                         return;
                     }
                     int bonus = 25 * (Round - 1);
-                    Me.AddScrap(kept + bonus);
+                    Bank(kept + bonus);
                     _lastRun = "Made it to stage " + Round + ".\n" + Why(Sim.OverCause) + "\n+" + (kept + bonus) + " scrap banked.";
                     Say("RUN OVER   +" + (kept + bonus) + " SCRAP", 4f);
                     break;
@@ -353,7 +353,7 @@ namespace Zurbax.Core
                         if (!Boxed && (Me.DailyDay != Today || Me.DailyBest <= 0 || _dailyTime < Me.DailyBest)) { Me.DailyBest = _dailyTime; Me.DailyDay = Today; }
                         kept += 200;
                     }
-                    Me.AddScrap(kept);
+                    Bank(kept);
                     _lastRun = Sim.Won ? "Daily finished in " + Clock(_dailyTime) + ".\n+" + kept + " scrap." : "Daily ended on leg " + (_dailyLeg + 1) + ".\n" + Why(Sim.OverCause) + "\n+" + kept + " scrap.";
                     Say(Sim.Won ? "DAILY DONE   " + Clock(_dailyTime) : "DAILY OVER", 4f);
                     break;
@@ -362,14 +362,14 @@ namespace Zurbax.Core
                     int place = Sim.Won ? 1 : M.Clamp(me.Place, 2, 6), won = pay[place - 1] + kept;
                     if (Sim.Won) Me.LapWins++;
                     Bump(Stat.LapsRun, Sim.Won ? 3 : Sim.Lap - 1);
-                    Me.AddScrap(won);
+                    Bank(won);
                     _lastRun = (Sim.Won ? "You won LAST LAP." : "LAST LAP: finished " + place + ".") + "\n+" + won + " scrap.";
                     Say(Sim.Won ? "YOU ARE THE LAST APE STANDING" : "CUT. PLACE " + place, 4f);
                     break;
                 case Mode.Monster:
                     int got = Sim.Kills * 25 + (Sim.Won ? 100 + (int)Math.Max(0, Sim.Timer) : 0);
                     if (Sim.Won) Me.MonsterWins++;
-                    Me.AddScrap(got + kept);
+                    Bank(got + kept);
                     _lastRun = Sim.FoeNames[me.Monster] + " got " + Sim.Kills + " of " + Sim.Prey + ".\n" + (Sim.Won ? "Nobody left." : "Time ran out.") + "\n+" + (got + kept) + " scrap.";
                     Say(Sim.Won ? "NOBODY LEFT   +" + got + " SCRAP" : (Sim.Prey - Sim.Kills) + " GOT AWAY   +" + got + " SCRAP", 4f);
                     break;
@@ -377,11 +377,12 @@ namespace Zurbax.Core
                     int earn = me.IsBeast ? me.Rips * 45 + (Sim.Won ? 80 : 0) : Sim.Won ? 180 : 40;
                     if (Sim.Won) Me.HuntWins++;
                     Bump(Stat.Hunts, 1);
-                    Me.AddScrap(earn + kept);
+                    Bank(earn + kept);
                     _lastRun = (me.IsBeast ? "You ripped " + me.Rips + " times as the beast." : Sim.Won ? "You got away from the beast." : "The beast got you.") + "\n+" + (earn + kept) + " scrap.";
                     Say(Sim.Won ? (me.IsBeast ? "THE BEAST EATS" : "YOU GOT AWAY") : "HUNT OVER", 4f);
                     break;
             }
+            Glorify(me);
         }
 
         public static string Why(Cause c)
@@ -425,11 +426,12 @@ namespace Zurbax.Core
                 case EvKind.Scrap: if (Phase == Phase.Stage) Bump(Stat.Scrap, 2); break;
                 case EvKind.Bag: if (Phase == Phase.Stage && e.Arg >= 0) Bump(Stat.Scrap, 15); break;
                 case EvKind.Parry: if (me) Bump(Stat.Parries, 1); break;
-                case EvKind.FoeRip: if (me) { Bump(Stat.FoeRips, 1); if (!Helped) Me.Rips++; } break;
+                case EvKind.FoeRip: if (me) { Bump(Stat.FoeRips, 1); if (!Helped) Me.Rips++; RollFur(); } break;
                 case EvKind.Dunk: Dunked(e); break;
                 case EvKind.Miss: DunkRun = 0; break;
                 case EvKind.Fixed: int broken = 0; foreach (Machine m in Sim.Machines) if (!m.Fixed) broken++; Say("THEY FIXED A MACHINE. " + (int)Sim.FixCut + " SECONDS LESS.\n" + (broken > 0 ? broken + " STILL BROKEN" : "THAT WAS THE LAST ONE"), 3f); break;
                 case EvKind.LastApe: Say(Sim.Apes[e.Ape].Name + " IS THE LAST ONE. " + (int)Sim.LastTime + " SECONDS.", 4f); break;
+                case EvKind.Skull: FoundSkull(e.Arg); break;
                 case EvKind.Clap: Bump(Stat.HighFives, 1); break;
                 case EvKind.Ring: Bump(Stat.Rings, 1); break;
                 case EvKind.Hurt: if (me && e.Arg == (int)Cause.Bomb && Sim.Me.Alive) Bump(Stat.Bombs, 1); break;
@@ -439,7 +441,7 @@ namespace Zurbax.Core
                 case EvKind.RipArm:
                 case EvKind.RipHead:
                 case EvKind.RipHalf:
-                    if (Phase == Phase.Stage && Sim.Me.IsBeast && !me) { Bump(Stat.BeastRips, 1); if (!Helped) Me.Rips++; }
+                    if (Phase == Phase.Stage && Sim.Me.IsBeast && !me) { Bump(Stat.BeastRips, 1); if (!Helped) Me.Rips++; RollFur(); }
                     break;
                 case EvKind.FoeJoin: if (Phase == Phase.Stage && Sim.Timer > 0 && Sim.Clock > 1f) Say(Sim.FoeNames[e.Arg] + " " + Sim.FoeSkills[e.Arg], 3.5f); break;
                 case EvKind.Rewind: if (e.Ape == 0) Fade = 1; break;

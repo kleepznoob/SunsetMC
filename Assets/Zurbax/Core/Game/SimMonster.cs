@@ -29,7 +29,7 @@ namespace Zurbax.Core
         private const float Sight = 13f, Smell = 3.5f, AtWork = 1.7f;
 
         public readonly List<Machine> Machines = new List<Machine>();
-        public int Kills { get; private set; }
+        public int Kills { get; internal set; }
         /// <summary>Only one of them is left. It gets everything back and a clock of its own.</summary>
         public bool LastApe { get; private set; }
 

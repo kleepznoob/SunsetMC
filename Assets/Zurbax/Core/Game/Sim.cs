@@ -484,6 +484,10 @@ namespace Zurbax.Core
                             Say(s.Kind == SpotKind.Scrap ? EvKind.Scrap : EvKind.Bag, s.Pos, 0, i);
                         }
                         break;
+                    case SpotKind.Skull:
+                        if (Taken[i] || !Me.Alive || !Near(Me, s.Pos, s.Size)) break;
+                        Taken[i] = true; Say(EvKind.Skull, s.Pos, 0, s.Variant);
+                        break;
                     case SpotKind.Thorn:
                         for (int k = 0; k < Apes.Count; k++)
                         {
@@ -691,7 +695,7 @@ namespace Zurbax.Core
             for (int i = 0; i < Gibs.Count; i++) if (Gibs[i].HeldBy < 0 && (Gibs[i].Pos - at).Length() < Map.Spots[_bin].Size) have++;
             if (have >= 4) return;
             Part[] what = { Part.Head, Part.ArmL, Part.Head, Part.ArmR };
-            Gibs.Add(new Gib { Part = what[_binNext++ % 4], Owner = -1, Fur = Rng.Int(Looks.Furs.Length), Pos = at + new Vector3(Rng.Range(-0.3f, 0.3f), 0.5f, Rng.Range(-0.12f, 0.12f)), Spin = Spray(4f), Life = 1e6f, Age = 99 });
+            Gibs.Add(new Gib { Part = what[_binNext++ % 4], Owner = -1, Fur = Rng.Int(Looks.Common), Pos = at + new Vector3(Rng.Range(-0.3f, 0.3f), 0.5f, Rng.Range(-0.12f, 0.12f)), Spin = Spray(4f), Life = 1e6f, Age = 99 });
         }
 
         private void StepGibs(float dt)

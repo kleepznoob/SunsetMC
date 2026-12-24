@@ -293,8 +293,24 @@ namespace Zurbax.Core
                     foreach (var (a, y, r, size) in new[] { (20f, 0.232f, 0.119f, 0.026f), (-42f, 0.292f, 0.098f, 0.02f), (100f, 0.25f, 0.113f, 0.021f), (165f, 0.222f, 0.123f, 0.025f), (-115f, 0.24f, 0.117f, 0.023f), (48f, 0.335f, 0.083f, 0.016f) })
                         { var star = new MeshData(); Quaternion q = M.Euler(-22, a, 0); star.Add(Spark(size), V(0, y, -0.047f) + M.Rotate(M.Yaw(a), M.Forward) * r, q, Vector3.One); w.Add(star); }
                     return Done(w.ToArray());
+                case "skull": var k = new MeshData(); k.Add(Skull(false), V(0, 0.235f, -0.03f), M.Euler(-8, 0, 0), new Vector3(1.2f, 0.95f, 1.12f)); return k;
                 default: return new MeshData();
             }
+        }
+
+        /// <summary>A gold ape skull, with the crest and the heavy brow of a gorilla. There are five on every map. Worn on the head it has no jaw.</summary>
+        public static MeshData Skull(bool jaw = true)
+        {
+            const int gold = 0xF2B200, dark = 0x3A2205, pale = 0xFFE27A;
+            var p = new List<MeshData>
+            {
+                MeshData.Ball(V(0, 0.04f, -0.03f), V(0.165f, 0.155f, 0.18f), gold, 16), MeshData.Ball(V(0, 0.185f, -0.05f), V(0.026f, 0.05f, 0.125f), pale, 10), MeshData.Ball(V(0, 0.065f, 0.115f), V(0.15f, 0.036f, 0.055f), pale, 14),
+                MeshData.Ball(V(0, -0.08f, 0.09f), V(0.098f, 0.068f, 0.095f), gold, 14), MeshData.Ball(V(0, -0.042f, 0.172f), V(0.024f, 0.03f, 0.022f), dark, 8), MeshData.Block(V(0, -0.135f, 0.13f), V(0.12f, 0.03f, 0.06f), dark)
+            };
+            if (jaw) p.Add(MeshData.Ball(V(0, -0.165f, 0.075f), V(0.082f, 0.034f, 0.085f), gold, 12));
+            for (int s = -1; s <= 1; s += 2) { p.Add(MeshData.Ball(V(s * 0.066f, 0.012f, 0.128f), V(0.05f, 0.047f, 0.036f), dark, 12)); p.Add(MeshData.Ball(V(s * 0.145f, -0.02f, 0.05f), V(0.036f, 0.028f, 0.09f), gold, 10)); }
+            for (int i = 0; i < 5; i++) p.Add(MeshData.Block(V((i - 2) * 0.026f, -0.13f, 0.172f - (i - 2) * (i - 2) * 0.007f), V(0.021f, i % 4 == 0 ? 0.05f : 0.034f, 0.016f), 0xFFF3CF));
+            return Done(p.ToArray());
         }
 
         private static MeshData Band(float low, float high, float r, int hex) => MeshData.Tube(new[] { V(0, low, -0.04f), V(0, high, -0.04f) }, new[] { r, r }, hex, 20);

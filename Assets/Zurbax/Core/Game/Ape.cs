@@ -10,6 +10,8 @@ namespace Zurbax.Core
         public string Name = "APE";
         public int Fur, Hat, Outfit, Level = 1;
         public ApeClass Class;
+        /// <summary>What there is to show off: rank points, stars, and golden arms on a monster.</summary>
+        public int Rank, Stars; public bool Gold;
         public bool IsBot, IsBeast;
         /// <summary>A stuffed practice ape. Stands still and grows its arms back.</summary>
         public bool IsDummy;

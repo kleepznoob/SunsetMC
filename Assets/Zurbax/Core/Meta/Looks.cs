@@ -1,14 +1,20 @@
 namespace Zurbax.Core
 {
-    public class HatInfo { public string Id, Name; public int Cost, Level; }
+    /// <summary>"Found" means it is on no shelf: it comes with all fifteen gold skulls.</summary>
+    public class HatInfo { public string Id, Name; public int Cost, Level; public bool Found; }
     /// <summary>Something to wear below the head. "Covers" means it hides the fur, like a sweater does and a scarf does not.</summary>
     public sealed class OutfitInfo : HatInfo { public bool Covers; }
 
-    /// <summary>Fur colours (free), hats and outfits (bought with scrap) and what each level opens up.</summary>
+    /// <summary>Fur colours (free, except the four you have to rip for), hats and outfits (bought with scrap) and what each level opens up.</summary>
     public static class Looks
     {
-        public static readonly string[] FurNames = { "CLEMENTINE", "SKY", "MOSS", "BUBBLEGUM", "GRAPE", "BANANA", "SMOKE", "CHERRY", "SNOW", "MIDNIGHT", "MINT", "LAVA", "PEACH", "COFFEE", "LIME", "OCEAN", "SWAMP", "HOT PINK", "TEAL", "LAVENDER", "VOID" };
-        public static readonly int[] Furs = { 0xFF8A2B, 0x3FA9F5, 0x5DBB3F, 0xFF7AB8, 0x8E5BE0, 0xFFD23C, 0x8C929C, 0xE23B3B, 0xF2F0E8, 0x39406B, 0x8FF0C4, 0xFF5A1F, 0xFFC29E, 0x6B4430, 0xB8F02C, 0x1566C0, 0x4C5A22, 0xFF2FA0, 0x13A89E, 0xC9A6FF, 0x1A1720 };
+        public static readonly string[] FurNames = { "CLEMENTINE", "SKY", "MOSS", "BUBBLEGUM", "GRAPE", "BANANA", "SMOKE", "CHERRY", "SNOW", "MIDNIGHT", "MINT", "LAVA", "PEACH", "COFFEE", "LIME", "OCEAN", "SWAMP", "HOT PINK", "TEAL", "LAVENDER", "VOID", "GOLD", "DIAMOND", "GHOST", "RAINBOW" };
+        public static readonly int[] Furs = { 0xFF8A2B, 0x3FA9F5, 0x5DBB3F, 0xFF7AB8, 0x8E5BE0, 0xFFD23C, 0x8C929C, 0xE23B3B, 0xF2F0E8, 0x39406B, 0x8FF0C4, 0xFF5A1F, 0xFFC29E, 0x6B4430, 0xB8F02C, 0x1566C0, 0x4C5A22, 0xFF2FA0, 0x13A89E, 0xC9A6FF, 0x1A1720, 0xF2B200, 0xA6F4FF, 0xDDE6FF, 0xFF4060 };
+        /// <summary>How many of those anybody can pick. The rest only come from ripping, one time in this many.</summary>
+        public const int Common = 21;
+        public static readonly int[] RareOdds = { 250, 1000, 4000, 10000 };
+        /// <summary>The colours RAINBOW goes round.</summary>
+        public static readonly int[] Rainbow = { 0xFF4060, 0xFF7A2A, 0xFFC21A, 0xB8F02C, 0x3DDB6A, 0x2FD6C8, 0x3FA9F5, 0x5A6BFF, 0x9A5BFF, 0xE64FE0 };
 
         public static readonly HatInfo[] Hats =
         {
@@ -24,7 +30,8 @@ namespace Zurbax.Core
             // Saves remember hats by their place in this list, so new ones go at the end.
             new HatInfo { Id = "santa", Name = "SANTA HAT", Cost = 200, Level = 1 },
             new HatInfo { Id = "cowboy", Name = "BIG HAT", Cost = 1100, Level = 8 },
-            new HatInfo { Id = "wizard", Name = "WIZARD HAT", Cost = 3200, Level = 20 }
+            new HatInfo { Id = "wizard", Name = "WIZARD HAT", Cost = 3200, Level = 20 },
+            new HatInfo { Id = "skull", Name = "GOLD SKULL", Found = true }
         };
 
         public static readonly OutfitInfo[] Outfits =
@@ -41,7 +48,8 @@ namespace Zurbax.Core
         };
 
         /// <summary>Hats by price, which is how they hang on the wall.</summary>
-        public static readonly int[] HatOrder = { 0, 1, 9, 2, 3, 4, 5, 10, 6, 7, 11, 8 };
+        public static readonly int[] HatOrder = { 0, 1, 9, 2, 3, 4, 5, 10, 6, 7, 11, 8, 12 };
+        public const int SkullHat = 12;
 
         public static readonly string[] ClassNames = { "DIVER", "RUSHER", "FLOATER" };
         public static readonly string[] ClassText = { "Right trigger: dive where you aim. Best parry.", "Right trigger: 3 seconds of wild arm speed.", "Right trigger: pop up and hang in the air." };
@@ -69,7 +77,7 @@ namespace Zurbax.Core
         public static string NextUnlock(int level)
         {
             foreach (var t in Track) if (t.Level > level) return "LV " + t.Level + ": " + t.Text;
-            return "Everything is unlocked. Show off.";
+            return "Everything is unlocked. Trade it in for a star.";
         }
     }
 }

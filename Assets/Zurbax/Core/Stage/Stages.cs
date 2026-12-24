@@ -7,7 +7,7 @@ namespace Zurbax.Core
     /// The three stages. Every block here was placed by hand. Each stage is a string of sections, and each
     /// section is laid out from its own origin with +Z pointing down the track.
     /// </summary>
-    public static class Stages
+    public static partial class Stages
     {
         public static MapDef Build(string theme)
         {
@@ -73,6 +73,8 @@ namespace Zurbax.Core
             b.ScrapLine(-4.4f, 2.0f, 5.0f, -5.5f, 3.3f, 8.9f, 2); b.ScrapLine(-4.2f, 4.7f, 12.9f, -0.2f, 6.1f, 15.0f, 2);
             b.ScrapLine(3.4f, 8.4f, 9.6f, 5.4f, 8.4f, 12.0f, 3); b.Spot(SpotKind.ScrapBag, 3.4f, 8.4f, 8.8f, 0.5f);
 
+            b.Slab(-0.2f, 8.4f, 13.4f, 2.6f, 0.3f, 2.2f, Mat.Wood); b.Slab(-3.7f, 9.2f, 11.4f, 2.6f, 0.3f, 2.8f, Mat.Wood); b.Skull(-3.9f, 9.2f, 11.0f, 3.6f, 7.78f, 10.2f, -0.2f, 8.4f, 13.4f);
+
             // 3. The big dive. Three rings curve down off the branch to a meadow far below.
             b.Section(5.4f, 9.9f, 54, 0);
             b.Slab(0, 0, 0.5f, 2.8f, 0.35f, 2.0f, Mat.Wood); b.Box(0, 0.02f, 1.35f, 2.8f, 0.1f, 0.3f, Mat.Hazard, ShapeFlags.Decor); b.Path(0, 0, 0.4f);
@@ -127,7 +129,7 @@ namespace Zurbax.Core
             b.Path(0, 0.6f, 4.4f); b.Path(-0.8f, 2.2f, 8.4f); b.Path(0.9f, 3.8f, 11.8f); b.Path(0, 5.2f, 15.0f);
             b.ScrapLine(0, 2.6f, 4.0f, 0, 6.0f, 9.0f, 4); b.Spot(SpotKind.ScrapBag, 3.4f, 6.8f, 6.0f, 0.5f);
 
-            // 8. Bouncy mushrooms, then the last beacon.
+            // 8. Bouncy mushrooms, then a beacon. Half way.
             b.Section(54.2f, 13.6f, 122.6f, 90);
             b.Column(0, -0.6f, 4.6f, 1.5f, 5, Mat.White); b.Slab(0, -0.35f, 4.6f, 3.2f, 0.4f, 3.2f, Mat.Bounce);
             b.Column(-2.4f, 0.4f, 11.6f, 1.4f, 6, Mat.White); b.Slab(-2.4f, 0.65f, 11.6f, 3.0f, 0.4f, 3.0f, Mat.Bounce);
@@ -136,8 +138,9 @@ namespace Zurbax.Core
             b.Path(0, -0.35f, 4.6f); b.Path(-2.4f, 0.65f, 11.6f); b.Path(1.6f, 1.45f, 18.6f); b.Path(-1.0f, 3.0f, 26.4f);
             b.ScrapArc(0, 1.0f, 5.4f, -2.2f, 1.6f, 10.8f, 2.6f, 4); b.ScrapArc(-2.2f, 2.0f, 12.4f, 1.4f, 2.4f, 17.8f, 2.6f, 4);
 
-            // 9. The long green. Flat out, downhill, all the way to the shop.
-            b.Section(87.2f, 16.6f, 122.6f, 90);
+            FarSkies(b);
+
+            // 15. The long green. Flat out, downhill, all the way to the shop.
             for (int i = 0; i < 6; i++)
             {
                 float z = 4.5f + i * 6.2f;
@@ -153,9 +156,11 @@ namespace Zurbax.Core
             // Far-off islands. Scenery only.
             b.Group = 0; b.Origin = Vector3.Zero; b.Yaw = 0;
             Far(b, -34, 4, 30, 14, true); Far(b, 38, -3, 58, 18, true); Far(b, -42, 12, 96, 20, true); Far(b, 60, 2, 86, 16, true); Far(b, 22, 24, 168, 22, true);
-            Far(b, 96, 6, 168, 18, true); Far(b, 128, 22, 82, 15, true); Far(b, -20, -6, 150, 17, true); Far(b, 164, 0, 148, 20, true);
+            Far(b, 96, 6, 168, 18, true); Far(b, 128, 22, 82, 15, true); Far(b, -20, -6, 150, 17, true); Far(b, 158, 4, 156, 20, true);
+            Far(b, 232, 12, 140, 22, true); Far(b, 168, 8, 78, 18, true); Far(b, 240, 24, 76, 20, true); Far(b, 160, 20, 32, 22, true); Far(b, 246, 6, 18, 18, true); Far(b, 168, 12, -30, 20, true); Far(b, 238, 26, -48, 22, true);
             Cloud(b, -26, 24, 20, 1.3f); Cloud(b, 30, 30, 44, 1.7f); Cloud(b, -34, 28, 78, 1.5f); Cloud(b, 44, 34, 112, 2.0f); Cloud(b, 4, 38, 160, 2.2f);
-            Cloud(b, 88, 32, 84, 1.6f); Cloud(b, 120, 36, 158, 1.9f); Cloud(b, 22, -5, 24, 1.2f); Cloud(b, -18, -7, 64, 1.4f); Cloud(b, 70, -4, 104, 1.5f); Cloud(b, 112, 2, 140, 1.4f);
+            Cloud(b, 88, 32, 84, 1.6f); Cloud(b, 120, 36, 158, 1.9f); Cloud(b, 22, -5, 24, 1.2f); Cloud(b, -18, -7, 64, 1.4f); Cloud(b, 70, -4, 104, 1.5f); Cloud(b, 112, 2, 142, 1.4f);
+            Cloud(b, 176, 44, 146, 2.1f); Cloud(b, 228, 40, 104, 1.8f); Cloud(b, 180, 46, 50, 2.0f); Cloud(b, 226, 48, 30, 1.7f); Cloud(b, 184, 44, -12, 1.9f); Cloud(b, 222, 4, 60, 1.6f); Cloud(b, 184, 8, 88, 1.5f); Cloud(b, 224, 10, -8, 1.6f);
             return map;
         }
 
@@ -231,6 +236,7 @@ namespace Zurbax.Core
             b.Path(0, 0, 1.8f); b.Path(0.6f, 0, 7.4f); b.Path(0.6f, 0, 11.4f); b.Path(0.6f, 0, 16.4f); b.Path(0.8f, 0, 20.8f); b.Path(0.8f, 0, 25.6f); b.Path(0, 0, 29.4f);
             b.ScrapLine(-6.4f, 4.3f, 5.2f, -2.4f, 4.3f, 5.2f, 3); b.ScrapLine(-5.8f, 4.3f, 14.0f, -1.4f, 4.3f, 14.0f, 3); b.ScrapLine(2.8f, 4.3f, 18.6f, 7.0f, 4.3f, 18.6f, 3);
             b.Spot(SpotKind.ScrapBag, 4.6f, 4.35f, 9.4f, 0.5f); b.ScrapLine(0.6f, 0.7f, 9.0f, 0.8f, 0.7f, 21.0f, 4);
+            b.Crate(-0.5f, 1.2f, 23.3f, 0.95f, 24); b.Skull(-6.0f, 3.75f, 23.0f, 0.8f, 0, 20.4f, -0.4f, 2.15f, 23.4f, -3.0f, 3.75f, 23.0f);
 
             // 2. Burst pipes. The floor fell in years ago; the pipes did not.
             b.Section(0, 0, 42.8f, 0);
@@ -318,8 +324,9 @@ namespace Zurbax.Core
             b.Cyl(-7.5f, -4, 12, 2.6f, 14, Mat.Pipe); b.Cyl(7.5f, -3, 17, 3.2f, 14, Mat.Red);
             b.ScrapLine(-0.7f, 0.9f, 4.6f, 0, 1.5f, 19.6f, 6);
 
-            // 9. Emergency exit. Red light, long straight, last beacon, shop.
-            b.Section(-66.0f, -4.6f, 123.4f, -90);
+            FarRust(b);
+
+            // 15. Emergency exit. Red light, long straight, last beacon, shop.
             Hall(b, 0, 34, 9, 5.0f); b.Beacon(0, 0, 4.4f); Doorway(b, 0.0f, 9, 5.0f, 5.0f, 3.6f);
             for (int i = 0; i < 6; i++) { b.Box(i % 2 == 0 ? -2.7f : 2.7f, 0.6f, 9.0f + i * 3.2f, 3.6f, 1.2f, 0.7f, Mat.Hazard); b.Path(i % 2 == 0 ? 1.8f : -1.8f, 0, 9.0f + i * 3.2f); }
             b.Spot(SpotKind.Bomb, 0.4f, 0.5f, 13.8f, 0.42f); b.Spot(SpotKind.Bomb, -0.4f, 0.5f, 20.2f, 0.42f); b.Spot(SpotKind.VoltTile, 0, 0, 27.0f, 1.3f);
@@ -331,6 +338,7 @@ namespace Zurbax.Core
             b.Group = 0; b.Origin = Vector3.Zero; b.Yaw = 0;
             b.Cyl(-22, -8, 60, 6, 30, Mat.Pipe, ShapeFlags.Decor); b.Cyl(24, -6, 90, 7, 34, Mat.Pipe, ShapeFlags.Decor); b.Box(-46, -6, 98, 16, 26, 14, Mat.Concrete, ShapeFlags.Decor);
             b.Box(-62, 0, 150, 26, 34, 12, Mat.Concrete, ShapeFlags.Decor); b.Cyl(-88, -8, 100, 6, 30, Mat.Red, ShapeFlags.Decor); b.Box(26, 4, 40, 10, 34, 20, Mat.Concrete, ShapeFlags.Decor);
+            b.Cyl(-120, -14, 88, 7, 40, Mat.Pipe, ShapeFlags.Decor); b.Box(-196, -4, 90, 18, 50, 22, Mat.Concrete, ShapeFlags.Decor); b.Box(-134, 0, 40, 16, 60, 26, Mat.Concrete, ShapeFlags.Decor); b.Cyl(-190, -6, 34, 7, 50, Mat.Red, ShapeFlags.Decor);
             return map;
         }
 
@@ -357,6 +365,8 @@ namespace Zurbax.Core
             b.Box(-2.2f, 1.0f, -3.4f, 2.6f, 0.1f, 2.4f, Mat.Accent, ShapeFlags.None, 10, 0, 20); b.Cyl(-3.4f, 0.8f, -3.2f, 0.07f, 1.6f, Mat.Wood);
             map.Spawn = b.W(0, 0.7f, -1.6f);
             b.Path(0, 0, -1.6f); b.Path(0, 0, 4); b.Path(0, 0, 8.6f); b.ScrapLine(0, 0.7f, 1.0f, 0, 0.7f, 7.0f, 4);
+
+            b.Column(-6.2f, 1.8f, 3.4f, 0.9f, 3, Mat.Rock); b.Column(-8.8f, 3.6f, 6.0f, 1.0f, 10, Mat.Rock); b.Column(-8.0f, 5.3f, 9.6f, 1.0f, 12, Mat.Rock); b.Skull(4.4f, 6.95f, 7.0f, -3.4f, 0, 1.6f, -6.2f, 1.8f, 3.4f, -8.8f, 3.6f, 6.0f, -8.0f, 5.3f, 9.6f, -4.4f, 6.5f, 7.0f);
 
             // 1. Broken causeway. Tilted slabs with cactus on the comfortable side.
             b.Section(0, 0, 9.6f, 0);
@@ -433,14 +443,16 @@ namespace Zurbax.Core
             }
             b.Path(2.4f, 15.5f, 11.4f); b.Path(0, 15.5f, 12.6f); b.Spot(SpotKind.ScrapBag, -2.6f, 16.2f, 8.4f, 0.5f); b.Cactus(-3.0f, 15.5f, 12.6f, 0.7f);
 
-            // 9. Last leap. One ring, one long fall, one shop.
-            b.Section(107.6f, 26.0f, 150.4f, 80);
+            FarBurn(b);
+
+            // 15. Last leap. One ring, one long fall, one shop.
             b.Spot(SpotKind.BoostRing, 0, 1.4f, 3.4f, 1.8f, 0, b.Dir(0, 0.1f, 1)); b.ScrapArc(0, 1.2f, 5.0f, 0, -9.0f, 26.0f, 3.0f, 7);
             Mesa(b, 0, -13.0f, 38.0f, 16, 24, 9); b.Cactus(-5.6f, -13.0f, 34.0f); b.Cactus(5.6f, -13.0f, 38.0f); b.Cactus(-5.8f, -13.0f, 44.0f, 0.9f); b.Boulder(5.6f, -13.0f, 30.6f, 1.5f, 40);
             b.ShopDoor(0, -13.0f, 45.6f); b.Path(0, 0.2f, 6.0f); b.Path(0, -2.6f, 16.0f); b.Path(0, -13.0f, 33.0f); b.Path(0, -13.0f, 40.0f); b.Path(0, -13.0f, 45.6f);
 
             b.Group = 0; b.Origin = Vector3.Zero; b.Yaw = 0;
-            Butte(b, -38, 6, 36, 15); Butte(b, 40, 2, 48, 18); Butte(b, -44, 14, 96, 20); Butte(b, 60, 8, 96, 14); Butte(b, -6, 18, 160, 20); Butte(b, 62, 16, 196, 24); Butte(b, 128, 4, 104, 20); Butte(b, 152, 20, 196, 22);
+            Butte(b, -38, 6, 36, 15); Butte(b, 40, 2, 48, 18); Butte(b, -44, 14, 96, 20); Butte(b, 60, 8, 96, 14); Butte(b, -6, 18, 160, 20); Butte(b, 62, 16, 196, 24); Butte(b, 128, 4, 104, 20); Butte(b, 162, 26, 222, 22);
+            Butte(b, 226, 20, 190, 24); Butte(b, 150, 12, 84, 20); Butte(b, 252, 26, 96, 22); Butte(b, 186, 8, 60, 18); Butte(b, 292, 18, 40, 24); Butte(b, 214, 22, -4, 20); Butte(b, 330, 30, -30, 26);
             return map;
         }
 

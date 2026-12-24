@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Zurbax.View
 {
-    /// <summary>Who somebody is, over their head, in the same pixel letters as the start-up screen. Their level is under it.</summary>
+    /// <summary>Who somebody is, over their head, in the same pixel letters as the start-up screen. Under it: their stars, their rank and their level.</summary>
     public sealed class NameTag
     {
         private const float Dot = 0.0125f;
@@ -13,7 +13,7 @@ namespace Zurbax.View
         private readonly Mesh _mesh;
         private readonly MeshData _data = new MeshData();
         private string _name;
-        private int _level = -1;
+        private int _level = -1, _rank, _stars;
         private bool _beast;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Fresh() => _ink = null;
@@ -39,10 +39,11 @@ namespace Zurbax.View
         {
             // Not in your face, and not from the other end of the map.
             Vector3 to = head - eye; float away = to.magnitude; bool on = away < 16f && (close || away > 1.3f); Show(on); if (!on) return;
-            if (_name != a.Name || _level != a.Level || _beast != a.IsBeast)
+            if (_name != a.Name || _level != a.Level || _beast != a.IsBeast || _stars != a.Stars || _rank != Ladder.TierOf(a.Rank))
             {
-                _name = a.Name; _level = a.Level; _beast = a.IsBeast; _data.Clear();
-                Ascii.Tag(_data, _name, 0, Dot * 16.5f, Dot, MeshData.Rgb(_beast ? 0xFF4A3A : 0xFFFFFF)); Ascii.Tag(_data, "LV " + _level, 0, Dot * 7f, Dot * 0.6f, MeshData.Rgb(0xFFC21A));
+                _name = a.Name; _level = a.Level; _beast = a.IsBeast; _stars = a.Stars; _rank = Ladder.TierOf(a.Rank); _data.Clear();
+                Ascii.Tag(_data, _name, 0, Dot * 16.5f, Dot, MeshData.Rgb(_beast ? 0xFF4A3A : 0xFFFFFF)); Ascii.Tag(_data, Ladder.Tiers[_rank] + "  LV " + _level, 0, Dot * 7f, Dot * 0.6f, MeshData.Rgb(Ladder.TierColor[_rank]));
+                if (_stars > 0) Ascii.Tag(_data, new string('*', _stars), 0, Dot * 25f, Dot * 0.9f, MeshData.Rgb(0xFFC21A));
                 Art.Fill(_mesh, _data);
             }
             // Grows a little with distance, so it can still be read across the lobby.

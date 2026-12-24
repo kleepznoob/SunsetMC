@@ -33,20 +33,31 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 
 ## What is in it
 
-- **3 hand-built stages:** BLUE SKIES (floating islands), RUSTWORKS (an abandoned base), SUNBURN (desert). Ten sections each. Nothing is generated.
+- **3 hand-built stages:** BLUE SKIES (floating islands), RUSTWORKS (an abandoned base), SUNBURN (desert). Sixteen sections and about half a kilometre each: a sky ship, a village, a castle, a train yard, a foundry, offices, a buried town, a colossus and more. Nothing is generated.
 - **5 modes:** DIVE RUN (endless rounds), LAST LAP (3 laps, the slowest get cut, the track falls apart), HUNT (one ape is the beast and rips the rest), DAILY (the same three stages and curses for everybody, one clock), MONSTER (below).
 - **MONSTER: you against 7 apes.** Pick who you are on the wall: Cubey (level 1), Disc (3), Marsh (5), Bomby (8), Shreddy (12) or Corrupt (16). Each has one power on the right trigger; the ripping you do with your hands. The apes fix five machines, and each one takes 15 seconds off your clock. Each kill gives 8 back. The last ape gets both arms back and 40 seconds. Divers can parry a grab (yellow ring), Rushers sprint, Floaters put arms back on. Three arenas of its own, one per map: WINDY FARM, BOILER HALL and OLD FORT (`Arenas.cs`).
 - **The vote wall:** three pictures, one per map. Touch one: its frame turns white and your dot appears under the picture. Everyone's dots show.
 - **Levels bought with scrap** (level N costs N x 100), 3 daily quests out of 15 with a streak, 16 upgrades, 22 curses, 12 enemies, 3 classes.
 - **Every enemy has one trick:** Cubey splits in three, Disc comes back, Shreddy digs under you, Marsh spits goo, Bomby throws bombs, Corrupt takes arms, Toasty shoots toast you can catch and eat, Lootie looks like scrap and steals yours, Magno pulls you in, Ticky puts you back 3 seconds, Bulby blinds you if you look, Boxy only moves when you do not look.
-- **Your ape:** drawn fur in 10 colours, 11 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
+- **Your ape:** drawn fur in 21 colours and four rare ones, 12 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
 - **Your name** floats over your head in pixel letters. Type it on the computer.
 - **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. The microphone is only used for how loud and how deep the sound is. Nothing is recorded, saved or sent. The switch is on the computer.
 - **The lobby** is something to play in: a tree and blocks to climb, monkey bars, a slide, tyres and ropes, a moving platform, trampolines, a hoop with a bin of loose heads and arms to throw at it, a timed gong run, a mirror, and high fives.
 - **Gore:** red, confetti or off, on the computer.
 - **Voices are not sent.** There is no voice chat yet, so for now you see your own mouth in the mirror.
-- **The computer** stands next to the mirror. SERVER: type a code and join it, or go to a random server. A code nobody uses yet makes a private room. COLOR: 21 colours, all free. NAME: type yours. SETTINGS: turning, gore, tunnel vision, volume, music, talking mouth. There is a keyboard on the desk to hit.
+- **The computer** stands next to the mirror. SERVER: type a code and join it, or go to a random server. A code nobody uses yet makes a private room. COLOR: 21 free colours and the four rare ones. NAME: type yours. SETTINGS: turning, gore, tunnel vision, volume, music, talking mouth. There is a keyboard on the desk to hit.
 - **Public servers are a mock.** The list, player counts and ping are made up and the other apes are bots. `Servers.cs` and the bots in `SimBots.cs` are what real networking would replace.
+
+## What there is to grind for
+
+None of it can be bought, and every bit of it shows, so it is worth having and worth cheating for. `Ladder.cs` and `GameGlory.cs` hold it all.
+
+- **Gold skulls:** five hidden on every stage, off the fast way. 100 scrap each, 500 for a whole map, and all fifteen give you one to wear. You keep them when the run ends, unless the referee ends it.
+- **Rare furs:** every rip has a chance to turn you GOLD (1 in 250), DIAMOND (1 in 1,000), GHOST (1 in 4,000) or RAINBOW (1 in 10,000). The odds are on the computer. A second one pays its odds in scrap.
+- **Rank:** TWIG, BARK, STONE, IRON, GOLD, DIAMOND, ZURBAX. LAST LAP, HUNT and MONSTER move it up and down, and losing costs more the higher you are. It floats over your head. Being caught cheating costs 100 points and the skulls from that run.
+- **Stars:** level 30 can be handed in for a star, ten at most. Each one is 10% more scrap from games and 10% more luck with furs, for good.
+- **Gold arms:** 100 apes caught as one monster turns that monster gold.
+- **Top 10** in the lobby: rank, best time per map, kills. The other names are made up until there are real servers, and the board says so.
 
 ## Anti-cheat
 
@@ -92,7 +103,7 @@ A scripted headset player can also try the game on film, with ticks that are rea
     node Tools/Preview/film.js Tools/out/film 1 lobby rip      # every frame
     python3 Tools/Preview/film_mix.py Tools/out/film Tools/out/film.mp4 lobby rip
 
-Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt gore shop vr long clock who ape mouth clothes names computer foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
+Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt far0 far1 far2 glory gore shop vr long clock who ape mouth clothes names computer foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
 
 `node Tools/Art/render.js Assets/Zurbax/Resources/Art atlas_ape` draws the fur and the cloth patterns again. `dotnet run --project Tools/Export -- <folder>` writes the ape, hats and outfits as OBJ files.
 

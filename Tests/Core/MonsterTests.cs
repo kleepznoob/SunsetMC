@@ -139,7 +139,7 @@ public class MonsterTests
         Assert.Equal(Arenas.NameOf(Themes.All[g.Stage].Id), g.Sim.Map.Name); Assert.Equal(Sim.Prey + 1, g.Sim.Apes.Count); Assert.Equal(1, g.Sim.Me.Monster); Assert.True(g.Sim.Me.IsBeast);
         int bank = g.Me.Scrap; var h = new Hunter(); Sim s = g.Sim;
         for (int i = 0; i < 72 * 400 && g.Phase == Phase.Stage; i++) { g.Step(h.Step(g.Sim, Dt), Dt); g.Events.Clear(); }
-        _out.WriteLine($"{s.Map.Name}: {s.Kills} kills, won {s.Won}, paid {g.Me.Scrap - bank}"); Assert.Equal(Phase.Lobby, g.Phase);
+        _out.WriteLine($"{s.Map.Name}: {s.Kills} kills, won {s.Won}, paid {g.Me.Scrap - bank}, clock {s.Clock:0}, over {s.Over}, referee {g.Ref.Out} {string.Join(" / ", g.FairLog)}"); Assert.Equal(Phase.Lobby, g.Phase);
         Assert.True(s.Kills > 0 && g.Me.Scrap - bank >= s.Kills * 25); Assert.Equal(s.Won ? 1 : 0, g.Me.MonsterWins); Assert.Equal(1, Profile.Load(g.Me.Save()).Monster);
     }
 }

@@ -63,6 +63,8 @@ static void Play(string what)
             break;
         case "stage0": case "stage1": case "stage2":
             Demo(what[5] - '0', Mode.DiveRun, 26, true); break;
+        case "far0": case "far1": case "far2": Far(what[3] - '0'); break;
+        case "glory": Glory(); break;
         case "lap": Demo(1, Mode.LastLap, 24, true); break;
         case "monster0": case "monster1": case "monster2": Monster(what[7] - '0'); break;
         case "hunt": for (int i = 0; i < 3; i++) Hunt(i); break;
@@ -248,7 +250,7 @@ static Ape[] Rack(int n, Func<int, Ape> make, Func<int, System.Numerics.Vector3>
     var l = new Ape[n]; views = new ApeView[n];
     for (int i = 0; i < n; i++)
     {
-        Ape a = l[i] = make(i); a.Id = 90 + i; a.Name = "MODEL"; a.IsDummy = true; a.Head = where(i); a.Look = -System.Numerics.Vector3.UnitZ; a.HandL = a.Head + new System.Numerics.Vector3(0.34f, -0.6f, -0.24f); a.HandR = a.Head + new System.Numerics.Vector3(-0.34f, -0.6f, -0.24f);
+        Ape a = l[i] = make(i); a.Id = 90 + i; if (a.Name == "APE") { a.Name = "MODEL"; a.IsDummy = true; } a.Head = where(i); a.Look = -System.Numerics.Vector3.UnitZ; a.HandL = a.Head + new System.Numerics.Vector3(0.34f, -0.6f, -0.24f); a.HandR = a.Head + new System.Numerics.Vector3(-0.34f, -0.6f, -0.24f);
         views[i] = new ApeView(a); for (int k = 0; k < 40; k++) views[i].Tick(Loop.Rig, Now.Sim, Loop.Field<Fx>("_fx"), 1 / 72f, true);
     }
     return l;
@@ -268,6 +270,29 @@ static void Demo(int stage, Mode mode, float seconds, bool shots)
     Tap('t'); int n = shots ? 6 : 1;
     for (int i = 0; i < n; i++) { Run(seconds / n); if (shots) { Shot(mode + "_" + stage + "_" + i); if (i % 2 == 1) { Vector3 e = Loop.Rig.Eye.position; Shot(mode + "_" + stage + "_" + i + "out", e + new Vector3(4, 3.5f, -7), e, 65, "Messages,Wrist,Letters"); } } }
     Tap('t');
+}
+
+/// <summary>The far half of a stage, section by section, from behind and above its first stop, and a gold skull up close.</summary>
+static void Far(int k)
+{
+    const string hide = "Messages,Wrist,Bars,Aim"; Enter(k, Mode.DiveRun); Run(0.4f); MapDef m = Now.Sim.Map;
+    for (int c = 9; c < 16; c++)
+    {
+        int i = m.PathChunk.IndexOf(c), j = m.PathChunk.LastIndexOf(c); Vector3 a = U(m.Path[i]), b = U(m.Path[j]), d = (b - a).normalized; d.y = 0;
+        bool inside = k == 1 && c != 14; Vector3 from = inside ? a + d * 1.0f + Vector3.up * (c == 12 ? 12f : 3.2f) : a - d * 9 + Vector3.up * 9f + new Vector3(d.z, 0, -d.x) * 7; Shot("far" + k + "_" + c, from, Vector3.Lerp(a, b, inside ? 0.7f : 0.45f), 78, hide);
+    }
+    foreach (Spot s in m.Spots) if (s.Kind == SpotKind.Skull && s.Variant == 2) { Vector3 to = U(s.Pos), way = to - U(m.SkullWays[2][m.SkullWays[2].Length - 1]); way.y = 0; Shot("far" + k + "_skull", to - (way.magnitude > 0.3f ? way.normalized : Vector3.forward) * 1.9f + Vector3.up * 0.7f, to, 62, hide); }
+}
+
+/// <summary>What the grind gets you: rare furs, stars, ranks, the mask, golden arms and the boards that keep count.</summary>
+static void Glory()
+{
+    const string hide = "Messages,Wrist,Bars"; Boot(null); Run(0.3f); Profile p = Now.Me; var at = new System.Numerics.Vector3(-16, 3, 2);
+    Ape Show(int i) => new Ape { Name = new[] { "goldie", "ICE KING", "boo", "taste it" }[i], Fur = Looks.Common + i, Hat = i == 1 ? Looks.SkullHat : 0, Level = 30 - i * 5, Rank = new[] { 1500, 2900, 950, 2100 }[i], Stars = i == 1 ? 5 : i == 3 ? 10 : i };
+    Now.Sim.Place(Now.Sim.Me, at + new System.Numerics.Vector3(0, -1.4f, -4.6f), 0); Run(0.1f); Rack(4, Show, i => at + new System.Numerics.Vector3((i - 1.5f) * 1.15f, 0, 0), out ApeView[] v); Shot("rare", U(at) + new Vector3(0, 0.15f, -4.2f), U(at) + new Vector3(0, 0.1f, 0), 52, hide); foreach (ApeView x in v) x.Free();
+    p.AddScrap(120000); p.BuyXp(Profile.TotalFor(32)); p.AddRank(1450); p.AddSkulls(0x7FF); p.BestTimes[0] = 96; for (int i = 0; i < 6; i++) p.MonsterKills[i] = 30 + i * 41; Now.GiveRare(0); Run(0.5f);
+    void Wall(string id, float back, float fov = 62) { Pad q = Now.Find(id); Vector3 mid = U(q.Pos); Shot("wall_" + id, mid + U(q.Normal) * back, mid, fov, hide); }
+    Wall("records", 3.6f, 52); Now.Press("top1"); Run(0.3f); Wall("records", 2.6f, 40); Wall("star", 2.6f, 66); Wall("monster3", 2.4f); Wall("hat4", 3.0f, 72); Now.Press("tab1"); Run(0.3f); Wall("fur10", 1.3f, 66); Wall("vote1", 6f);
 }
 
 /// <summary>You as the monster: the cards, the mirror, the arena from above, and the demo player at work.</summary>

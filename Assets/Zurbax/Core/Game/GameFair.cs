@@ -39,11 +39,14 @@ namespace Zurbax.Core
             if (Ref.Out != Foul.None) ThrowOut(Ref.Out);
         }
 
+        /// <summary>Rank points that being caught costs.</summary>
+        public const int CaughtRank = 100;
+
         private void ThrowOut(Foul f)
         {
             Ref.Clear();
             if (Me.StrikeDay < Today) { Me.StrikeDay = Today; Me.Strikes = 0; }
-            Me.Strikes++; Me.ThrownOut++;
+            Me.Strikes++; Me.ThrownOut++; Me.AddRank(-CaughtRank); _skulls = 0;
             FairLog.Insert(0, Referee.Names[(int)f]);
             Tell(EvKind.Foul, Sim.Me.Head, 0, (int)f);
             string left = Boxed ? "PENALTY BOX UNTIL TOMORROW" : "STRIKE " + Me.Strikes + " OF " + StrikesOut;

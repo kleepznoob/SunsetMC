@@ -17,7 +17,8 @@ namespace Zurbax.Core
         Foul, Gong, GongsDone, Dunk, Miss, Clap,
         Toss, Dig, Roll, LightsOut, TorchOn, LightsOn,
         Pop, Eat, Crumbs, Steal, Pull, Alarm, Rewind, Flash, Scrape,
-        Power, Fixed, Clank, LastApe
+        Power, Fixed, Clank, LastApe,
+        Skull, Rare, RankUp, Star
     }
 
     /// <summary>Something that happened this step, for sound, particles and rumble.</summary>

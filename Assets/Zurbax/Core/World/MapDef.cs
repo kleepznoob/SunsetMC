@@ -6,7 +6,7 @@ namespace Zurbax.Core
 {
     public enum SpotKind : byte
     {
-        Scrap, ScrapBag, Beacon, Bomb, Thorn, BoostRing, VoltTile, Exit, Dummy, Recycler, Prop, Hoop, Bin, Machine
+        Scrap, ScrapBag, Beacon, Bomb, Thorn, BoostRing, VoltTile, Exit, Dummy, Recycler, Prop, Hoop, Bin, Machine, Skull
     }
 
     /// <summary>Something placed in a map that is not a solid block.</summary>
@@ -32,6 +32,8 @@ namespace Zurbax.Core
         public readonly List<Vector3> Path = new List<Vector3>();
         /// <summary>Which chunk each path point belongs to.</summary>
         public readonly List<int> PathChunk = new List<int>();
+        /// <summary>The way up to each gold skull, hold by hold, so a test can climb every one of them.</summary>
+        public readonly List<Vector3[]> SkullWays = new List<Vector3[]>();
         public Vector3 Spawn;
         public float SpawnYaw;
         public Vector3 Exit;
@@ -111,6 +113,17 @@ namespace Zurbax.Core
             Chunk = Map.Chunks++;
             Origin = new Vector3(x, y, z); Yaw = yaw;
             Group = NewGroup();
+        }
+
+        /// <summary>Starts a new section where the last one ended, turned from the way it was going.</summary>
+        public void After(float x, float y, float z, float turn) { Vector3 at = W(x, y, z); Section(at.X, at.Y, at.Z, Yaw + turn); }
+
+        /// <summary>Hides a gold skull standing on something, and notes the holds that lead up to it.</summary>
+        public void Skull(float x, float top, float z, params float[] way)
+        {
+            Spot(SpotKind.Skull, x, top + 0.35f, z, 0.4f, Map.SkullWays.Count);
+            var holds = new Vector3[way.Length / 3 + 1]; for (int i = 0; i < way.Length / 3; i++) holds[i] = W(way[i * 3], way[i * 3 + 1], way[i * 3 + 2]);
+            holds[way.Length / 3] = W(x, top, z); Map.SkullWays.Add(holds);
         }
 
         private void Add(Shape s, int mover)

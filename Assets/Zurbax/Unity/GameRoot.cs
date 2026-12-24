@@ -226,6 +226,7 @@ namespace Zurbax.View
                     Sound(LandSound[Mathf.Clamp(e.Arg, 0, LandSound.Length - 1)], 0.25f + e.Power * 0.75f); if (e.Power > 0.45f) _fx.Dust(at, Vector3.up, 3, 0.16f);
                     if (me) _rig.Buzz(dir.x < 0 ? 0 : 1, 0.15f + e.Power * 0.6f, 0.03f); break;
                 case EvKind.Bounce: Sound("bounce"); _fx.Ripple(at - Vector3.up * 0.4f, 1, new Color(1, 0.6f, 0.9f)); if (me) Both(0.6f, 0.1f); break;
+                case EvKind.Skull: Sound("gong", 0.8f, 1.5f); Sound("bag"); _fx.Stars(at, 24, 4f); Both(0.7f, 0.25f); break;
                 case EvKind.Ring: Sound("ring"); _fx.Stars(at, 10, 5f); _fx.Ripple(at, 2, new Color(0.5f, 0.85f, 1)); if (me) Both(0.7f, 0.15f); break;
                 case EvKind.Beacon: Sound("beacon"); _fx.Stars(at + Vector3.up, 14, 4f); if (me) Both(0.5f, 0.2f); break;
                 case EvKind.Checkpoint: break;
@@ -289,6 +290,9 @@ namespace Zurbax.View
                 case EvKind.Denied: Sound("deny"); break;
                 case EvKind.Quest: _sfx.Play("quest", at, 1, 1, true); Both(0.4f, 0.2f); _saveIn = 1f; break;
                 case EvKind.LevelUp: _sfx.Play("level_up", at, 1, 1, true); _fx.Paper(_rig.Eye.position + _rig.Eye.forward, 40, Color.white); _hud.Big("LEVEL " + _game.Me.Level, 1.6f, 0xFFC21A); Both(0.7f, 0.4f); _saveIn = 1f; break;
+                case EvKind.Rare: _sfx.Play("level_up", at, 1, 0.8f, true); _sfx.Play("gong", at, 1, 1.2f, true); _fx.Paper(_rig.Eye.position + _rig.Eye.forward, 90, Color.white); _fx.Stars(at, 40, 5f); _hud.Big(Looks.FurNames[Looks.Common + e.Arg], 2.6f, Looks.Furs[Looks.Common + e.Arg]); Both(1, 0.7f); _saveIn = 0.1f; break;
+                case EvKind.RankUp: _sfx.Play("level_up", at, 1, 1.1f, true); _hud.Big(Ladder.Tiers[e.Arg], 2f, Ladder.TierColor[e.Arg]); Both(0.7f, 0.4f); _saveIn = 1f; break;
+                case EvKind.Star: _sfx.Play("level_up", at, 1, 0.9f, true); _fx.Stars(_rig.Eye.position + _rig.Eye.forward, 60, 5f); _hud.Big("STAR " + e.Arg, 2.2f, 0xFFC21A); Both(1, 0.5f); _saveIn = 0.1f; break;
                 case EvKind.Unlock: _sfx.Play("quest", at, 1, 1.2f, true); break;
             }
         }

@@ -118,6 +118,8 @@ namespace Preview
             Shader.Globals.TryGetValue("_RipFogColor", out Vector4 fc); Shader.Globals.TryGetValue("_RipFogRange", out Vector4 fr); js.Append(N(fc.x) + "," + N(fc.y) + "," + N(fc.z) + "," + N(fr.x) + "," + N(fr.y) + "]");
             foreach (string g in new[] { "Dark", "Torch", "TorchWay", "Fire" }) { Shader.Globals.TryGetValue("_Rip" + g, out Vector4 x); js.Append(",\"" + g + "\":[" + N(x.x) + "," + N(x.y) + "," + N(x.z) + "," + N(x.w) + "]"); }
             js.Append(",\"draws\":[");
+            // The sky and the sea go where the player is, so for this picture that is here.
+            if (from.HasValue && Now != null) Field<MapView>("_map").Tick(eye, Field<Fx>("_fx"));
 
             Quaternion back = new Quaternion(-q.x, -q.y, -q.z, q.w); float ty = Mathf.Sin(fov * 0.5f * Mathf.Deg2Rad) / Mathf.Cos(fov * 0.5f * Mathf.Deg2Rad), tx = ty * 1.78f;
             bool Seen(Bounds b, Matrix4x4 m)
