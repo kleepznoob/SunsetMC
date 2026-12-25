@@ -129,6 +129,8 @@ namespace Zurbax.View
         private readonly MeshFilter _mouth;
         private GameObject _hat;
         private float _hatTop = 0.19f, _mouthRound;
+        /// <summary>How much higher the name hangs, for a monster that is taller than an ape.</summary>
+        public float Taller;
         private readonly NameTag _tag;
         private int _color = -1, _hatNow = -1, _outfit = -1;
 
@@ -201,8 +203,8 @@ namespace Zurbax.View
             {
                 PartPose p = _pose.Bones[i]; Vector3 s = Art.V(p.Scale); s.x = Mathf.Abs(s.x);
                 bool arm = i >= (int)Bone.UpperL, left = i % 2 == 1;
-                // A monster is a drawing with the arms of an ape.
-                if (i == 0 && mine || arm && !(left ? armL : armR) || monster && !mine && !arm) s = Vector3.zero;
+                // A monster is a drawing with the arms of an ape. Corrupt was drawn with its own.
+                if (i == 0 && mine || arm && !(left ? armL : armR) || monster && !mine && (!arm || a.Monster == (int)Foe.Corrupt)) s = Vector3.zero;
                 if (a.IsBeast && i == 0 && !mine) s *= 1.12f;
                 _bones[i].SetPositionAndRotation(Art.V(p.Pos), Art.Q(p.Rot)); _bones[i].localScale = s;
             }
@@ -226,7 +228,7 @@ namespace Zurbax.View
             if (soaked) _soakMat.SetFloat("_Cutoff", Mathf.Max(0.02f, 1 - a.Soak * 0.8f));
 
             Vector3 at = Art.V(a.Head);
-            if (_tag != null) _tag.Tick(a, _twin ? _bones[0].position : at, _hatTop, rig.Eye.position, _twin);
+            if (_tag != null) _tag.Tick(a, _twin ? _bones[0].position : at, _hatTop + Taller, rig.Eye.position, _twin);
             if (_twin) return;
 
             if (sim.World.SphereCast(a.Head, a.Head + M.Down * 14f, 0.1f, out Hit hit))

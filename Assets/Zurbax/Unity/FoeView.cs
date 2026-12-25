@@ -27,6 +27,9 @@ namespace Zurbax.View
 
         private static Material Burning { get { Material m = Art.NewFlat(Art.Picture("Art/foes"), Art.Look.Cut, true, true); m.SetFloat("_Glow", 1); return m; } }
 
+        /// <summary>How far somebody else's monster sticks out above the head of the ape inside, so the name can hang over it.</summary>
+        public float Taller(Ape a) => a.Far && a.Monster >= 0 ? Mathf.Clamp(_art.Top(78 + a.Id) - a.Head.Y - 0.15f, 0, 4) : 0;
+
         public void Clear() { _seen.Clear(); _ink.Clear(); _fire.Clear(); }
 
         public void Tick(Sim sim, Vector3 eye, Fx fx, float dt, bool blood)
@@ -36,7 +39,7 @@ namespace Zurbax.View
             {
                 Enemy e = sim.Enemies[i]; if (i >= _seen.Count) _seen.Add(false); bool was = _seen[i]; _seen[i] = e.Here; if (!e.Here) continue;
                 Vector3 at = Art.V(e.Pos); if (!was) fx.Dust(at, Vector3.up, 6, 0.4f);
-                _art.Draw(e, i); Around(e, at, eye - at, t, dt, fx);
+                _art.Draw(e, i, e.Kind == Foe.Shreddy ? FoeArt.NoFloor : sim.FloorUnder(e.Pos)); at += Vector3.up * _art.Lift(i); Around(e, at, eye - at, t, dt, fx);
             }
             for (int i = sim.Map.Spots.Count; i < sim.Blasts.Length; i++)
             {
@@ -44,12 +47,12 @@ namespace Zurbax.View
                 Vector3 at = Art.V(b.Pos); _art.Bomb(b, i); if (Random.value < 0.5f) fx.Spark(at + Vector3.up * 0.26f); if (b.Fuse > 0 && b.Fuse < 0.9f) fx.Ring(at, (eye - at).normalized, Sim.BoomAt * (1 - b.Fuse / 0.9f), new Color(1, 0.25f, 0.15f, 1));
             }
             for (int i = 0; i < sim.Shots.Count; i++) _art.Shot(sim.Shots[i], i);
-            if (Mirror.HasValue && sim.Me.Monster >= 0) _art.Self((Foe)sim.Me.Monster, Art.N(Mirror.Value + Vector3.down * 0.15f));
+            if (Mirror.HasValue && sim.Me.Monster >= 0) _art.Self((Foe)sim.Me.Monster, Art.N(Mirror.Value + Vector3.down * 0.15f), 77, sim.FloorUnder(sim.Me.Head));
             if (sim.Reached > 0) Reach(Art.V(sim.Me.RightArm ? sim.Me.HandR : sim.Me.HandL), Art.V(sim.Apes[sim.Reached].Chest), t, fx);
             // Somebody else who is the monster looks the way you do in the mirror.
             foreach (Ape a in sim.Apes)
             {
-                if (a.Far && a.Monster >= 0 && a.Alive && !a.Out && a.Shown && !a.Under) _art.Self((Foe)a.Monster, a.Head + M.Down * 0.15f, 78 + a.Id);
+                if (a.Far && a.Monster >= 0 && a.Alive && !a.Out && a.Shown && !a.Under) _art.Self((Foe)a.Monster, a.Head + M.Down * 0.15f, 78 + a.Id, sim.FloorUnder(a.Head));
                 int held = a.Grasp >= 0 ? a.Grasp : -2 - a.HeldBy; Ape by = held > 0 ? sim.Apes[held] : null;
                 if (by != null && by.Monster == (int)Foe.Corrupt && (by.Head - a.Head).Length() > 1.4f) Reach(Art.V(by.RightArm ? by.HandR : by.HandL), Art.V(a.Chest), t, fx);
             }

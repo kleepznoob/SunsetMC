@@ -182,7 +182,7 @@ namespace Zurbax.View
             _map.Tick(eye, _fx); _foes.Tick(s, eye, _fx, dt, blood); _night.Tick(s, _rig, _foes);
             if (_foes.FireHeat > 0 && (_crackle -= dt) <= 0) { _crackle = 0.42f; _sfx.Play("fire", _foes.FireAt, 0.4f); }
             while (_apes.Count < s.Apes.Count) _apes.Add(new ApeView(s.Apes[_apes.Count]));
-            foreach (ApeView a in _apes) a.Tick(_rig, s, _fx, dt, blood);
+            foreach (ApeView a in _apes) { a.Taller = _foes.Taller(a.Ape); a.Tick(_rig, s, _fx, dt, blood); }
             if (_twin != null) _twin.Tick(_rig, s, _fx, dt, blood);
             _gibs.Tick(s, _fx, blood); _gore.Tick(_game.Gore, eye); _pads.Tick(); _hud.Tick(_game, _rig, dt); _sfx.Tick(_game, dt);
             if (s.Me.Alive && s.Me.Vel.Length() > 11f && UnityEngine.Random.value < 0.35f)

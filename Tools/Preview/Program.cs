@@ -148,7 +148,9 @@ static void Play(string what)
                 Pad pc = Now.Find("pc"); foreach (int t in new[] { 4, 3, 0 }) { Now.Press("tab" + t); Run(0.4f, Step); Shot("online_pc" + t, U(pc.Pos) + new Vector3(0.2f, 0.05f, 1.75f), U(pc.Pos) + new Vector3(0.2f, 0, 0), 74, "Messages,Wrist,Bars"); }
                 for (int k = 0; k < 8 && !(Now.Phase == Phase.Stage && Now.Sim.Boss.Net == them[0].Net.Me); k++) { if (Now.Phase == Phase.Stage) { Now.GoLobby(); foreach (Game g in them) g.GoLobby(); Run(2, Step); } Now.Press("mode4"); Now.Press("vote1"); for (int w = 0; w < 40 && Now.Phase != Phase.Stage; w++) Run(1, Step); }
                 Console.WriteLine($"      the monster is {Now.Sim.Boss.Name}, apes {Now.Sim.Apes.Count}"); Run(14, Step); Sim his = them[0].Sim; System.Numerics.Vector3 at = Now.Sim.Me.Head; Now.Sim.Me.Safe = 9;
-                System.Numerics.Vector3 way = M.Norm(M.Flat(Now.Sim.Map.At(6, out _) - at), M.Forward); his.Place(his.Me, at + way * 2.4f + M.Down * 0.7f, M.YawOf(-way)); Run(0.5f, Step); Look(U(at + way * 2f)); Run(0.4f, Step); Shot("online_monster");
+                System.Numerics.Vector3 way = M.Forward;
+                // Somewhere with a floor and nothing in between.
+                for (int i = 0; i < 16; i++) { var w = M.Rotate(M.Yaw(i * 22.5f), M.Forward); var to = at + w * 2.6f; float f = Now.Sim.FloorUnder(to); if (Math.Abs(f - Now.Sim.FloorUnder(at)) > 0.1f || Now.Sim.World.SphereCast(at, at + w * 4f, 0.5f, out _)) continue; way = w; at.Y = f + 1.6f; break; } his.Place(his.Me, at + way * 2.6f + M.Down * 1.6f, M.YawOf(-way)); Run(0.5f, Step); Look(U(at + way * 2f)); Run(0.4f, Step); Shot("online_monster");
             }
             break;
         case "icons":
@@ -169,6 +171,9 @@ static void Play(string what)
             {
                 var o = new System.Numerics.Vector3(-16, 4, 2); float[] at = { -8.6f, -5.1f, -1.9f, 1.9f, 5f, 8.4f }; Vector3 front = U(o) + new Vector3(0, 0.3f, -13);
                 FoeView v = Foes(Enumerable.Range(0, 12).Select(i => (new System.Numerics.Vector3(o.X - at[i % 6], o.Y + (i < 6 ? 2.6f : -1.7f), o.Z), (Foe)i, i == (int)Foe.Lootie ? FoeState.Strike : FoeState.Drift, 0f)), front); Rack(1, _ => new Ape { Fur = 5 }, _ => o + new System.Numerics.Vector3(0, 0.55f, 0), out ApeView[] ape); Shot("group", front, U(o), 50, "Messages,Wrist,Bars"); ape[0].Free(); v.Clear(); Frame();
+                // Knocked out on the floor, next to an ape.
+                var on = Now.Sim.Me.Head; on.Y = Now.Sim.FloorUnder(on); Vector3 from = U(on) + new Vector3(0, 1.5f, -8.5f); v = Foes(new[] { (on + new System.Numerics.Vector3(-3.6f, 1.25f, 0), Foe.Marsh, FoeState.Rest, 5f), (on + M.Up * 1.25f, Foe.Corrupt, FoeState.Rest, 5f), (on + new System.Numerics.Vector3(3.4f, 1.25f, 0), Foe.Disc, FoeState.Rest, 5f) }, from);
+                Rack(1, _ => new Ape { Fur = 5 }, _ => on + new System.Numerics.Vector3(1.9f, 0.8f, -0.8f), out ape); Shot("down", from, U(on) + Vector3.up * 1.6f, 56, "Messages,Wrist,Bars"); ape[0].Free(); v.Clear(); Frame(); if (Environment.GetEnvironmentVariable("FROM") == "down") break;
                 for (int k = int.TryParse(Environment.GetEnvironmentVariable("FROM"), out int first) ? first : 0; k < 12; k++) for (int s = 0; s < 3; s++)
                 {
                     Vector3 eye = U(o) + new Vector3(s == 1 ? 1.3f : s == 2 ? -1.6f : 0, 0.4f, -2.9f); v = Foes(new[] { (o, (Foe)k, s == 1 ? k == 2 ? FoeState.Hold : k >= 6 ? FoeState.Strike : FoeState.Warn : FoeState.Drift, s == 2 ? 5f : 0) }, eye); Shot(((Foe)k).ToString().ToLower() + "_" + s, eye, U(o) + Vector3.up * (k == 4 ? 0.2f : k == 5 ? 0.1f : 0), 42, "Messages,Wrist,Bars"); v.Clear(); Frame();

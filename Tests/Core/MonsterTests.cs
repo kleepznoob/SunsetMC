@@ -60,6 +60,16 @@ public class MonsterTests
         Assert.True(won >= 1); 
     }
 
+    [Fact]
+    public void Winning_in_the_middle_of_a_jump_is_not_flying()
+    {
+        Sim s = Hunt("skies"); var r = new Referee(); for (int i = 0; i < 72 * 6; i++) { s.Step(Idle, Dt); r.Watch(s, s.Me, Dt); s.Events.Clear(); }
+        s.Place(s.Me, new Vector3(0, 9, -16f), 0, Idle.Pose); for (int i = 0; i < 20; i++) { s.Step(Idle, Dt); r.Watch(s, s.Me, Dt); s.Events.Clear(); }
+        foreach (Ape a in s.Apes) if (a.Id != 0) { a.Alive = false; a.Out = true; }
+        for (int i = 0; i < 72 * 8; i++) { s.Step(Idle, Dt); r.Watch(s, s.Me, Dt); s.Events.Clear(); }
+        Assert.True(s.Over); Assert.True(s.Me.Head.Y > 2f, "it should still hang in the air"); Assert.Equal(0, r.Peak[(int)Foul.Fly]); Assert.Equal(Foul.None, r.Out);
+    }
+
     /// <summary>Past the gate, everybody else out of the way, and one ape right in front.</summary>
     static Ape Facing(Sim s, float far = 4f, ApeClass kind = ApeClass.Rusher)
     {

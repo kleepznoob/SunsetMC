@@ -68,6 +68,26 @@ public class FoeTests
     }
 
     [Fact]
+    public void Nobody_stands_in_the_floor()
+    {
+        // The lowest corner of the paper can be a bit under it, where the picture is empty. The drawing can not.
+        float Deep(FoeArt a) => a.Ink.Pos.Min(p => p.Y); int sank = 0;
+        for (Foe f = 0; f < Foe.Count; f++) foreach (float head in new[] { 0.3f, 0.8f, 1.5f }) foreach (bool blood in new[] { true, false })
+        {
+            var free = new FoeArt { Blood = blood }; var art = new FoeArt { Blood = blood }; Vector3 eye = new Vector3(0, 1, -6);
+            free.Begin(eye, 1, Dt); art.Begin(eye, 1, Dt); free.Self(f, M.Up * (head - 0.15f)); art.Self(f, M.Up * (head - 0.15f), 77, 0); if (Deep(free) < -0.3f) sank++;
+            Assert.True(Deep(art) > -0.32f, $"{f} with its head at {head} is {-Deep(art):0.00} m deep"); Assert.Equal(Deep(free) + art.Lift(77), Deep(art), 3); if (Deep(free) > 0.03f) Assert.Equal(0, art.Lift(77));
+            if (f == Foe.Shreddy) continue;
+            // Knocked out, they sink to where you can reach them, and no further.
+            var e = new Enemy { Kind = f, Size = Sim.SizeOf(f), Pos = M.Up * 1.25f, Stun = 3 }; art.Begin(eye, 1, Dt); art.Draw(e, 0, 0); Assert.True(Deep(art) > -0.85f, $"{f} lies {-Deep(art):0.00} m deep"); Assert.InRange(art.Lift(0), 0, 1.1f);
+        }
+        Assert.True(sank > 4);
+        // Nothing under it: it stays where it is. And it comes down slowly.
+        var high = new FoeArt(); high.Begin(M.Forward * -6, 1, Dt); high.Self(Foe.Corrupt, M.Up); Assert.Equal(0, high.Lift(77)); var low = new FoeArt(); low.Begin(M.Forward * -6, 1, Dt); low.Self(Foe.Corrupt, M.Up * 0.5f, 77, 0); float was = low.Lift(77); low.Begin(M.Forward * -6, 1, Dt); low.Self(Foe.Corrupt, M.Up * 9, 77, 0); Assert.InRange(low.Lift(77), was - 0.1f, was - 0.01f);
+        Sim s = Arena(); Assert.True(Math.Abs(s.FloorUnder(s.Me.Head) - (s.Me.Head.Y - 1f)) < 1.2f); Assert.Equal(FoeArt.NoFloor, s.FloorUnder(M.Up * 500));
+    }
+
+    [Fact]
     public void Toast_lands_on_you_unless_you_catch_it_and_then_it_is_breakfast()
     {
         Sim s = Arena(); Enemy e = s.AddFoe(Foe.Toasty); e.Pos = s.Me.Chest + M.Forward * 5f; e.Next = 0;

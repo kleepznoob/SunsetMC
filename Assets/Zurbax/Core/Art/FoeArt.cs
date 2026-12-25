@@ -43,8 +43,10 @@ namespace Zurbax.Core
         /// <summary>A bomb's fuse sticks out on top, so its drawing hangs this much higher than its middle.</summary>
         private const float Fuse = 0.156f;
 
-        private readonly Dictionary<int, float> _turn = new Dictionary<int, float>();
-        private Vector3 _eye, _tint = Vector3.One; private float _t, _dt;
+        private readonly Dictionary<int, float> _turn = new Dictionary<int, float>(), _lift = new Dictionary<int, float>(), _tops = new Dictionary<int, float>();
+        private Vector3 _eye, _tint = Vector3.One; private float _t, _dt, _low, _high;
+        /// <summary>For drawings with nothing under them.</summary>
+        public const float NoFloor = float.NegativeInfinity;
 
         public void Begin(Vector3 eye, float time, float dt) { _eye = eye; _t = time; _dt = dt; Ink.Clear(); Fire.Clear(); FireHeat = 0; }
 
@@ -73,6 +75,9 @@ namespace Zurbax.Core
 
         private void Quad(MeshData m, Cut c, Vector3 left, Vector3 right, Vector3 up, float from = 0, float to = 1)
         {
+            // As low and as high as an egg around it, whichever way it is turned. Flames may lick the floor.
+            float side = (right.Y - left.Y) * 0.5f, mid = (left.Y + right.Y) * 0.5f, foot = up.Y * (1 - 2 * Empty(c)); _high = Math.Max(_high, mid + (float)Math.Sqrt(side * side + up.Y * up.Y * 0.8f));
+            if (m == Ink) _low = Math.Min(_low, mid - (float)Math.Sqrt(side * side + foot * foot));
             int o = m.Pos.Count; float u = (int)c % 16 / 16f, v = 1 - ((int)c / 16 + 1) / 8f; const float r = 1 / 16f, s = 1 / 8f, inset = 0.0002f; float a = u + M.Lerp(inset, r - inset, from), z = u + M.Lerp(inset, r - inset, to);
             m.Vert(left - up, _tint, new Vector2(a, v + inset)); m.Vert(left + up, _tint, new Vector2(a, v + s - inset)); m.Vert(right + up, _tint, new Vector2(z, v + s - inset)); m.Vert(right - up, _tint, new Vector2(z, v + inset));
             m.Tris.Add(o); m.Tris.Add(o + 1); m.Tris.Add(o + 2); m.Tris.Add(o); m.Tris.Add(o + 2); m.Tris.Add(o + 3);
@@ -85,14 +90,37 @@ namespace Zurbax.Core
             float gap = pull * 0.5f / b.Size; Put(Ink, b, c, -gap, up, w, h, 0, pull * 0.3f, 0, 0.5f); Put(Ink, b, c, gap, up, w, h, 0, -pull * 0.3f, 0.5f, 1);
         }
 
+        /// <summary>How much of the picture is empty under the drawing.</summary>
+        private static float Empty(Cut c) =>
+            c <= Cut.CubeyShut ? 0.18f : c <= Cut.DiscShut ? 0.01f : c <= Cut.MarshSpit ? 0.05f : c < Cut.Worm ? 0 : c <= Cut.WormAway ? 0.03f : c <= Cut.HeadDazed ? 0.1f : c <= Cut.Trunk2 ? 0.09f : c <= Cut.Guts2 ? 0 :
+            c <= Cut.ArmLoose ? 0.22f : c <= Cut.ToastyPop ? 0.02f : c <= Cut.LootieBite2 || c == Cut.LootieDazed ? 0.19f : c <= Cut.MagnoShut ? 0.08f : c <= Cut.TickyShut ? 0.03f : c <= Cut.BulbyShut ? 0.04f : 0.08f;
+
+        /// <summary>How far a drawing was lifted to stand on the floor and not in it.</summary>
+        public float Lift(int id) => _lift.TryGetValue(id, out float a) ? a : 0;
+        /// <summary>How high its highest point is.</summary>
+        public float Top(int id) => _tops.TryGetValue(id, out float a) ? a : NoFloor;
+
+        /// <summary>Lifts what was drawn since the two marks out of the floor. Up fast, down slowly, so it never jumps.</summary>
+        private void Stand(int id, float floor, int ink, int fire)
+        {
+            float need = Math.Max(0, floor + 0.02f - _low), a = _lift.TryGetValue(id, out float was) ? was + M.Clamp(need - was, -3f * _dt, 14f * _dt) : need; _lift[id] = a; _tops[id] = _high + a; if (a <= 0) return;
+            Vector3 up = M.Up * a; for (int i = ink; i < Ink.Pos.Count; i++) Ink.Pos[i] += up; for (int i = fire; i < Fire.Pos.Count; i++) Fire.Pos[i] += up; if (Fire.Pos.Count > fire) FireAt += up;
+        }
+
         private int Again(int seed) => ((int)(_t * Times) + seed) & 1;
         private float Turn(int id, float by) { _turn.TryGetValue(id, out float a); a = by == 0 ? 0 : (a + by) % (float)(2 * Math.PI); _turn[id] = a; return a; }
 
         // ---------------------------------------------------------------- all of them
 
-        public void Draw(Enemy e, int id)
+        /// <summary>One enemy. With a floor under it, it stands on that and not in it.</summary>
+        public void Draw(Enemy e, int id, float floor = NoFloor)
         {
             if (!e.Here) return;
+            int ink = Ink.Pos.Count, fire = Fire.Pos.Count; _low = float.PositiveInfinity; _high = NoFloor; One(e, id); Stand(id, floor, ink, fire);
+        }
+
+        private void One(Enemy e, int id)
+        {
             bool dazed = e.Stun > 0, struck = !dazed && (e.State == FoeState.Strike || e.State == FoeState.Angry), mad = !dazed && (e.Late || struck || e.State == FoeState.Warn || e.State == FoeState.Hold), shut = !mad && !dazed && (_t + id * 1.3f) % 3.7f < 0.14f;
             float size = Wide[(int)e.Kind] * e.Size / Sim.SizeOf(e.Kind), w = 1, h = 1, roll = dazed ? 0.28f * M.Sin(_t * 7) : 0.07f * M.Sin(_t * (mad ? 19 : 2.6f) + id); int k = Again(id); float up = 0; bool lit = false; Cut c;
             Cut Pick(Cut calm, Cut angry, Cut daze, Cut blink) => dazed ? daze : shut ? blink : (mad ? angry : calm) + k;
@@ -157,10 +185,10 @@ namespace Zurbax.Core
 
         private readonly Enemy _self = new Enemy();
         /// <summary>The monster you play, as the mirror shows it: no bigger than an ape, because that is who is inside. Of the worm there is only room for the head.</summary>
-        public void Self(Foe kind, Vector3 at, int id = 77)
+        public void Self(Foe kind, Vector3 at, int id = 77, float floor = NoFloor)
         {
-            if (kind == Foe.Shreddy) { Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(id), 1, 1, 0); return; }
-            _self.Kind = kind; _self.Pos = kind == Foe.Corrupt ? at + M.Down * 0.35f : at; _self.Size = Sim.SizeOf(kind) * 0.44f; Draw(_self, id);
+            if (kind == Foe.Shreddy) { int ink = Ink.Pos.Count; _low = float.PositiveInfinity; _high = NoFloor; Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(id), 1, 1, 0); Stand(id, floor, ink, Fire.Pos.Count); return; }
+            _self.Kind = kind; _self.Pos = kind == Foe.Corrupt ? at + M.Down * 0.35f : at; _self.Size = Sim.SizeOf(kind) * 0.44f; Draw(_self, id, floor);
         }
 
         /// <summary>What is in the air: a slice of toast, goo, and what you throw when you are the monster.</summary>
@@ -212,10 +240,10 @@ namespace Zurbax.Core
             // The left arm ends in rags. The right one comes off half way, and its hand goes on without it.
             Vector2 sl = new Vector2(-0.25f - pull, -0.49f + breath), sr = new Vector2(0.24f + pull, -0.5f + breath), dl = new Vector2(-M.Cos(reach), M.Sin(reach)), dr = new Vector2(M.Cos(other), M.Sin(other));
             Arm(b, Cut.ArmTorn, sl, dl, 0.03f, Jerk(1)); Arm(b, Cut.ArmBone, sr, dr, 0.03f, Jerk(2));
-            float hang = other - 0.72f - 0.16f * M.Sin(_t * 3.3f) - (lunge ? -0.35f : 0), off = 0.1f + 0.05f * M.Sin(_t * 2.7f) + pull; Vector2 at = sr + dr * (0.66f + off) + new Vector2(0, 0.03f * M.Sin(_t * 4.3f)), dh = new Vector2(M.Cos(hang), M.Sin(hang)); Arm(b, Cut.ArmLoose, at, dh, 0.05f, Jerk(3));
+            float hang = other - (dazed ? -0.35f : lunge ? 0.37f : 0.72f) - 0.16f * M.Sin(_t * 3.3f), off = 0.1f + 0.05f * M.Sin(_t * 2.7f) + pull; Vector2 at = sr + dr * (0.66f + off) + new Vector2(0, 0.03f * M.Sin(_t * 4.3f)), dh = new Vector2(M.Cos(hang), M.Sin(hang)); Arm(b, Cut.ArmLoose, at, dh, 0.05f, Jerk(3));
             Vector2 p = sl + dl * 0.42f; Flame(b, (f + 1) % 4, p.X, p.Y + 0.15f * burn, 0.36f, 0.41f * burn, -0.06f); p = sr + dr * 0.36f; Flame(b, (f + 2) % 4, p.X, p.Y + 0.13f * burn, 0.32f, 0.37f * burn, -0.06f); p = at + dh * 0.36f; Flame(b, f, p.X, p.Y + 0.16f * burn, 0.4f, 0.46f * burn, -0.06f);
-            // Guts swing behind the rags of its belly.
-            if (Blood) Put(Ink, b, Cut.Guts + k, 0.01f + swing * 0.9f, -1.16f + breath, 0.6f, 0.66f, 0.05f, swing * 1.4f); Put(Ink, b, Cut.Trunk + k, Jerk(4), -0.7f + breath, 1, 1, 0.09f, swing * 0.3f);
+            // Guts swing behind the rags of its belly. Knocked out it sits on them, with its chest where your hands are.
+            if (Blood) Put(Ink, b, Cut.Guts + k, 0.01f + swing * 0.9f, (dazed ? -0.95f : -1.16f) + breath, dazed ? 0.85f : 0.6f, dazed ? 0.42f : 0.66f, 0.05f, dazed ? 0 : swing * 1.4f); Put(Ink, b, Cut.Trunk + k, Jerk(4), -0.7f + breath, 1, 1, 0.09f, swing * 0.3f);
             _tint = Vector3.One; float nod = (dazed ? 0.3f * M.Sin(_t * 6) : -0.1f + 0.06f * M.Sin(_t * (mad ? 16 : 2.2f))), hx = Jerk(5) - pull * 0.4f, hy = -0.03f + 0.02f * M.Sin(_t * 3.1f + 1) + pull * 0.5f; Put(Ink, b, dazed ? Cut.HeadDazed : (mad ? Cut.HeadMad : Cut.Head) + k, hx, hy, 1.06f, 1.06f, 0.14f, nod);
         }
 

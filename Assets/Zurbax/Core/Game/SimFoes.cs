@@ -401,6 +401,9 @@ namespace Zurbax.Core
             }
         }
 
+        /// <summary>How high the floor under a point is. Far below everything when there is none.</summary>
+        public float FloorUnder(Vector3 p) => World.SphereCast(p + M.Up * 0.3f, p + M.Down * 6f, 0.1f, out Hit h) ? h.Center.Y - 0.1f : FoeArt.NoFloor;
+
         /// <summary>Keeps it on whatever is under it.</summary>
         private void Ground(Enemy e, float speed, float dt)
         {
