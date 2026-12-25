@@ -64,6 +64,7 @@ namespace Zurbax.Core
         };
 
         public static Upgrade UpgradeOf(string id) { foreach (Upgrade u in Upgrades) if (u.Id == id) return u; return null; }
+        public static int IndexOfCurse(string id) { for (int i = 0; i < Curses.Length; i++) if (Curses[i].Id == id) return i; return 0; }
         public static Curse CurseOf(string id) { foreach (Curse c in Curses) if (c.Id == id) return c; return null; }
         public static int Count(List<string> have, string id) { int n = 0; foreach (string s in have) if (s == id) n++; return n; }
 

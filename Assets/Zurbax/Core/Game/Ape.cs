@@ -17,6 +17,25 @@ namespace Zurbax.Core
         public bool IsDummy;
         /// <summary>Which enemy this ape is playing, or -1 for a plain ape.</summary>
         public int Monster = -1;
+        /// <summary>Played on another machine. Here it is only shown.</summary>
+        public bool Far;
+        /// <summary>Who it is to everybody in the room: a player's own number, or 1 and up for bots.</summary>
+        public ulong Net;
+        /// <summary>A digging monster that is played elsewhere: under the ground right now.</summary>
+        public bool Under;
+        internal Puppet Way;
+        /// <summary>We know where it is. Somebody who is still on their way is not drawn.</summary>
+        public bool Shown => Way == null || Way.Known || !Far;
+        /// <summary>The beast played by somebody real that has hold of it, or -1.</summary>
+        public int Grasp { get; internal set; } = -1;
+        /// <summary>How long nobody can grab it again, and nobody can shove it again.</summary>
+        internal float Shook, Nudge, GraspFor;
+        /// <summary>It is on the end of Corrupt's long arm, and not in a hand yet.</summary>
+        internal bool Hooked;
+        /// <summary>It was here, and then whoever played it went away.</summary>
+        public bool Left { get; internal set; }
+        /// <summary>How it died: 0 in pieces, 1 the head came off, 2 in two halves.</summary>
+        internal int How;
         /// <summary>Held still by the owner menu.</summary>
         public bool Frozen;
 

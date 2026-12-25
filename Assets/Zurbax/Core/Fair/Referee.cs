@@ -110,7 +110,7 @@ namespace Zurbax.Core
 
         private void Moves(Sim s, Ape a)
         {
-            bool held = !a.Alive || a.Out || a.Finished || a.HeldBy != -1 || a.LateStart > 0 || s.Countdown > 0 || a.Falling || s.Digging > 0;
+            bool held = !a.Alive || a.Out || a.Finished || a.HeldBy != -1 || a.Grasp >= 0 || a.LateStart > 0 || s.Countdown > 0 || a.Falling || s.Digging > 0;
             if (held || a.Moved != _moved) { _moved = a.Moved; _fresh = true; }
             if (_fresh) { _fresh = held; _at = a.Head; _v = Vector3.Zero; _t = 0; _calm = 2; _lift = 0; _pace = 0; _had = 0; _air = 0; _touched = _slick = false; _nod = s.RealPose.Head.Y; _nodV = 0; if (!held) _hops = 0; return; }
             // A hand can hit and leave between two looks, so this is asked every frame.

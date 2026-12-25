@@ -69,7 +69,7 @@ namespace Zurbax.Core
                 for (int k = -1; k <= 1; k += 2)
                 {
                     const float t = 1.15f; Vector3 from = e.Pos + M.Up * 0.9f + side * (0.27f * k), goal = a.Chest + a.Vel * 0.5f + side * (k < 0 ? 0 : (Rng.Chance(0.5f) ? 1 : -1) * Rng.Range(0.6f, 1.1f));
-                    Shots.Add(new Shot { Pos = from, Vel = (goal - from) / t + M.Up * (9.81f * 0.5f * t), Life = 2.6f, Toast = true });
+                    Shoot(new Shot { Pos = from, Vel = (goal - from) / t + M.Up * (9.81f * 0.5f * t), Life = 2.6f, Toast = true });
                 }
                 Say(EvKind.Pop, e.Pos, a.Id); e.Go(FoeState.Strike);
             }
@@ -142,13 +142,27 @@ namespace Zurbax.Core
             // It stays where it is while it rings, so it is up to you to get away from it.
             e.Vel *= Math.Max(0, 1 - 9 * dt); e.Pos += e.Vel * dt;
             if (e.T < AlarmTime) return;
+            Send(NoteKind.Alarm, null, i, 0, e.Pos); if (!Ring(i, e.Pos)) e.Calm(Rng.Range(6f, 9f));
+        }
+
+        /// <summary>It goes off. True when somebody parried it.</summary>
+        private bool Ring(int i, Vector3 at)
+        {
             foreach (Ape b in Apes)
             {
-                if (!b.Alive || b.Finished || b.HeldBy != -1 || (b.Chest - e.Pos).Length() > AlarmReach) continue;
-                if (b.Parry > 0) { Parried(b); StunFoe(i); return; }
+                if (!b.Alive || b.Far || b.Finished || b.HeldBy != -1 || (b.Chest - at).Length() > AlarmReach) continue;
+                if (b.Parry > 0) { Parried(b); StunFoe(i); return true; }
                 if (b.Safe <= 0) Rewind(b);
             }
-            e.Calm(Rng.Range(6f, 9f));
+            return false;
+        }
+
+        /// <summary>The flash. True when the one it was meant for looked.</summary>
+        private bool Blinded(Vector3 at, Ape prey)
+        {
+            bool hit = false;
+            foreach (Ape b in Apes) if (b.Alive && !b.Far && !b.Finished && b.Safe <= 0 && (b.Head - at).Length() < 14f && Sees(b, at)) { hit |= b == prey; if (b == Me) Blind = FlashTime; else b.Stun = Math.Max(b.Stun, 1f); }
+            return hit;
         }
 
         // ---------------------------------------------------------------- Bulby: look away, or see nothing at all for a while
@@ -163,8 +177,7 @@ namespace Zurbax.Core
             else if (e.State == FoeState.Warn)
             {
                 Float(e, a.Head + fwd * 5f + M.Up * 0.5f, 6f, dt); if (e.T < FlashAt) return;
-                bool hit = false;
-                foreach (Ape b in Apes) if (b.Alive && !b.Finished && b.Safe <= 0 && (b.Head - e.Pos).Length() < 14f && Sees(b, e.Pos)) { hit |= b == a; if (b == Me) Blind = FlashTime; else b.Stun = Math.Max(b.Stun, 1f); }
+                Send(NoteKind.Flash, null, i, 0, e.Pos); bool hit = Blinded(e.Pos, a);
                 Say(EvKind.Flash, e.Pos, hit ? a.Id : -1);
                 // Nobody looked, and all that light was for nothing.
                 if (hit) { e.Aim = M.Norm(to, -fwd); e.Go(FoeState.Strike); } else StunFoe(i);

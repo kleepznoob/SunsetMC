@@ -33,38 +33,59 @@ namespace Zurbax.Core
         /// <summary>Only one of them is left. It gets everything back and a clock of its own.</summary>
         public bool LastApe { get; private set; }
 
-        /// <summary>Makes the player the monster and spreads the apes out, away from the gate.</summary>
-        public void StartMonster(Foe kind)
+        /// <summary>Who plays the monster. Online that may be somebody else.</summary>
+        public Ape Boss { get { if (_boss == null || !_boss.IsBeast) { _boss = Me; foreach (Ape a in Apes) if (a.IsBeast) _boss = a; } return _boss; } }
+        private Ape _boss;
+        private bool Buried => Boss == Me ? Digging > 0 : Boss.Under;
+
+        /// <summary>Makes somebody the monster and spreads the apes out, away from the gate.</summary>
+        public void StartMonster(Foe kind, Ape boss = null)
         {
+            boss = boss ?? Me;
             // A stepping stone that ended up somewhere nobody can walk to would only get an ape stuck.
             int door = Route.Nearest(Map.Spawn, Time); Nav all = Nav; var keep = new List<Route.Stop>(); for (int i = 0; i < Route.Stops.Count; i++) if (all.Joined(door, i)) keep.Add(Route.Stops[i]);
             if (keep.Count < Route.Stops.Count) { Route.Stops.Clear(); Route.Stops.AddRange(keep); _nav = null; for (int i = 1; i < Apes.Count; i++) Apes[i].Stop = 0; }
-            Me.IsBeast = true; Me.Monster = (int)kind; Me.Hat = Me.Outfit = 0; Me.LateStart = GateTime; Timer = TimeLimit = HuntTime;
+            boss.IsBeast = true; boss.Monster = (int)kind; boss.Hat = boss.Outfit = 0; boss.LateStart = GateTime; Timer = TimeLimit = HuntTime;
             foreach (Spot s in Map.Spots) if (s.Kind == SpotKind.Machine) { Vector3 at = s.Pos + s.Dir * s.Size; Machines.Add(new Machine { Pos = s.Pos, Front = at, Stop = Route.Nearest(at + M.Up * 0.2f, Time) }); }
             int gate = Route.Nearest(Map.Spawn, Time); var far = new List<int>();
             for (int i = 0; i < Route.Stops.Count; i++) if (Nav.Joined(gate, i) && Nav.Cost(gate, i) > 14f) far.Add(i);
-            for (int i = 1; i < Apes.Count && far.Count > 0; i++) { int k = Rng.Int(far.Count); Drop(Apes[i], Route.Stops[far[k]].Pos); Apes[i].Wait = Rng.Range(0, 0.8f); far.RemoveAt(k); }
+            // Everybody goes through them in the same order, so no two start in the same place.
+            var prey = new List<Ape>(Apes); prey.Remove(boss); if (Online) prey.Sort((a, b) => a.Net.CompareTo(b.Net)); var rng = Online ? new Rng(_seed) : Rng;
+            foreach (Ape a in prey)
+            {
+                if (far.Count == 0) break;
+                int k = rng.Int(far.Count); Vector3 at = Route.Stops[far[k]].Pos; float wait = rng.Range(0, 0.8f); far.RemoveAt(k); if (a.Far) continue;
+                if (a.Motor != null) Place(a, at + M.Up * 0.1f, M.YawOf(M.Norm(M.Flat(Map.Spawn - at), M.Forward))); else { Drop(a, at); a.Wait = wait; }
+            }
         }
 
         private void StepMonster(float dt)
         {
             for (int i = 0; i < Machines.Count; i++)
             {
-                Machine m = Machines[i]; if (m.Crew == 0 || m.Fixed) { m.Crew = 0; continue; }
+                Machine m = Machines[i]; if (!Keeper) { m.Crew = 0; continue; }
+                // Real players work too: standing at it is enough.
+                foreach (Ape a in Apes) if (!a.IsBot && !a.IsBeast && a.Alive && a.Stun <= 0 && M.FlatDist(a.Head, m.Front) < AtWork && Math.Abs(a.Head.Y - m.Front.Y - 0.6f) < 1.2f) m.Crew++;
+                if (m.Crew == 0 || m.Fixed) { m.Crew = 0; continue; }
                 m.Done += dt * (0.5f + 0.5f * m.Crew) / FixTime; m.Crew = 0; m.Clank -= dt;
                 if (m.Fixed) { m.Done = 1; Timer = Math.Max(Timer - FixCut, 4f); Say(EvKind.Fixed, m.Pos, -1, i); }
                 else if (m.Clank <= 0) { m.Clank = Rng.Range(0.5f, 0.9f); Say(EvKind.Clank, m.Pos, -1, i, m.Done); }
             }
             StepPowers(dt);
-            int left = 0; Ape last = null; for (int i = 1; i < Apes.Count; i++) if (Apes[i].Alive) { left++; last = Apes[i]; }
-            if (left == 1 && !LastApe && Kills > 0)
-            {
-                LastApe = true; Timer = LastTime; Mend(last); Say(EvKind.LastApe, last.Head, last.Id);
-                // Nobody is told about this one either.
-                if (Me.Monster == (int)Foe.Corrupt) LightsOut();
-            }
-            if (left > 0 && Timer > 0) return;
-            Won = left == 0; Over = true;
+            int left = 0; foreach (Ape a in Apes) if (!a.IsBeast && a.Alive) left++;
+            if (left == 1 && !LastApe && Kills > 0 && Keeper) StartLast();
+            if (!Me.IsBeast && Me.Out) { Over = true; OverCause = Me.LastHurt; return; }
+            if ((left > 0 || Kills == 0 && Clock < 5f) && Timer > 0 && !Missing(Boss)) return;
+            Won = Me.IsBeast ? left == 0 : Me.Alive; Over = true;
+        }
+
+        private void StartLast()
+        {
+            Ape last = null; foreach (Ape a in Apes) if (!a.IsBeast && a.Alive) last = a;
+            LastApe = true; Timer = LastTime; if (last == null) return;
+            if (!last.Far) Mend(last); Say(EvKind.LastApe, last.Head, last.Id);
+            // Nobody is told about this one either.
+            if (Boss.Monster == (int)Foe.Corrupt) LightsOut();
         }
 
         // ---------------------------------------------------------------- the apes
@@ -77,11 +98,11 @@ namespace Zurbax.Core
             if (a.Stun > 0)
             {
                 float w = (float)Time * 17; a.HandL = a.Head + new Vector3(-0.4f, 0.3f * M.Sin(w), 0.2f); a.HandR = a.Head + new Vector3(0.4f, 0.3f * M.Sin(w + 2), 0.2f);
-                if (!InHand(a) && _reached != a.Id) Flop(a, dt);
+                if (!InHand(a) && _reached != a.Id && a.Grasp < 0) Flop(a, dt);
                 return;
             }
-            float d = (a.Head - Me.Head).Length();
-            if (Digging <= 0 && Me.LateStart <= 0 && (d < Smell || d < Sight && !World.SphereCast(a.Head, Me.Head, 0.1f, out _))) { if (a.Fear <= 0) a.Yell = Math.Max(a.Yell, 0.35f); a.Fear = 2.2f; }
+            float d = (a.Head - Boss.Head).Length();
+            if (!Buried && Boss.LateStart <= 0 && (d < Smell || d < Sight && !World.SphereCast(a.Head, Boss.Head, 0.1f, out _))) { if (a.Fear <= 0) a.Yell = Math.Max(a.Yell, 0.35f); a.Fear = 2.2f; }
             bool scared = a.Fear > 0;
             // Nobody can sprint for ever.
             if (scared && !a.Tired) { a.Stamina -= 34f * dt; if (a.Stamina < 4f) a.Tired = true; } else if (a.Stamina > 55f) a.Tired = false;
@@ -127,7 +148,7 @@ namespace Zurbax.Core
             Set(a, a.HopFrom + M.ClampMag(d, 1.7f)); a.HopTime = Math.Max(0.16f, Math.Min(len, 1.7f) / Pace(a));
         }
 
-        private float FromMe(int stop) => (Route.Stops[stop].Pos + M.Up * 0.6f - Me.Head).Length();
+        private float FromMe(int stop) => (Route.Stops[stop].Pos + M.Up * 0.6f - Boss.Head).Length();
 
         /// <summary>True when the next step of the way there is a step closer to the monster.</summary>
         private bool Toward(Ape a, int goal) { int n = Nav.Toward(a.Stop, goal); return n < 0 || FromMe(n) < Math.Min(6f, FromMe(a.Stop)); }
@@ -135,7 +156,7 @@ namespace Zurbax.Core
         /// <summary>The place that is far from the monster by foot, not far from here, and does not lead past it.</summary>
         private int Escape(Ape a)
         {
-            int me = Route.Nearest(Me.Head + M.Down * 0.5f, Time), best = a.Stop; float most = -1e9f;
+            int me = Route.Nearest(Boss.Head + M.Down * 0.5f, Time), best = a.Stop; float most = -1e9f;
             for (int j = 0; j < Route.Stops.Count; j++)
             {
                 if (!Nav.Joined(a.Stop, j)) continue;
@@ -152,7 +173,7 @@ namespace Zurbax.Core
             for (int i = 0; i < Machines.Count; i++)
             {
                 Machine m = Machines[i]; if (m.Fixed || !Nav.Joined(a.Stop, m.Stop)) continue;
-                float c = Nav.Cost(a.Stop, m.Stop) - m.Done * 8f + ((m.Front - Me.Head).Length() < 9f ? 30f : 0); for (int k = 1; k < Apes.Count; k++) if (k != a.Id && Apes[k].Alive && Apes[k].Job == i) c += 13f;
+                float c = Nav.Cost(a.Stop, m.Stop) - m.Done * 8f + ((m.Front - Boss.Head).Length() < 9f ? 30f : 0); for (int k = 1; k < Apes.Count; k++) if (k != a.Id && Apes[k].Alive && Apes[k].Job == i) c += 13f;
                 if (c < least) { least = c; best = i; }
             }
             return best;

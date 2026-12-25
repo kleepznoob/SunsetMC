@@ -68,6 +68,7 @@ namespace Zurbax.Core
             _hatchOpen = -1; _over = -1; Fade = 1f; _padWait = 0.6f;
             Pads.Clear(); Gore.Clear();
             Ref.Clear(); _voided = false; DunkRun = 0; StopGongs();
+            sim.Online = Online; sim.Self = Online ? Net.Me : 0; _here = _slow = _crowd = 0; _beat = 1; _keeper = 0;
         }
 
         private ApeInput _pose;
@@ -76,17 +77,18 @@ namespace Zurbax.Core
         private Ape Join(Sim s)
         {
             Ape a = s.AddPlayer(Me.Name, Me.Fur, Me.Hat, Me.Level, Me.Class, Me.Outfit);
-            s.RealPose = _pose; a.Motor.RigYaw = _rigYaw;
-            s.Place(a, s.Map.Spawn, s.Map.SpawnYaw); ShowOff(a);
+            a.Net = s.Self; s.RealPose = _pose; a.Motor.RigYaw = _rigYaw;
+            s.Place(a, s.Gate(a), s.Map.SpawnYaw); ShowOff(a);
             return a;
         }
 
         private void FillBots(Sim s, int n)
         {
             var rng = new Rng(Rng.Hash(Server.Name ?? "x") + 3);
-            int first = rng.Int(Sim.BotNames.Length);
+            // With others in the room they have to look the same to everybody.
+            int first = rng.Int(Sim.BotNames.Length), fur = Online ? first : Me.Fur, mine = Online ? _turn?.Level ?? 8 : Me.Level;
             for (int i = 0; i < n; i++)
-                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (Me.Fur + 1 + i * 3) % Looks.Common, 0, M.Clamp(Me.Level - 4 + rng.Int(12), 1, Profile.MaxLevel), M.Clamp01(rng.Range(0f, 0.55f) + Math.Min(0.42f, Me.Level * 0.021f)));
+                s.AddBot(Sim.BotNames[(first + i * 5) % Sim.BotNames.Length], (fur + 1 + i * 3) % Looks.Common, 0, M.Clamp(mine - 4 + rng.Int(12), 1, Profile.MaxLevel), M.Clamp01(rng.Range(0f, 0.55f) + Math.Min(0.42f, mine * 0.021f)));
             // They wear what somebody of their level could have bought.
             var pick = new Rng(Rng.Hash(Server.Name ?? "x") + 9);
             int Dress(HatInfo[] shop, int level) { int k = 1; while (k < shop.Length && shop[k].Level <= level && !shop[k].Found) k++; return k <= 1 ? 0 : 1 + pick.Int(k - 1); }
@@ -95,7 +97,8 @@ namespace Zurbax.Core
 
         public void GoLobby()
         {
-            if (Boxed) Server = Box; else if (Server.Name == BoxName) Server = Servers.List(0, 0)[0];
+            if (Boxed) { if (Online) { Net.Leave(); Forget(); } Server = Box; } else if (Server.Name == BoxName) Server = Net != null ? Alone : Servers.List(0, 0)[0];
+            _was = Phase == Phase.Stage && Mode == Mode.DiveRun ? _turn : null; _turn = _next = null;
             var s = new Sim(Rooms.Lobby(), Mode, new Mods(), _rng.Next(), true);
             Enter(Phase.Lobby, s);
             Join(s);
@@ -113,10 +116,12 @@ namespace Zurbax.Core
             var s = new Sim(Rooms.ShopRoom(), Mode, new Mods(), _rng.Next(), true) { Scrap = _carry };
             Enter(Phase.Shop, s);
             Join(s);
-            FillBots(s, 3);
+            FillBots(s, _turn?.Bots ?? 3);
             for (int i = 1; i < s.Apes.Count; i++) s.Drop(s.Apes[i], s.Route.At(s.Rng.Int(s.Route.Stops.Count), 0));
             _offer.Clear(); _offer.AddRange(Shop.Offer(_rng, Upgrades, Me.Level, 4));
-            _curses.Clear(); _curses.AddRange(Shop.OfferCurses(_rng, Curses, 3));
+            _curses.Clear(); _curses.AddRange(Shop.OfferCurses(_turn != null ? new Rng(_turn.Seed + 7) : _rng, Curses, _turn != null ? 4 : 3));
+            // Going back to the start is nothing you can do together.
+            if (_turn != null) { _curses.RemoveAll(c => c.Id == "lap"); if (_curses.Count > 3) _curses.RemoveAt(3); }
             _sold.Clear(); _cursePicked = "";
             StartVote();
             VoteClock = ShopTime;
@@ -126,11 +131,11 @@ namespace Zurbax.Core
 
         private void GoStage(int stage)
         {
-            Stage = stage; Round++;
+            Stage = stage; if (_turn == null) Round++;
             MapDef map = Mode == Mode.Monster ? Arenas.Build(Themes.All[stage].Id) : Stages.Build(Themes.All[stage].Id);
             bool run = Mode == Mode.DiveRun;
             Mods mods = Shop.Build(Upgrades, Curses);
-            uint seed = _rng.Next();
+            uint seed = _turn?.Seed ?? _rng.Next();
             if (Mode == Mode.Daily)
             {
                 seed = (uint)(Today * 31 + _dailyLeg + 1);
@@ -142,24 +147,26 @@ namespace Zurbax.Core
             }
             var s = new Sim(map, Mode, mods, seed, false) { Scrap = _carry, Spares = _spares };
             Enter(Phase.Stage, s);
-            Join(s);
+            Join(s); if (_turn != null) { foreach (ulong w in _turn.Who) if (w != s.Self) s.AddFar(w, Of(w)?.Card ?? new Card { Name = "?", Level = 1 }); s.Place(s.Me, s.Gate(s.Me), s.Map.SpawnYaw); }
+            Ape Chosen() => _turn == null ? null : s.ByNet(_turn.Beast) ?? s.AddFar(_turn.Beast, new Card { Name = "?", Level = 1 });
             float fair = map.Length / 1.95f + 8f;
             switch (Mode)
             {
-                case Mode.LastLap: FillBots(s, 5); s.Countdown = 3.5f; break;
+                case Mode.LastLap: FillBots(s, _turn?.Bots ?? 5); s.Countdown = 3.5f; break;
                 case Mode.Hunt:
-                    FillBots(s, 5); s.Countdown = 3.5f; s.Timer = s.TimeLimit = 130f;
-                    int beast = _rng.Chance(0.5f) ? 0 : 1 + _rng.Int(5);
+                    FillBots(s, _turn?.Bots ?? 5); s.Countdown = 3.5f; s.Timer = s.TimeLimit = 130f;
+                    int beast = _turn != null ? Chosen().Id : _rng.Chance(0.5f) ? 0 : 1 + _rng.Int(5);
                     // Whoever is the beast waits at the gate while everyone else gets away.
                     s.Apes[beast].IsBeast = true; s.Apes[beast].LateStart = 5f;
                     Say(beast == 0 ? "YOU ARE THE BEAST. GRAB A LIMB AND PULL." : s.Apes[beast].Name + " IS THE BEAST. RUN.", 6f);
                     break;
                 case Mode.Monster:
-                    FillBots(s, Sim.Prey); s.Countdown = 3.5f; s.StartMonster((Foe)Me.Monster);
-                    Say("YOU ARE " + Sim.FoeNames[Me.Monster] + ". GET ALL " + Sim.Prey + ".\n" + Looks.PowerText[Me.Monster], 9f);
+                    FillBots(s, _turn?.Bots ?? Sim.Prey); s.Countdown = 3.5f; Ape boss = Chosen() ?? s.Me; int kind = boss == s.Me ? Me.Monster : Of(_turn.Beast)?.Card.Monster ?? 0; s.StartMonster((Foe)kind, boss);
+                    if (boss != s.Me) Say(boss.Name + " IS " + Sim.FoeNames[kind] + ".\nSTAND AT A MACHINE TO FIX IT. DO NOT GET CAUGHT.", 8f);
+                    else Say("YOU ARE " + Sim.FoeNames[Me.Monster] + ". GET ALL " + Sim.Prey + ".\n" + Looks.PowerText[Me.Monster], 9f);
                     break;
                 default:
-                    if (run) FillBots(s, 3);
+                    if (run) FillBots(s, _turn?.Bots ?? 3);
                     s.Countdown = 2.5f;
                     s.Timer = s.TimeLimit = Math.Max(45f, fair * Math.Max(0.62f, 1f - 0.05f * (Round - 1)) + mods.Time);
                     int foes = Mode == Mode.Daily ? 2 : Round == 1 ? 1 : 1 + Math.Min(3, Round / 3);
@@ -192,12 +199,11 @@ namespace Zurbax.Core
             bool first = Votes[ape] < 0;
             Votes[ape] = option;
             Tell(EvKind.Vote, Sim.Apes[ape].Head, ape, option);
-            if (ape != 0) return;
-            _voted = option;
-            if (!first) return;
+            if (ape == 0) _voted = option;
+            if (!first || Sim.Apes[ape].IsBot || !Sim.Keeper || Online && VoteClock >= 0) return;
             // The room follows whoever gets to the wall first.
             if (VoteClock < 0) VoteClock = VoteTime;
-            for (int i = 1; i < Votes.Length; i++) if (!Sim.Apes[i].IsDummy) SendToWall(i, _rng.Range(0.5f, 5.5f));
+            for (int i = 1; i < Votes.Length; i++) if (Bot(Sim.Apes[i])) SendToWall(i, _rng.Range(0.5f, 5.5f));
         }
 
         private void SendToWall(int i, float delay)
@@ -221,7 +227,7 @@ namespace Zurbax.Core
         private void StepVote(float dt)
         {
             for (int i = 1; i < Votes.Length; i++)
-                if (Votes[i] < 0 && _time >= _botVoteAt[i] && !Sim.Apes[i].Out)
+                if (Votes[i] < 0 && _time >= _botVoteAt[i] && !Sim.Apes[i].Out && Bot(Sim.Apes[i]))
                 {
                     _botVoteAt[i] = 1e9f;
                     Vote(i, _voted >= 0 && _rng.Chance(0.45f) ? _voted : _rng.Int(3));
@@ -238,22 +244,25 @@ namespace Zurbax.Core
             int before = (int)Math.Ceiling(VoteClock);
             VoteClock -= dt;
             if (VoteClock <= 3f && VoteClock > 0 && (int)Math.Ceiling(VoteClock) != before) Tell(EvKind.Count, Sim.Me.Head, -1, (int)Math.Ceiling(VoteClock));
-            bool waiting = Phase == Phase.Shop && VoteClock > 2f && (_cursePicked == "" || !_ready);
-            if (VoteClock > 0 && (Phase == Phase.Lobby || waiting || VoteClock > 2f && !_ready)) return;
+            if (!Sim.Keeper) { VoteClock = Math.Max(VoteClock, 0.01f); return; }
+            bool ready = AllReady(); if (Online && Phase == Phase.Shop) { if (StillRunning()) VoteClock = Math.Max(VoteClock, 20f); else if (ready && VoteClock > 4f) VoteClock = 4f; }
+            bool waiting = Phase == Phase.Shop && VoteClock > 2f && (_cursePicked == "" || !ready);
+            if (VoteClock > 0 && (Phase == Phase.Lobby || waiting || VoteClock > 2f && !ready)) return;
             if (Phase == Phase.Shop && _cursePicked == "" && _curses.Count > 0) PickCurse(_rng.Int(_curses.Count));
-            OpenHatch();
+            if (Online) { Turn t = MakeTurn(); Announce(t); Accept(t, Net.Me); } else OpenHatch();
         }
 
         private bool _ready;
 
-        private void OpenHatch()
+        private void OpenHatch() => Open(Mode == Mode.Daily ? DailyStage(0) : Winner());
+
+        private void Open(int stage)
         {
-            _hatchOpen = 0; _ready = false; VoteClock = 0;
-            Stage = Mode == Mode.Daily ? DailyStage(0) : Winner();
+            _hatchOpen = 0; _ready = false; VoteClock = 0; Stage = stage;
             Sim.World.SetGone(Sim.Map.Hatch, true);
             Tell(EvKind.Collapse, Sim.Map.HatchAt);
             Say(Themes.All[Stage].Name + ". JUMP IN.", 5f);
-            for (int i = 1; i < Sim.Apes.Count; i++) if (!Sim.Apes[i].IsDummy) Sim.SendBot(Sim.Apes[i], Sim.Map.HatchAt, Sim.Map.HatchAt);
+            for (int i = 1; i < Sim.Apes.Count; i++) if (Bot(Sim.Apes[i])) Sim.SendBot(Sim.Apes[i], Sim.Map.HatchAt, Sim.Map.HatchAt);
             Refresh();
         }
 
@@ -266,6 +275,7 @@ namespace Zurbax.Core
 
         private void Launch()
         {
+            if (_next != null) { GoTurn(_next); return; }
             if (Phase == Phase.Shop) _carry = Sim.Scrap;
             GoStage(Stage);
         }
@@ -274,8 +284,12 @@ namespace Zurbax.Core
 
         public void Step(in PlayerInput input, float dt)
         {
-            Events.Clear();
-            _time += dt;
+            Events.Clear(); _time += dt;
+            StepNet(dt); StepRoom(input, dt); SendNet(dt);
+        }
+
+        private void StepRoom(in PlayerInput input, float dt)
+        {
             if (BannerTime > 0) BannerTime -= dt;
             Sim.Step(input, dt);
             Judge(M.Clamp(dt, 0.0005f, 0.05f));
@@ -313,7 +327,7 @@ namespace Zurbax.Core
             _over += dt;
             if (_over > 2.4f) Fade = Math.Min(1f, Fade + dt * 2.2f);
             if (Fade < 1f || _over < 2.4f) return;
-            if (Mode == Mode.DiveRun && Sim.Won) GoShop();
+            if (Mode == Mode.DiveRun && Sim.Won) { if (_turn != null) { Turn t = ShopAfter(_turn); Announce(t); GoTurn(t); } else GoShop(); }
             else if (Mode == Mode.Daily && Sim.Won && _dailyLeg < 2) { _dailyLeg++; GoStage(DailyStage(_dailyLeg)); }
             else GoLobby();
         }
@@ -365,6 +379,10 @@ namespace Zurbax.Core
                     Bank(won);
                     _lastRun = (Sim.Won ? "You won LAST LAP." : "LAST LAP: finished " + place + ".") + "\n+" + won + " scrap.";
                     Say(Sim.Won ? "YOU ARE THE LAST APE STANDING" : "CUT. PLACE " + place, 4f);
+                    break;
+                case Mode.Monster when !me.IsBeast:
+                    int fee = Sim.Won ? 160 : 40; Bank(fee + kept); Bump(Stat.Hunts, 1);
+                    _lastRun = (Sim.Won ? "You got away from " : "You were caught by ") + Sim.FoeNames[Math.Max(0, Sim.Boss.Monster)] + ".\n+" + (fee + kept) + " scrap."; Say(Sim.Won ? "YOU GOT AWAY   +" + fee + " SCRAP" : "CAUGHT", 4f);
                     break;
                 case Mode.Monster:
                     int got = Sim.Kills * 25 + (Sim.Won ? 100 + (int)Math.Max(0, Sim.Timer) : 0);
@@ -420,7 +438,7 @@ namespace Zurbax.Core
         {
             bool me = e.Ape == 0;
             // Nothing counts in a run that was thrown out.
-            if (_voided) return;
+            if (_voided || e.Far) return;
             switch (e.Kind)
             {
                 case EvKind.Scrap: if (Phase == Phase.Stage) Bump(Stat.Scrap, 2); break;
@@ -429,8 +447,8 @@ namespace Zurbax.Core
                 case EvKind.FoeRip: if (me) { Bump(Stat.FoeRips, 1); if (!Helped) Me.Rips++; RollFur(); } break;
                 case EvKind.Dunk: Dunked(e); break;
                 case EvKind.Miss: DunkRun = 0; break;
-                case EvKind.Fixed: int broken = 0; foreach (Machine m in Sim.Machines) if (!m.Fixed) broken++; Say("THEY FIXED A MACHINE. " + (int)Sim.FixCut + " SECONDS LESS.\n" + (broken > 0 ? broken + " STILL BROKEN" : "THAT WAS THE LAST ONE"), 3f); break;
-                case EvKind.LastApe: Say(Sim.Apes[e.Ape].Name + " IS THE LAST ONE. " + (int)Sim.LastTime + " SECONDS.", 4f); break;
+                case EvKind.Fixed: int broken = 0; foreach (Machine m in Sim.Machines) if (!m.Fixed) broken++; Say((Sim.Me.IsBeast ? "THEY FIXED A MACHINE. " : "A MACHINE RUNS AGAIN. ") + (int)Sim.FixCut + " SECONDS LESS.\n" + (broken > 0 ? broken + " STILL BROKEN" : "THAT WAS THE LAST ONE"), 3f); break;
+                case EvKind.LastApe: Say((me ? "YOU ARE" : Sim.Apes[e.Ape].Name + " IS") + " THE LAST ONE. " + (int)Sim.LastTime + " SECONDS.", 4f); break;
                 case EvKind.Skull: FoundSkull(e.Arg); break;
                 case EvKind.Clap: Bump(Stat.HighFives, 1); break;
                 case EvKind.Ring: Bump(Stat.Rings, 1); break;

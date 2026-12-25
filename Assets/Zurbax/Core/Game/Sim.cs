@@ -52,12 +52,14 @@ namespace Zurbax.Core
         private bool _diveHeld, _superHeld;
         private Vector3 _lastHandL, _lastHandR;
 
+        private readonly uint _seed;
+
         public Sim(MapDef map, Mode mode, Mods mods, uint seed, bool safe)
         {
             Map = map; Mode = mode; Mods = mods; Safe = safe;
             World = new CollisionWorld(map);
             Route = new Route(World);
-            Rng = new Rng(seed);
+            Rng = new Rng(seed); _seed = seed;
             Taken = new bool[map.Spots.Count];
             Blasts = new Blast[map.Spots.Count + Thrown];
             _crumble = new float[map.Groups + 2];
@@ -77,7 +79,7 @@ namespace Zurbax.Core
         }
 
         internal void Say(EvKind k, Vector3 pos, int ape = -1, int arg = 0, float power = 1f, Vector3 dir = default)
-            => Events.Add(new Ev { Kind = k, Pos = pos, Ape = ape, Arg = arg, Power = power, Dir = dir });
+            { var e = new Ev { Kind = k, Pos = pos, Ape = ape, Arg = arg, Power = power, Dir = dir }; Events.Add(e); Tell(e); }
 
         /// <summary>Adds the player. Must be called before any bots.</summary>
         public Ape AddPlayer(string name, int fur, int hat, int level, ApeClass cls, int outfit = 0)
@@ -117,7 +119,7 @@ namespace Zurbax.Core
             Time += dt;
             World.SetTime(Time);
 
-            if (Countdown > 0)
+            if (Countdown > 0 && !Waiting)
             {
                 int before = (int)Math.Ceiling(Countdown);
                 Countdown -= dt;
@@ -129,15 +131,15 @@ namespace Zurbax.Core
 
             StepPlayer(Me, input, dt, live);
             StepPunch(Me, dt);
-            for (int i = 1; i < Apes.Count; i++) StepBot(Apes[i], dt, live);
-            for (int i = 0; i < Apes.Count; i++) StepBody(Apes[i], dt);
+            for (int i = 1; i < Apes.Count; i++) if (Apes[i].Far) StepFar(Apes[i], dt); else StepBot(Apes[i], dt, live);
+            for (int i = 0; i < Apes.Count; i++) if (!Apes[i].Far) StepBody(Apes[i], dt);
             StepSenses(dt);
             StepSpots(dt, live);
             StepBlasts(dt);
             StepShots(dt);
             StepGibs(dt);
             StepCrumble(dt);
-            if (live) { StepEnemies(dt); StepMode(dt); }
+            if (Online) DealFoes(dt); if (live) { StepEnemies(dt); StepMode(dt); }
             StepDark(dt, live);
         }
 
@@ -209,7 +211,7 @@ namespace Zurbax.Core
             if (a.Stamina < DiveCost || a.ParryWait > 0) return false;
             a.Stamina -= DiveCost;
             a.Parry = Mods.ParryWindow; a.ParryWait = 0.25f;
-            if (a.HeldBy != -1) Free(a);
+            if (a.HeldBy != -1) Free(a); if (a.Grasp >= 0) SlipAway(a);
             if (a.Motor != null)
             {
                 Vector3 v = a.Motor.Velocity;
@@ -245,7 +247,7 @@ namespace Zurbax.Core
             OwnerBody(a);
             if (a.Bleed > 0) { a.Bleed -= dt; a.Hp -= 2.2f * dt; if (a.Hp <= 0) { Die(a, Cause.Bleed, Vector3.Zero); return; } }
 
-            StepHeld(a, dt);
+            if (Online) StepGrasp(a, dt); StepHeld(a, dt);
 
             float along = Map.Progress(a.Head + M.Down * ApeMotor.RestHeight, out float stray);
             if (stray < 6f) { a.Distance = along; }
@@ -307,7 +309,7 @@ namespace Zurbax.Core
         /// </summary>
         public bool Hurt(Ape a, float damage, Cause cause, Vector3 push, out bool parried)
         {
-            parried = false;
+            parried = false; if (a.Far) return false;
             if (!a.Alive || a.Finished || Over || Untouchable(a)) return false;
             if (a.Parry > 0 && cause != Cause.TimeUp && cause != Cause.Collapse) { parried = true; Parried(a); return false; }
             if (a.Safe > 0) return false;
@@ -328,6 +330,7 @@ namespace Zurbax.Core
 
         private void Knock(Ape a, Vector3 push)
         {
+            if (a.Far) return;
             if (a.Motor != null) a.Motor.Kick(a.Motor.Velocity * 0.3f + push);
             else { a.Stun = Math.Max(a.Stun, 0.45f); }
         }
@@ -350,20 +353,42 @@ namespace Zurbax.Core
         /// <summary>Tears an arm off. The arm becomes something you can pick up, and put back.</summary>
         public void RipArm(Ape a, bool left, Cause cause, Vector3 pull)
         {
-            if (!a.Alive || Untouchable(a) || (left ? !a.LeftArm : !a.RightArm)) return;
+            if (a.Far || !a.Alive || Untouchable(a) || (left ? !a.LeftArm : !a.RightArm)) return;
+            TearArm(a, left, cause, pull);
+            if (a.Motor != null) a.Motor.Kick(a.Motor.Velocity);
+        }
+
+        /// <summary>What losing an arm looks like.</summary>
+        private void TearArm(Ape a, bool left, Cause cause, Vector3 pull)
+        {
             Vector3 at = a.Shoulder(left);
             if (left) a.LeftArm = false; else a.RightArm = false;
             a.StretchL = left ? 0 : a.StretchL; a.StretchR = left ? a.StretchR : 0;
             a.Bleed = 6f; a.LastHurt = cause;
             Toss(left ? Part.ArmL : Part.ArmR, a, at, pull * 0.6f + M.Up * 2.5f);
             a.Yell = 1.4f; Say(EvKind.RipArm, at, a.Id, left ? 0 : 1, 1, pull);
-            if (a.Motor != null) a.Motor.Kick(a.Motor.Velocity);
         }
 
         public void Die(Ape a, Cause cause, Vector3 push, bool half = false)
         {
-            if (!a.Alive || Untouchable(a) && cause != Cause.Cut) return;
-            a.Alive = false; a.Hp = 0; a.LastHurt = cause; a.HeldBy = -1; a.StretchL = a.StretchR = a.StretchHead = a.StretchBody = 0;
+            if (a.Far || !a.Alive || Untouchable(a) && cause != Cause.Cut) return;
+            a.How = half ? 2 : 0; Fall(a, cause, push, half); a.Respawn = 2.6f;
+
+            if (a.IsDummy) a.Respawn = 4f;
+            if (Mode == Mode.Hunt && !Safe) a.Out = true;
+            if (Mode == Mode.Monster) a.Out = true;
+            if (cause == Cause.Cut || (Mode == Mode.LastLap && (cause == Cause.Collapse || cause == Cause.TimeUp))) a.Out = true;
+            if (a == Me && !Safe && (Mode == Mode.DiveRun || Mode == Mode.Daily))
+            {
+                if (Spares > 0) Spares--;
+                else { a.Out = true; Over = true; OverCause = cause; }
+            }
+        }
+
+        /// <summary>What dying looks like. It is the same for an ape that died on another machine.</summary>
+        private void Fall(Ape a, Cause cause, Vector3 push, bool half)
+        {
+            a.Alive = false; a.Hp = 0; a.LastHurt = cause; a.HeldBy = a.Grasp = -1; a.StretchL = a.StretchR = a.StretchHead = a.StretchBody = 0;
             Vector3 c = a.Chest;
             Toss(Part.Head, a, a.Head, push * 0.5f + M.Up * 4f + Spray(1.5f));
             Toss(Part.Chest, a, c, push * 0.3f + Spray(2f) + M.Up * 2f);
@@ -373,17 +398,7 @@ namespace Zurbax.Core
             a.LeftArm = a.RightArm = false;
             Spill(c, push, half ? 5 : 3, cause == Cause.Bomb || cause == Cause.Bomby || cause == Cause.TimeUp);
             Say(half ? EvKind.RipHalf : EvKind.Death, c, a.Id, (int)cause, 1, push);
-            a.Respawn = 2.6f;
-
-            if (a.IsDummy) a.Respawn = 4f;
-            if (Mode == Mode.Hunt && !Safe) a.Out = true;
-            if (Mode == Mode.Monster) { a.Out = true; Kills++; Timer += KillGain; }
-            if (cause == Cause.Cut || (Mode == Mode.LastLap && (cause == Cause.Collapse || cause == Cause.TimeUp))) a.Out = true;
-            if (a == Me && !Safe && (Mode == Mode.DiveRun || Mode == Mode.Daily))
-            {
-                if (Spares > 0) Spares--;
-                else { a.Out = true; Over = true; OverCause = cause; }
-            }
+            if (Mode == Mode.Monster && !Safe && !a.IsBeast) { Kills++; Timer += KillGain; }
         }
 
         private Vector3 Spray(float s) => new Vector3(Rng.Range(-s, s), Rng.Range(0, s), Rng.Range(-s, s));
@@ -396,7 +411,7 @@ namespace Zurbax.Core
             else BackToSection(a);
             a.Safe = 2.5f;
             // It does not wait at the respawn point.
-            for (int i = 0; i < Enemies.Count; i++) if (Enemies[i].Late && a == Me) Enemies[i].Pos = a.Head - M.Norm(M.Flat(a.Look), M.Forward) * 22f + M.Up * 4f;
+            for (int i = 0; i < Enemies.Count; i++) if (Enemies[i].Late && a == Me && Mine(Enemies[i])) Enemies[i].Pos = a.Head - M.Norm(M.Flat(a.Look), M.Forward) * 22f + M.Up * 4f;
         }
 
         // ---------------------------------------------------------------- being held
@@ -449,6 +464,7 @@ namespace Zurbax.Core
         public void Grabbed(Ape a, int by, bool left, Vector3 at)
         {
             if (!a.Alive || a.HeldBy != -1 || a.Finished || Untouchable(a)) return;
+            if (a.Far) { if (by <= -2) Send(NoteKind.Grab, a, (int)Apes[-2 - by].Net); return; }
             if (left ? !a.LeftArm : !a.RightArm) left = !left;
             a.HeldBy = by; a.HeldLeft = left; a.HeldFor = 0; a.HeldAt = at;
             Say(EvKind.Grabbed, at, a.Id, by);
@@ -495,7 +511,7 @@ namespace Zurbax.Core
                         for (int k = 0; k < Apes.Count; k++)
                         {
                             Ape t = Apes[k];
-                            if (!t.Alive || t.IsBot || t.Safe > 0) continue;
+                            if (!t.Alive || t.IsBot || t.Far || t.Safe > 0) continue;
                             if ((t.Head - s.Pos).Length() < s.Size + 0.2f || (t.Chest - s.Pos).Length() < s.Size + 0.18f || (t.HandL - s.Pos).Length() < s.Size || (t.HandR - s.Pos).Length() < s.Size)
                                 Hurt(t, 15, Cause.Thorn, M.Norm(M.Flat(t.Head - s.Pos), -M.Forward) * 4.5f + M.Up * 3.5f, out _);
                         }
@@ -504,7 +520,7 @@ namespace Zurbax.Core
                         for (int k = 0; k < Apes.Count; k++)
                         {
                             Ape t = Apes[k];
-                            if (!t.Alive || (t.Head - s.Pos).Length() > s.Size + 0.8f) continue;
+                            if (!t.Alive || t.Far || (t.Head - s.Pos).Length() > s.Size + 0.8f) continue;
                             if (t.Hp < Mods.Hp) t.Hp = Math.Min(Mods.Hp, t.Hp + 30f * dt);
                             if (t.Arms < 2) { t.LeftArm = t.RightArm = true; t.Bleed = 0; Say(EvKind.Regrow, t.Head, t.Id); }
                             if (t == Me && !Taken[i]) { Taken[i] = true; Say(EvKind.Beacon, s.Pos, 0, i); }
@@ -524,7 +540,7 @@ namespace Zurbax.Core
                         for (int k = 0; k < Apes.Count; k++)
                         {
                             Ape t = Apes[k];
-                            if (t.Alive && !t.Finished && !t.IsBeast && !t.IsBot && (t.Head - s.Pos).Length() < s.Size) Finish(t);
+                            if (t.Alive && !t.Finished && !t.IsBeast && !t.IsBot && !t.Far && (t.Head - s.Pos).Length() < s.Size) Finish(t);
                         }
                         break;
                 }
@@ -585,6 +601,12 @@ namespace Zurbax.Core
         internal void Rattle(int group)
         {
             if (group <= 0 || group >= _crumble.Length || _crumble[group] != 0) return;
+            Shake(group); Send(NoteKind.Rattle, null, group);
+        }
+
+        private void Shake(int group)
+        {
+            if (group <= 0 || group >= _crumble.Length || _crumble[group] != 0) return;
             _crumble[group] = 0.9f;
             for (int i = 0; i < _crumbleOrder.Length; i++)
                 if (Map.Shapes[_crumbleOrder[i]].Group == group) { Say(EvKind.Crumble, Map.Shapes[_crumbleOrder[i]].Pos, -1, group); break; }
@@ -624,43 +646,45 @@ namespace Zurbax.Core
                     Vector3 to = b.Pos + b.Vel * dt;
                     if (World.SphereCast(b.Pos, to, 0.2f, out Hit h)) { b.Pos = h.Center; b.Vel = Vector3.Reflect(b.Vel, h.Normal) * 0.45f; }
                     else b.Pos = to;
-                    for (int e = 0; e < Enemies.Count; e++) if (e != b.By - 1 && Enemies[e].Here && (Enemies[e].Pos - b.Pos).Length() < Enemies[e].Size + 0.3f) b.Fuse = 0;
-                    if (Mode == Mode.Monster) for (int k = 1; k < Apes.Count; k++) if (Apes[k].Alive && (Apes[k].Chest - b.Pos).Length() < 0.8f) b.Fuse = 0;
+                    if (!b.Far) for (int e = 0; e < Enemies.Count; e++) if (e != b.By - 1 && Enemies[e].Here && (Enemies[e].Pos - b.Pos).Length() < Enemies[e].Size + 0.3f) b.Fuse = 0;
+                    if (Mode == Mode.Monster && !b.Far) for (int k = 0; k < Apes.Count; k++) if (Apes[k].Alive && !Apes[k].IsBeast && (Apes[k].Chest - b.Pos).Length() < 0.8f) b.Fuse = 0;
                     if (b.Pos.Y < Map.WaterY) { b.Gone = true; continue; }
                 }
                 if (!b.Lit)
                 {
                     if (Countdown > 0) continue;
                     for (int k = 0; k < Apes.Count; k++)
-                        if (Apes[k].Alive && !Apes[k].IsBot && (Apes[k].Head - b.Pos).Length() < 1.7f) { b.Lit = true; b.Fuse = 1.1f; Say(EvKind.Fuse, b.Pos, k, i); break; }
+                        if (Apes[k].Alive && !Apes[k].IsBot && !Apes[k].Far && (Apes[k].Head - b.Pos).Length() < 1.7f) { b.Lit = true; b.Fuse = 1.1f; b.Far = false; Say(EvKind.Fuse, b.Pos, k, i); Send(NoteKind.Fuse, Apes[k], i, 0, b.Pos, default, b.Fuse); break; }
                     continue;
                 }
                 b.Fuse -= dt;
+                // Whoever threw it says when it goes off. If they are gone, it fizzles out.
+                if (b.Far) { b.Fuse = Math.Max(b.Fuse, -2); if (b.Fuse < -1.5f) b.Gone = true; continue; }
                 if (b.Fuse > 0) continue;
-                b.Gone = true;
-                for (int k = 0; k < 2; k++) if (_grip[k].Kind == Hold.Bomb && _grip[k].Id == i) _grip[k].Kind = Hold.None;
-                Boom(b.Pos, b.By > 0 ? Cause.Bomby : Cause.Bomb, b.By - 1);
+                b.Gone = true; DropBomb(i); Cause why = b.By > 0 ? Cause.Bomby : Cause.Bomb;
+                Send(NoteKind.Boom, null, i, (int)why, b.Pos); Boom(b.Pos, why, b.By - 1);
             }
         }
 
         /// <summary>How far a bang reaches, in metres.</summary>
         public const float BoomAt = 2.8f;
 
-        public void Boom(Vector3 at, Cause cause = Cause.Bomb, int by = -1)
+        /// <summary>A bang. "far" means somebody else made it, and sees to the enemies too.</summary>
+        public void Boom(Vector3 at, Cause cause = Cause.Bomb, int by = -1, bool far = false)
         {
             Say(EvKind.Boom, at);
             for (int k = 0; k < Apes.Count; k++)
             {
                 Ape a = Apes[k];
                 Vector3 d = a.Chest - at; float l = d.Length();
-                if (l > BoomAt || !a.Alive) continue;
+                if (l > BoomAt || !a.Alive || a.Far) continue;
                 float f = 1f - l / BoomAt * 0.6f;
                 Vector3 push = M.Norm(d + M.Up * 0.7f, M.Up) * (11f * f * (Mods.BlastHurt < 1 ? 1.3f : 1f));
                 // Blast jumps are allowed: even a dodged bomb still throws you.
                 if (!Hurt(a, 40f * f * Mods.BlastHurt, cause, push, out bool parried) && !parried && a.Alive) Knock(a, push);
-                if (Mode == Mode.Monster && a != Me && a.Alive && !parried) a.Stun = Math.Max(a.Stun, 1.3f);
+                if (Mode == Mode.Monster && !a.IsBeast && a.Alive && !parried) a.Stun = Math.Max(a.Stun, 1.3f);
             }
-            for (int e = 0; e < Enemies.Count; e++) if (e != by && !Enemies[e].Late && (Enemies[e].Pos - at).Length() < 2.4f + Enemies[e].Size) StunFoe(e);
+            if (!far) for (int e = 0; e < Enemies.Count; e++) if (e != by && !Enemies[e].Late && (Enemies[e].Pos - at).Length() < 2.4f + Enemies[e].Size) StunFoe(e);
         }
 
         // ---------------------------------------------------------------- body parts
@@ -707,6 +731,10 @@ namespace Zurbax.Core
             for (int i = Gibs.Count - 1; i >= 0; i--)
             {
                 Gib g = Gibs[i];
+                if (g.HeldBy >= 2)
+                {
+                    Ape by = Apes[(g.HeldBy - 2) / 2]; g.Age += dt; g.Pos = g.HeldBy % 2 == 0 ? by.HandL : by.HandR; g.Rot = Quaternion.Slerp(g.Rot, M.Yaw(M.YawOf(by.Look)) * M.Euler(-60, 0, 0), Math.Min(1, dt * 10f)); continue;
+                }
                 if (g.HeldBy >= 0)
                 {
                     g.Age += dt; Vector3 old = g.Pos;
@@ -750,7 +778,7 @@ namespace Zurbax.Core
                         StunFoe(e); g.Thrown = 0; break;
                     }
                     for (int k = 1; k < Apes.Count && g.Thrown > 0; k++)
-                        if (Apes[k].Alive && (Apes[k].Head - g.Pos).Length() < 0.45f) { Apes[k].Stun = 1f; g.Thrown = 0; Say(EvKind.Shove, g.Pos, k); }
+                        if (Apes[k].Alive && (Apes[k].Head - g.Pos).Length() < 0.45f) { if (!Apes[k].Far) Apes[k].Stun = 1f; g.Thrown = 0; Say(EvKind.Shove, g.Pos, k); }
                 }
             }
         }

@@ -49,8 +49,9 @@ namespace Zurbax.Core
 
             On(s, "servers", PadKind.Board, -1.15f, 2.75f, 4.1f, 0.5f, "PUBLIC SERVERS", "", "", 0x3FA9F5, false, 0);
             for (int i = 0; i < 5; i++) On(s, "server" + i, PadKind.Button, -1.15f, 2.27f - i * 0.36f, 4.1f, 0.32f, "", "", "", 0x23272F, true, 0);
-            On(s, "more", PadKind.Button, -2.35f, 0.42f, 1.7f, 0.34f, "MORE", "", "", 0x3FA9F5, true, 0);
-            On(s, "testnote", PadKind.Board, -0.2f, 0.42f, 2.2f, 0.34f, "", "TEST SERVERS: THE OTHER APES ARE BOTS", "", 0x8C929C, false, 0);
+            bool real = Net != null; On(s, "more", PadKind.Button, real ? -2.7f : -2.35f, 0.42f, real ? 1.0f : 1.7f, 0.34f, "MORE", "", "", 0x3FA9F5, true, 0);
+            if (real) On(s, "open", PadKind.Button, -1.35f, 0.42f, 1.6f, 0.34f, "", "", "", 0x5DBB3F, true, 0);
+            On(s, "testnote", PadKind.Board, real ? 0.2f : -0.2f, 0.42f, real ? 1.4f : 2.2f, 0.34f, "", "TEST SERVERS: THE OTHER APES ARE BOTS", "", 0x8C929C, false, 0);
             On(s, "records", PadKind.Board, 2.1f, 1.8f, 2.15f, 2.4f, "TOP 10", "", "", 0xFFFFFF, false, 0);
             for (int i = 0; i < 3; i++) On(s, "top" + i, PadKind.Button, 1.385f + i * 0.715f, 0.42f, 0.68f, 0.34f, new[] { "RANK", "TIME", "KILLS" }[i], "", "", 0xFFC21A, true, 0);
 
@@ -104,7 +105,7 @@ namespace Zurbax.Core
             Pad sign = Find("sign");
             if (sign != null)
                 sign.Title = _hatchOpen >= 0 ? "GO GO GO. INTO THE HOLE." : Mode == Mode.Daily && Phase == Phase.Lobby ? (VoteClock < 0 ? "DAILY: TOUCH ANY MAP TO START" : "DROPPING IN " + (int)Math.Ceiling(VoteClock)) :
-                    VoteClock < 0 ? "TOUCH A MAP TO VOTE" : Phase == Phase.Shop && _cursePicked == "" ? "VOTE, THEN TAKE A CURSE   " + (int)Math.Ceiling(VoteClock) : "DROPPING IN " + (int)Math.Ceiling(VoteClock);
+                    VoteClock < 0 ? "TOUCH A MAP TO VOTE" + (Online && Elsewhere() > 0 ? "   (" + Elsewhere() + " STILL OUT THERE)" : "") : Phase == Phase.Shop && StillRunning() ? "WAITING FOR THE OTHERS" : Phase == Phase.Shop && _cursePicked == "" ? "VOTE, THEN TAKE A CURSE   " + (int)Math.Ceiling(VoteClock) : "DROPPING IN " + (int)Math.Ceiling(VoteClock);
 
             RefreshOwner(); if (Phase == Phase.Shop) RefreshShop(); else if (Phase == Phase.Lobby) RefreshLobby();
         }
@@ -163,11 +164,11 @@ namespace Zurbax.Core
             Find("buy100").Off = Me.Scrap < 1 || Me.ToNext == 0; Find("buynext").Off = Me.Scrap < Me.ToNext || Me.ToNext == 0; Find("buyall").Off = Me.Scrap < 1 || Me.ToNext == 0;
             Find("buynext").Body = Me.ToNext > 0 ? Me.ToNext + " SCRAP" : "";
 
-            var list = Servers.List(_serverPage, _time);
+            var list = Rows(); Pad room = Find("open"); if (room != null) { room.Title = Online ? "LEAVE ROOM" : "NEW ROOM"; room.Off = !Real || Boxed || Net.Busy; Find("testnote").Body = Real ? "REAL PLAYERS" : Net.Note + " BOTS ONLY."; }
             for (int i = 0; i < 5; i++)
             {
-                Pad p = Find("server" + i); ServerInfo s = list[i];
-                p.On = s.Name == Server.Name; p.Off = s.Players >= s.Max && !p.On;
+                Pad p = Find("server" + i); p.Hidden = i >= list.Count; if (p.Hidden) continue; ServerInfo s = list[i];
+                p.On = Real ? s.Room == _room : s.Name == Server.Name; p.Off = s.Players >= s.Max && !p.On;
                 // Count who is really here, not what the made-up list says.
                 if (p.On) { s.Players = 0; foreach (Ape x in Sim.Apes) if (!x.IsDummy && !x.Out) s.Players++; }
                 p.Title = s.Name; p.Body = Servers.ModeNames[(int)s.Mode] + "   " + s.Players + "/" + s.Max + "   " + s.Ping + " MS";
@@ -201,7 +202,7 @@ namespace Zurbax.Core
             RefreshGlory();
             Find("run").Body = _lastRun;
 
-            Find("servers").Body = Boxed ? "PENALTY BOX UNTIL TOMORROW" : "";
+            Find("servers").Body = Boxed ? "PENALTY BOX UNTIL TOMORROW" : Online ? "YOU ARE IN " + Server.Name + "    CODE " + Server.Code : Real && list.Count == 0 ? "NO ROOM IS OPEN. OPEN THE FIRST ONE." : "";
             for (int i = 0; i < Rooms.Gongs.Length; i++) { Pad p = Find("gong" + i); p.On = i == GongNext; p.Off = i != GongNext && i != 0; p.Body = i != 0 ? "" : GongTime >= 0 && GongNext == 0 ? "FINISH" : "HIT TO START"; }
             b.Clear(); GongBoard(b); Find("gongs").Body = b.ToString(); Find("gongs").Title = GongTime >= 0 ? "GONG RUN   " + Clock(GongTime) : "GONG RUN";
             int paid = Me.DunkDay >= Today ? Me.DunksPaid : 0;
@@ -249,15 +250,16 @@ namespace Zurbax.Core
             if (PressComputer(id, out ok, out bool left)) { if (left) return; }
             else if (id.StartsWith("own", StringComparison.Ordinal)) { ok = PressOwner(id, out left); if (left) return; }
             else if ((n = Num(id, "vote")) >= 0) Vote(0, n);
-            else if ((n = Num(id, "mode")) >= 0) { if (_hatchOpen < 0) { Mode = (Mode)n; } }
-            else if ((n = Num(id, "monster")) >= 0) { ok = Me.Level >= Looks.MonsterLevel[n]; if (ok && _hatchOpen < 0) { Me.Monster = n; Mode = Mode.Monster; Say("YOU ARE " + Sim.FoeNames[n] + ".\n" + Looks.PowerText[n], 4f); } }
+            else if ((n = Num(id, "mode")) >= 0) ok = PickMode((Mode)n);
+            else if ((n = Num(id, "monster")) >= 0) { ok = Me.Level >= Looks.MonsterLevel[n]; if (ok && _hatchOpen < 0) { Me.Monster = n; if (!Online || Sim.Keeper) Mode = Mode.Monster; Say("YOU ARE " + Sim.FoeNames[n] + ".\n" + Looks.PowerText[n], 4f); } }
             else if (id == "buy100") ok = Buy(100);
             else if (id == "buynext") ok = Me.Scrap >= Me.ToNext && Buy(Me.ToNext);
             else if (id == "buyall") ok = Buy(Me.Scrap);
-            else if ((n = Num(id, "server")) >= 0) { ok = !p.Off; if (ok && !p.On) { JoinServer(Servers.List(_serverPage, _time)[n]); return; } }
+            else if ((n = Num(id, "server")) >= 0) { ok = !p.Off; if (ok && !p.On) { JoinServer(Rows()[n]); return; } }
             else if ((n = Num(id, "top")) >= 0) PickTop(n);
             else if (id == "star") ok = TurnIn();
-            else if (id == "more") _serverPage = (_serverPage + 1) % Servers.Pages;
+            else if (id == "more") { _serverPage = (_serverPage + 1) % (Real ? Math.Max(1, (Net.Rooms.Count + 4) / 5) : Servers.Pages); _browse = 0; }
+            else if (id == "open") { ok = Real && !Boxed && !Net.Busy; if (ok) { if (Online) { LeaveRoom("BACK IN THE PRACTICE ROOM"); return; } OpenRoom(); } }
             else if ((n = Num(id, "quest")) >= 0) { int pay = Quests.Claim(Me, n); ok = pay > 0; if (ok) { Say("+" + pay + " SCRAP", 2f); Tell(EvKind.Buy, p.Pos, 0); } }
             else if ((n = Num(id, "hat")) >= 0) ok = Wear(n);
             else if ((n = Num(id, "outfit")) >= 0) ok = Dress(n);
@@ -265,7 +267,7 @@ namespace Zurbax.Core
             else if ((n = Num(id, "gong")) >= 0) ok = HitGong(n);
             else if ((n = Num(id, "up")) >= 0) ok = BuyUpgrade(n);
             else if ((n = Num(id, "curse")) >= 0) { ok = _cursePicked == ""; if (ok) PickCurse(n); }
-            else if (id == "ready") { ok = _cursePicked != ""; if (ok) { _ready = true; if (VoteClock > 4f) VoteClock = 4f; } }
+            else if (id == "ready") { ok = _cursePicked != ""; if (ok) { _ready = true; if (!Online && VoteClock > 4f) VoteClock = 4f; } }
             if (p.Kind == PadKind.Gong && ok) { Refresh(); return; }
             Tell(ok ? EvKind.Press : EvKind.Deny, p.Pos, 0);
             Refresh();
@@ -316,17 +318,33 @@ namespace Zurbax.Core
             return true;
         }
 
-        private void PickCurse(int i)
+        private void PickCurse(int i, bool tell = true)
         {
             _cursePicked = _curses[i].Id;
-            Curses.Add(_cursePicked);
+            Curses.Add(_cursePicked); if (Online && tell) { Begin(Says.Curse); _out.Int(Where); _out.Byte(i); ToAll(true); }
             Say(_curses[i].Name, 3f);
         }
 
-        /// <summary>Walks into another room. For now a public one is a different set of bots, and a private one is empty until friends can join.</summary>
+        /// <summary>The five servers on the board.</summary>
+        private System.Collections.Generic.List<ServerInfo> Rows()
+        {
+            if (!Real) return Servers.List(_serverPage, _time);
+            var got = new System.Collections.Generic.List<ServerInfo>(); for (int i = _serverPage * 5; i < Net.Rooms.Count && got.Count < 5; i++) got.Add(Net.Rooms[i]); if (got.Count == 0) _serverPage = 0; return got;
+        }
+
+        private bool PickMode(Mode m)
+        {
+            if (_hatchOpen >= 0) return false;
+            if (Online && m == Mode.Daily) { Say("THE DAILY IS PLAYED ALONE. LEAVE THE ROOM FIRST.", 3f); return false; }
+            if (Online && !Sim.Keeper) { Say("WHOEVER OPENED THE ROOM PICKS THE GAME", 3f); return false; }
+            Mode = m; return true;
+        }
+
+        /// <summary>Walks into another room: a real one, or a different set of bots.</summary>
         public void JoinServer(ServerInfo s)
         {
             if (Boxed) { Say("PENALTY BOX UNTIL TOMORROW", 3f); Tell(EvKind.Deny, Sim.Me.Head, 0); return; }
+            if (Real) { if (!Net.Busy) { Say("JOINING " + s.Name, 6f); Net.Enter(s.Room); } return; }
             Server = s; Mode = s.Mode;
             GoLobby(); Say(s.Private ? "PRIVATE ROOM.  TELL YOUR FRIENDS THE CODE: " + s.Code : "JOINED " + s.Name, 4f);
         }

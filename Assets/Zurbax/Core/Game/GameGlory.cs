@@ -69,12 +69,12 @@ namespace Zurbax.Core
         {
             if (_extra > 0) { _lastRun += "\n+" + _extra + " more for your stars."; _extra = 0; }
             if (!Counts) return;
-            if (Mode == Mode.Monster)
+            if (Mode == Mode.Monster && me.IsBeast)
             {
                 bool had = Me.GoldArms(Me.Monster); Me.MonsterKills[Me.Monster] += Sim.Kills;
                 if (!had && Me.GoldArms(Me.Monster)) { Say(Sim.FoeNames[Me.Monster] + " HAS GOLD ARMS NOW.", 7f); Tell(EvKind.Unlock, Sim.Me.Head, 0, 0); }
             }
-            int c = Ladder.Change(Mode, Sim.Won, Sim.Won ? 1 : me.Place, Sim.Kills, Me.Rank); if (c == 0) return;
+            int c = Ladder.Change(Mode == Mode.Monster && !me.IsBeast ? Mode.Hunt : Mode, Sim.Won, Sim.Won ? 1 : me.Place, Sim.Kills, Me.Rank); if (c == 0) return;
             int was = Ladder.TierOf(Me.Rank); c = Me.AddRank(c); int now = Ladder.TierOf(Me.Rank); string what = "RANK " + (c >= 0 ? "+" : "") + c + "   " + Me.Rank + " " + Ladder.Tiers[now];
             _lastRun += "\n" + what; Banner += "\n" + what; BannerTime = Math.Max(BannerTime, 5f); if (now > was) Tell(EvKind.RankUp, Sim.Me.Head, 0, now);
         }
@@ -94,7 +94,7 @@ namespace Zurbax.Core
             Pad star = Find("star"); star.Off = !Me.CanStar; star.On = _time < _starSure;
             star.Title = Me.Stars >= Profile.MaxStars ? "TEN STARS. THERE ARE NO MORE." : star.On ? "TOUCH AGAIN TO GO BACK TO LEVEL 1" : Me.CanStar ? "TURN 30 LEVELS INTO STAR " + (Me.Stars + 1) : "LEVEL " + Profile.StarLevel + " BUYS STAR " + (Me.Stars + 1);
             Pad top = Find("records"); top.Title = _top == Ladder.Tab.Rank ? "TOP 10 RANK" : _top == Ladder.Tab.Kills ? "TOP 10 KILLS" : Themes.All[_topMap].Name;
-            top.Body = Ladder.Board(_top, _topMap, Me, Today); top.Foot = "BOTS UNTIL REAL SERVERS OPEN";
+            top.Body = Ladder.Board(_top, _topMap, Me, Today); top.Foot = "THE OTHERS ARE BOTS";
             for (int i = 0; i < 3; i++) Find("top" + i).On = (int)_top == i;
         }
 

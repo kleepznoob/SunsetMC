@@ -30,6 +30,9 @@ namespace Zurbax.Core
         /// <summary>The one that comes when time is up. Nothing stops it.</summary>
         public bool Late;
         public bool Here => !Gone && Away <= 0;
+        /// <summary>Whose machine moves it: that of the player it is after. The rest is for showing it on the others.</summary>
+        public ulong Owner;
+        internal Vector3 From, To; internal float K = 1, Age, Since, Hush;
 
         public void Go(FoeState s) { State = s; T = 0; }
         public void Calm(float t) { Next = t; Go(FoeState.Drift); }
@@ -78,7 +81,15 @@ namespace Zurbax.Core
         {
             Enemy e = Enemies[i];
             if (!e.Here || e.Late) return;
-            if (e.Kind == Foe.Lootie && e.Trick > 0) { Earn(e.Trick * 2); Say(EvKind.Bag, e.Pos, 0, -1); }
+            if (!Mine(e)) { Send(NoteKind.Stun, null, i); e.Hush = 0.6f; }
+            Stunned(i);
+        }
+
+        private void Stunned(int i)
+        {
+            Enemy e = Enemies[i];
+            if (!e.Here || e.Late) return;
+            if (e.Kind == Foe.Lootie && e.Trick > 0 && Mine(e)) { Earn(e.Trick * 2); Say(EvKind.Bag, e.Pos, 0, -1); }
             if (e.Kind == Foe.Lootie || e.Kind == Foe.Boxy) { e.Trick = 0; e.Spot = Vector3.Zero; }
             if (e.Kind == Foe.Cubey) e.Lap = 0;
             e.Stun = 6f; e.Pull = 0; e.Go(FoeState.Rest);
@@ -91,7 +102,7 @@ namespace Zurbax.Core
             for (int i = 0; i < Apes.Count; i++)
             {
                 Ape a = Apes[i];
-                if (!a.Alive || a.Finished || a.IsBeast) continue;
+                if (!a.Alive || a.Finished || a.IsBeast || a.Far) continue;
                 float d = (a.Head - p).Length() * (i == 0 ? 0.6f : 1f);
                 if (d < bd) { bd = d; best = a; }
             }
@@ -104,6 +115,7 @@ namespace Zurbax.Core
             {
                 Enemy e = Enemies[i];
                 if (e.Gone) continue;
+                if (!Mine(e)) { StepPuppet(e, dt); continue; }
                 if (e.Away > 0)
                 {
                     e.Away -= dt;
@@ -316,7 +328,7 @@ namespace Zurbax.Core
             else if (e.State == FoeState.Warn && e.T > 0.75f)
             {
                 Vector3 lead = a.Chest + a.Vel * M.Clamp(d / 12f, 0, 0.8f) * 0.7f;
-                Shots.Add(new Shot { Pos = e.Pos, Vel = M.Norm(lead - e.Pos, -fwd) * 12f, Life = 2.5f });
+                Shoot(new Shot { Pos = e.Pos, Vel = M.Norm(lead - e.Pos, -fwd) * 12f, Life = 2.5f });
                 Say(EvKind.Goo, e.Pos, a.Id);
                 e.T = 0.42f;
                 if (--e.Shots <= 0) e.Calm(Rng.Range(4f, 6.5f));
@@ -385,7 +397,7 @@ namespace Zurbax.Core
             {
                 if (!Blasts[k].Gone) continue;
                 Blasts[k] = new Blast { Pos = from, Vel = (goal - from) / t + M.Up * (9.81f * 0.5f * t), Fuse = 2.1f, Lit = true, Loose = true, HeldBy = -1, By = foe + 1 };
-                Say(EvKind.Toss, from, -1, k); return;
+                Say(EvKind.Toss, from, -1, k); Send(NoteKind.Toss, Me, k, foe + 1, from, Blasts[k].Vel, 2.1f); return;
             }
         }
 
@@ -452,6 +464,9 @@ namespace Zurbax.Core
             }
             return false;
         }
+
+        /// <summary>One shot, here and on everybody else's machine. Each of them only looks whether it hits their own ape.</summary>
+        private void Shoot(Shot s) { Shots.Add(s); Send(NoteKind.Shot, Me, s.Mine << 1 | (s.Toast ? 1 : 0), 0, s.Pos, s.Vel, s.Life); }
 
         private void StepShots(float dt)
         {

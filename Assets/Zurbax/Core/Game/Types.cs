@@ -30,6 +30,8 @@ namespace Zurbax.Core
         public int Ape;
         public int Arg;
         public float Power;
+        /// <summary>It happened to somebody who plays elsewhere: to be heard and seen, but it counts for nothing here.</summary>
+        public bool Far;
     }
 
     /// <summary>Everything one player tells the game in one frame.</summary>
@@ -60,16 +62,16 @@ namespace Zurbax.Core
         internal Vector3 From;
         internal bool Shot;
         public bool Organ => Part > Part.Junk;
-        /// <summary>0 left hand, 1 right hand, -1 loose.</summary>
+        /// <summary>0 left hand, 1 right hand, -1 loose. From 2 on it is in the hand of somebody else.</summary>
         public int HeldBy = -1;
         public float Thrown;
     }
 
     /// <summary>Marsh's goo, a slice of toast, or something you threw. Mine is 0 when it is an enemy's, else the monster you play, counted from 1. Hit has a bit for every ape it already cut.</summary>
-    public struct Shot { public Vector3 Pos, Vel; public float Life, Age; public bool Dead, Toast; public byte Mine; public int Hit; }
+    public struct Shot { public Vector3 Pos, Vel; public float Life, Age; public bool Dead, Toast; public byte Mine; public int Hit, By; }
 
     /// <summary>A bomb. By is the enemy that threw it plus one, so it does not hit itself, until you pick the bomb up.</summary>
-    public struct Blast { public Vector3 Pos; public float Fuse; public bool Lit, Gone; public int HeldBy, By; public Vector3 Vel; public bool Loose; }
+    public struct Blast { public Vector3 Pos; public float Fuse; public bool Lit, Gone; public int HeldBy, By; public Vector3 Vel; public bool Loose; /* Somebody else decides when it goes off, and this is what they call it. */ public bool Far; public ulong From; public int FromId; }
 
     /// <summary>Upgrades and curses boiled down to numbers.</summary>
     public sealed class Mods

@@ -89,6 +89,8 @@ namespace Zurbax.Core
         public bool Vignette = true;
         /// <summary>Listen to the microphone, so your ape's mouth moves with yours.</summary>
         public bool Mic = true;
+        /// <summary>Talk to the people in the room, and hear them.</summary>
+        public bool Voice = true;
 
         /// <summary>Scrap needed to go from a level to the next one. One scrap is one XP.</summary>
         public static int CostOf(int level) => level * 100;
@@ -178,7 +180,7 @@ namespace Zurbax.Core
             for (int i = 0; i < QuestCount.Length; i++) { W("q" + i, QuestCount[i]); W("p" + i, QuestPaid[i] ? 1 : 0); }
             W("gong", GongBest); W("dunks", Dunks); W("dunkbest", DunkBest); W("dunkday", DunkDay); W("dunkpaid", DunksPaid);
             W("strikes", Strikes); W("strikeday", StrikeDay); W("thrown", ThrownOut);
-            W("snap", SnapTurn); W("gore", Gore); W("vol", Volume); W("music", Music); W("vig", Vignette ? 1 : 0); W("mic", Mic ? 1 : 0);
+            W("snap", SnapTurn); W("gore", Gore); W("vol", Volume); W("music", Music); W("vig", Vignette ? 1 : 0); W("mic", Mic ? 1 : 0); W("voice", Voice ? 1 : 0);
             return b.ToString();
         }
 
@@ -218,7 +220,7 @@ namespace Zurbax.Core
             for (int i = 0; i < p.QuestCount.Length; i++) { p.QuestCount[i] = I("q" + i, 0, 0, big); p.QuestPaid[i] = I("p" + i, 0, 0, 1) == 1; }
             p.GongBest = F("gong", 0, 0, 1e5f); p.Dunks = I("dunks", 0, 0, big); p.DunkBest = I("dunkbest", 0, 0, big); p.DunkDay = I("dunkday", 0, 0, big); p.DunksPaid = I("dunkpaid", 0, 0, big);
             p.Strikes = I("strikes", 0, 0, big); p.StrikeDay = I("strikeday", 0, 0, big); p.ThrownOut = I("thrown", 0, 0, big);
-            p.SnapTurn = I("snap", 30, 0, 90); p.Gore = I("gore", 0, 0, 2); p.Volume = F("vol", 0.9f, 0, 1); p.Music = F("music", 0.5f, 0, 1); p.Vignette = I("vig", 1, 0, 1) == 1; p.Mic = I("mic", 1, 0, 1) == 1;
+            p.SnapTurn = I("snap", 30, 0, 90); p.Gore = I("gore", 0, 0, 2); p.Volume = F("vol", 0.9f, 0, 1); p.Music = F("music", 0.5f, 0, 1); p.Vignette = I("vig", 1, 0, 1) == 1; p.Mic = I("mic", 1, 0, 1) == 1; p.Voice = I("voice", 1, 0, 1) == 1;
             return p;
         }
     }

@@ -9,7 +9,7 @@ namespace Zurbax.Core
 
         public Ape AddBot(string name, int fur, int hat, int level, float skill, int outfit = 0)
         {
-            var a = new Ape { Id = Apes.Count, Name = name, Fur = fur, Hat = hat, Outfit = outfit, Level = level, IsBot = true, Class = (ApeClass)Rng.Int(3) };
+            var a = new Ape { Id = Apes.Count, Name = name, Fur = fur, Hat = hat, Outfit = outfit, Level = level, IsBot = true, Class = (ApeClass)Rng.Int(3), Net = (ulong)(1 + _bots++) };
             a.Speed = M.Lerp(2.7f, 5.8f, skill); a.Clumsy = M.Lerp(0.05f, 0.012f, skill);
             Apes.Add(a);
             a.Stop = 0; a.HopT = 1; a.Wait = Rng.Range(0f, 0.7f);
@@ -17,6 +17,8 @@ namespace Zurbax.Core
             a.Head = p + M.Up * 0.8f; a.HopFrom = p;
             return a;
         }
+
+        private int _bots;
 
         public Ape AddDummy(Vector3 feet, float yaw)
         {
@@ -237,10 +239,11 @@ namespace Zurbax.Core
         private void HighFive(Ape a)
         {
             if (a.Five > 0) return;
-            Vector3 d = Me.Head - a.Head; float len = M.Flat(d).Length();
-            if (!Me.Alive || len > 1.7f || Math.Abs(d.Y) > 0.7f || Vector3.Dot(M.Norm(M.Flat(Me.Look), M.Forward), M.Norm(M.Flat(-d), M.Forward)) < 0.6f) return;
+            Ape o = Me; if (Online) foreach (Ape p in Apes) if (!p.IsBot && p.Alive && (p.Head - a.Head).Length() < (o.Head - a.Head).Length()) o = p;
+            Vector3 d = o.Head - a.Head; float len = M.Flat(d).Length();
+            if (!o.Alive || len > 1.7f || Math.Abs(d.Y) > 0.7f || Vector3.Dot(M.Norm(M.Flat(o.Look), M.Forward), M.Norm(M.Flat(-d), M.Forward)) < 0.6f) return;
             a.Look = M.Norm(M.Flat(d), a.Look); a.Wait = Math.Max(a.Wait, 0.5f);
-            a.HandR = a.Head + new Vector3(a.Look.Z, 0, -a.Look.X) * 0.26f + a.Look * 0.34f + M.Up * 0.16f;
+            a.HandR = a.Head + new Vector3(a.Look.Z, 0, -a.Look.X) * 0.26f + a.Look * 0.34f + M.Up * 0.16f; if (o != Me) return;
             for (int h = 0; h < 2; h++)
             {
                 if (h == 0 ? !Me.LeftArm : !Me.RightArm) continue;
@@ -260,15 +263,15 @@ namespace Zurbax.Core
             Ape prey = null; float bd = 1e9f;
             for (int i = 0; i < Apes.Count; i++)
             {
-                Ape v = Apes[i];
-                if (v == b || !v.Alive || v.Finished || v.Out) continue;
-                float d = (v.Head - b.Head).Length();
-                if (d < bd) { bd = d; prey = v; }
+                Ape o = Apes[i];
+                if (o == b || !o.Alive || o.Finished || o.Out) continue;
+                float d = (o.Head - b.Head).Length();
+                if (d < bd) { bd = d; prey = o; }
             }
             if (prey == null) return;
-            if (b.Prey >= 0 && Apes[b.Prey].HeldBy == -2 - b.Id)
+            Ape v = null; foreach (Ape o in Apes) if (o.HeldBy == -2 - b.Id && o.Alive) v = o;
+            if (v != null)
             {
-                Ape v = Apes[b.Prey];
                 b.Look = M.Norm(M.Flat(v.Head - b.Head), b.Look);
                 b.HandL = v.HeldLeft ? v.HandL : v.Chest; b.HandR = v.HeldLeft ? v.Chest : v.HandR;
                 return;
@@ -284,7 +287,8 @@ namespace Zurbax.Core
                 b.HoldTime += dt;
                 if (d.Length() < 0.95f)
                 {
-                    if (prey.Parry > 0) { Parried(prey); b.Stun = 2.2f; b.Cool = 3f; }
+                    if (prey.Far) { if (prey.Safe <= 0) { Grabbed(prey, -2 - b.Id, prey.LeftArm, prey.Head); b.Cool = 0.7f; } }
+                    else if (prey.Parry > 0) { Parried(prey); b.Stun = 2.2f; b.Cool = 3f; }
                     else if (prey.Safe <= 0) { Grabbed(prey, -2 - b.Id, prey.LeftArm, b.Head + b.Look * 0.55f); b.Prey = prey.Id; }
                 }
                 if (b.HoldTime > 2.2f) { b.HoldTime = 0; b.Cool = 1.6f; }

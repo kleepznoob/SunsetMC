@@ -12,11 +12,13 @@ namespace Zurbax.Core
         public bool Private;
         public Mode Mode;
         public int Players, Max, Ping;
+        /// <summary>The real room behind it, or 0 when it is made up.</summary>
+        public ulong Room;
     }
 
     /// <summary>
-    /// The public server list. There is no network yet: this makes up a believable list and fills the room with
-    /// bots when you join. A real one only has to return the same kind of rows.
+    /// The server list for a game that cannot reach anybody, like the one on a headset: this makes up a believable list
+    /// and fills the room with bots when you join. Real rooms come from an IWire and look just the same.
     /// </summary>
     public static class Servers
     {

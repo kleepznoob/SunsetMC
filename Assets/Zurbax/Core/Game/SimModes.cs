@@ -102,6 +102,7 @@ namespace Zurbax.Core
                 return;
             }
             Collapse(dt, FrontDelay[Lap - 1], FrontSpeed[Lap - 1]);
+            if (!Keeper) return;
             int running = 0, done = 0;
             for (int i = 0; i < Apes.Count; i++) { if (Apes[i].Out) continue; if (Apes[i].Finished) done++; else running++; }
             int cuts = Math.Min(CutsPerLap[Lap - 1], Math.Max(0, done + running - 1));
@@ -109,17 +110,28 @@ namespace Zurbax.Core
             if (last ? done == 0 && running > 0 && FrontAt < Map.Length : running > cuts && FrontAt < Map.Length) return;
 
             // Slowest apes get cut.
+            int left = done;
             for (int i = 0; i < Apes.Count; i++)
             {
                 Ape a = Apes[i];
                 if (a.Out || a.Finished) continue;
-                a.Place = done + running--;
-                Say(EvKind.Cut, a.Head, a.Id);
-                if (a.Alive) Die(a, Cause.Cut, M.Up * 3f); else a.Out = true;
+                int place = done + running--; Send(NoteKind.Cut, a, place); CutOff(a, place);
             }
-            if (Me.Out) { Over = true; OverCause = Me.LastHurt; return; }
-            if (last || Alive <= 1) { Won = Me.Finished; Over = true; return; }
-            Lap++; Intermission = 3.2f;
+            last |= left <= 1; Send(NoteKind.Lap, null, last ? 1 : 0); LapOver(last);
+        }
+
+        private void CutOff(Ape a, int place)
+        {
+            if (a.Out || a.Finished) return;
+            a.Place = place; Say(EvKind.Cut, a.Head, a.Id);
+            if (a.Alive) Die(a, Cause.Cut, M.Up * 3f); else a.Out = true;
+        }
+
+        private void LapOver(bool end)
+        {
+            if (Me.Out) { Over = true; OverCause = Me.LastHurt; }
+            else if (end) { Won = Me.Finished; Over = true; }
+            if (!end) { Lap++; Intermission = 3.2f; }
         }
 
         private void StartLap()
@@ -131,8 +143,9 @@ namespace Zurbax.Core
             {
                 Ape a = Apes[i];
                 if (a.Out) continue;
+                if (a.Far) { a.Finished = false; if (Missing(a)) a.Out = true; continue; }
                 a.Finished = false; a.Alive = true; a.LeftArm = a.RightArm = true; a.Hp = Mods.Hp; a.Stamina = Mods.Stamina; a.Chunk = 0; a.Distance = 0; a.Bleed = 0; a.Falling = false;
-                if (a.Motor != null) Place(a, Map.Spawn, Map.SpawnYaw);
+                if (a.Motor != null) Place(a, Gate(a), Map.SpawnYaw);
                 else { a.Stop = 0; a.HopT = 1; a.Wait = Rng.Range(0, 0.6f); a.HopFrom = Route.At(0, Time); a.Head = a.HopFrom + M.Up * 0.8f; }
                 a.Safe = 2f;
             }
@@ -150,6 +163,8 @@ namespace Zurbax.Core
             // The beast coming back from a fall is not out.
             for (int i = 0; i < Apes.Count; i++) if (Apes[i].IsBeast && Apes[i].Out) Apes[i].Out = false;
             bool mine = !Me.IsBeast && (Me.Finished || Me.Out);
+            // The beast walked out. That counts as getting away from it.
+            foreach (Ape a in Apes) if (a.IsBeast && Missing(a) && !mine) { Won = Me.Alive; Over = true; return; }
             if (left > 0 && Timer > 0 && !mine) return;
             if (Me.IsBeast) Won = dead > safe + left;
             else Won = Me.Finished;
