@@ -116,7 +116,7 @@ namespace Zurbax.View
         private SteamVoice _voice;
 
         /// <summary>On a PC the servers are real. A headset on its own cannot reach Steam and keeps its bots.</summary>
-        private void Plug() { _steam = new SteamWire(); if (_steam.Note != "") Debug.Log("ZURBAX: " + _steam.Note + " " + _steam.Why); _voice = new SteamVoice(_steam, _game); _game.Connect(_steam); }
+        private void Plug() { _steam = new SteamWire(); if (_steam.Note != "") Debug.Log("ZURBAX: " + _steam.Note + " " + _steam.Why); _voice = new SteamVoice(_steam, _game); _game.Connect(_steam, true); }
         private void Talk(float dt) => _voice?.Tick(dt);
         private void Unplug() { _voice?.Free(); _steam?.Dispose(); _voice = null; _steam = null; }
 #else

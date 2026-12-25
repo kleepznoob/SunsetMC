@@ -76,6 +76,27 @@ public class NetTests
         Assert.False(wrong, "heard twice or in the wrong order"); Assert.True(got > sent * 0.97, got + " of " + sent); Assert.False(line.Talking); Assert.All(line.Ring, x => Assert.Equal(0f, x));
     }
 
+    static void Go(FakeNet net, float s, params Game[] all) { for (int i = 0; i < s * 72; i++) { net.Time += Dt; foreach (Game g in all) g.Step(Idle, Dt); } }
+
+    [Fact]
+    public void Starting_the_game_puts_you_in_a_public_room_with_the_others()
+    {
+        var net = new FakeNet(); Game New(string n) { var g = new Game(new Profile { Name = n }, 5, (uint)n[0]); g.Connect(net.Add(n), true); return g; }
+        // Two at the very same moment, a third one later. Nobody presses anything.
+        Game a = New("ann"), b = New("bob"); Go(net, 15, a, b); Assert.True(a.Online && b.Online); Assert.Equal(a.Net.Room, b.Net.Room); Assert.Single(net.Rooms); Assert.False(a.Server.Private);
+        Game c = New("cas"); Go(net, 4, a, b, c); Assert.Equal(a.Net.Room, c.Net.Room); Assert.All(new[] { a, b, c }, g => { Assert.Equal(2, g.Peers.Count); Assert.Equal(6, g.Sim.Apes.Count(x => !x.IsDummy && !x.Out)); });
+        // Who leaves stays out, and a room somebody opened on purpose is not left for another one.
+        c.Press("open"); Go(net, 20, a, b, c); Assert.False(c.Online); c.Press("open"); Go(net, 20, a, b, c); Assert.True(c.Online); Assert.NotEqual(a.Net.Room, c.Net.Room); Assert.Empty(c.Peers);
+    }
+
+    [Fact]
+    public void A_room_that_is_gone_when_you_get_there_is_no_dead_end()
+    {
+        var net = new FakeNet(); var a = new Game(new Profile { Name = "ann" }, 5, 1); a.Connect(net.Add("ann")); a.Press("open"); Go(net, 1, a);
+        var b = new Game(new Profile { Name = "bob" }, 5, 2); b.Connect(net.Add("bob"), true); for (int i = 0; i < 72 && !b.Net.Busy; i++) Go(net, Dt, a, b);
+        a.Press("open"); Go(net, 3, a, b); Assert.False(a.Online); Assert.True(b.Online); Assert.NotEqual(0ul, b.Net.Room);
+    }
+
     [Fact]
     public void A_code_gets_a_friend_into_a_private_room()
     {

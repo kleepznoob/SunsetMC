@@ -56,7 +56,7 @@ Rooms, codes and voice go through Steam. That needs a PC with Steam running: a P
 1. In Unity: **ZURBAX > Add Steam (pick the SDK zip)** and choose the `steamworks_sdk_...zip` from partner.steamgames.com. It takes one file out of it. That file is Valve's and stays out of git, so everybody who builds the game does this once.
 2. Start Steam and sign in.
 3. **ZURBAX > Build for Windows**, or press Play in the editor.
-4. In the lobby press NEW ROOM, or type a code on the computer. The others pick the room from the list or type the same code.
+4. The game goes into a public room by itself: the fullest one that has a place, or a new one when there is none. To play with a friend, type the same code on both computers in the lobby. LEAVE ROOM takes you back to the bots, NEW ROOM opens a room of your own.
 
 To test it you need two PCs with two Steam accounts: Steam allows one account per PC at a time.
 

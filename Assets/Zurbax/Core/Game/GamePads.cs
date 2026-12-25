@@ -259,7 +259,7 @@ namespace Zurbax.Core
             else if ((n = Num(id, "top")) >= 0) PickTop(n);
             else if (id == "star") ok = TurnIn();
             else if (id == "more") { _serverPage = (_serverPage + 1) % (Real ? Math.Max(1, (Net.Rooms.Count + 4) / 5) : Servers.Pages); _browse = 0; }
-            else if (id == "open") { ok = Real && !Boxed && !Net.Busy; if (ok) { if (Online) { LeaveRoom("BACK IN THE PRACTICE ROOM"); return; } OpenRoom(); } }
+            else if (id == "open") { ok = Real && !Boxed && !Net.Busy; if (ok) { if (Online) { LeaveRoom("BACK IN THE PRACTICE ROOM"); return; } _easy = false; OpenRoom(); } }
             else if ((n = Num(id, "quest")) >= 0) { int pay = Quests.Claim(Me, n); ok = pay > 0; if (ok) { Say("+" + pay + " SCRAP", 2f); Tell(EvKind.Buy, p.Pos, 0); } }
             else if ((n = Num(id, "hat")) >= 0) ok = Wear(n);
             else if ((n = Num(id, "outfit")) >= 0) ok = Dress(n);
@@ -344,7 +344,7 @@ namespace Zurbax.Core
         public void JoinServer(ServerInfo s)
         {
             if (Boxed) { Say("PENALTY BOX UNTIL TOMORROW", 3f); Tell(EvKind.Deny, Sim.Me.Head, 0); return; }
-            if (Real) { if (!Net.Busy) { Say("JOINING " + s.Name, 6f); Net.Enter(s.Room); } return; }
+            if (Real) { if (!Net.Busy) { _easy = false; Say("JOINING " + s.Name, 6f); Net.Enter(s.Room); } return; }
             Server = s; Mode = s.Mode;
             GoLobby(); Say(s.Private ? "PRIVATE ROOM.  TELL YOUR FRIENDS THE CODE: " + s.Code : "JOINED " + s.Name, 4f);
         }

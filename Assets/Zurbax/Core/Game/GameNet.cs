@@ -51,10 +51,14 @@ namespace Zurbax.Core
         private int _lastN, _seq;
         private float _here, _beat, _slow, _hello, _browse, _crowd;
         private Card _shown;
-        private bool _looking, _asked;
+        private bool _looking, _asked, _join, _easy;
+        private int _tries;
 
-        /// <summary>Hands the game something that can reach other people. Without one it stays a game against bots.</summary>
-        public void Connect(IWire wire) { Net = wire; Server = Alone; if (wire.Ready) wire.Browse(); GoLobby(); }
+        /// <summary>
+        /// Hands the game something that can reach other people. Without one it stays a game against bots. With "join" it
+        /// goes into a public room by itself as soon as it can.
+        /// </summary>
+        public void Connect(IWire wire, bool join = false) { Net = wire; _join = join; Server = Alone; if (wire.Ready) wire.Browse(); GoLobby(); }
 
         private static ServerInfo Alone => new ServerInfo { Name = "PRACTICE ROOM", Mode = Mode.DiveRun, Players = LobbyCrowd, Max = Servers.Max };
         private uint Where => _turn == null ? 0 : _turn.Key;
@@ -75,19 +79,29 @@ namespace Zurbax.Core
         }
 
         /// <summary>The fullest room that still has a place, or one of your own when there is none.</summary>
-        private void AnyRoom() { if (Net.Busy) return; Say("LOOKING FOR A ROOM...", 6f); _looking = true; Net.Browse(); }
+        private void AnyRoom() { if (Net.Busy) return; _easy = true; Say("LOOKING FOR A ROOM...", 6f); _looking = true; Net.Browse(); }
 
         private void PickAny()
         {
             _looking = false; ServerInfo best = default;
             foreach (ServerInfo s in Net.Rooms) if (s.Room != _room && s.Players < s.Max && (best.Room == 0 || best.Playing && !s.Playing || s.Playing == best.Playing && (s.Players > best.Players || s.Players == best.Players && s.Ping < best.Ping))) best = s;
-            if (best.Room != 0) { Say("JOINING " + best.Name, 6f); Net.Enter(best.Room); } else if (_room == 0) OpenRoom(); else Say("NO OTHER ROOM IS OPEN RIGHT NOW", 3f);
+            if (best.Room != 0) { Say("JOINING " + best.Name, 6f); Net.Enter(best.Room); } else if (_room == 0) { OpenRoom(); _browse = 3f; } else Say("NO OTHER ROOM IS OPEN RIGHT NOW", 3f);
+        }
+
+        /// <summary>
+        /// Two people who start at the same moment both find nothing and both open a room. Whoever has the newer one goes
+        /// to the other. Not when you opened yours on purpose, and not while something is starting.
+        /// </summary>
+        private void MeetUp()
+        {
+            if (!_easy || _members.Count > 0 || Server.Private || Phase != Phase.Lobby || _hatchOpen >= 0 || VoteClock >= 0 || Net.Busy) return;
+            foreach (ServerInfo s in Net.Rooms) if (s.Room != _room && !s.Playing && s.Players > 0 && s.Players < s.Max && (s.Players > 1 || s.Room < _room)) { Net.Enter(s.Room); return; }
         }
 
         /// <summary>Out of the room, back to the bots.</summary>
         private void LeaveRoom(string why)
         {
-            Net.Leave(); Forget(); Server = Alone; GoLobby(); if (why != "") Say(why, 5f);
+            _easy = _join = false; Net.Leave(); Forget(); Server = Alone; GoLobby(); if (why != "") Say(why, 5f);
         }
 
         private void Forget() { _room = _keeper = 0; Peers.Clear(); _heard.Clear(); _marks.Clear(); _turn = _next = _was = null; _lastN = 0; _looking = false; }
@@ -96,7 +110,7 @@ namespace Zurbax.Core
         private void Arrive()
         {
             Forget(); _room = Net.Room; Server = Net.Here; Mode = Server.Mode == Mode.Daily ? Mode.DiveRun : Server.Mode; Can.Clear(); _helped = false; _shown = default;
-            GoLobby(); Say((Server.Private ? "PRIVATE ROOM.  TELL YOUR FRIENDS THE CODE: " + Server.Code : "JOINED " + Server.Name + "    CODE " + Server.Code) + (Me.Voice && Me.Mic ? "\nVOICE CHAT IS ON" : ""), 5f);
+            GoLobby(); _tries = 0; Say((Server.Private ? "PRIVATE ROOM.  TELL YOUR FRIENDS THE CODE: " + Server.Code : "JOINED " + Server.Name + "    CODE " + Server.Code) + (Me.Voice && Me.Mic ? "\nVOICE CHAT IS ON" : ""), 5f);
         }
 
         // ---------------------------------------------------------------- going places together
@@ -173,10 +187,12 @@ namespace Zurbax.Core
             if (Net.Room != _room)
             {
                 if (Net.Room != 0) { Arrive(); return false; }
-                Forget(); Server = Alone; GoLobby(); if (!Net.Busy) Say(Net.Note != "" ? Net.Note : "THE ROOM IS GONE", 5f); return false;
+                Forget(); Server = Alone; GoLobby(); if (!Net.Busy) _join = _easy; if (!Net.Busy) Say(Net.Note != "" ? Net.Note : "THE ROOM IS GONE", 5f); return false;
             }
+            if (_join && Phase == Phase.Lobby && Net.Ready && !Net.Busy && !Boxed) { _join = false; _tries = 0; AnyRoom(); }
             if (_looking && !Net.Busy && !Net.Browsing) PickAny();
-            if (_asked && !Net.Busy && Net.Note != "") Say(Net.Note, 4f); _asked = Net.Busy;
+            // The room it picked can be full or gone by the time it gets there. Then it takes another one.
+            if (_asked && !Net.Busy && Net.Note != "") if (_easy && _room == 0 && _tries++ < 3) AnyRoom(); else Say(Net.Note, 4f); _asked = Net.Busy;
             if (Phase == Phase.Lobby && Net.Ready && (_browse -= dt) <= 0) { _browse = 8f; if (!Net.Busy) Net.Browse(); }
             if (!Online) { while (Net.Take(out _, out _, out _)) { } return true; }
 
@@ -187,6 +203,7 @@ namespace Zurbax.Core
 
             while (Net.Take(out ulong from, out byte[] data, out int count)) Read(from, data, count);
             if (Follow()) return false;
+            MeetUp();
 
             _keeper = FindKeeper(); Sim.Lead(_keeper == Net.Me);
             Sim.Waiting = false; if (Phase == Phase.Stage && Sim.Countdown > 0 && _here < Patience) foreach (ulong w in _turn.Who) { Peer p = Of(w); if (p != null && !p.Caught && (Sim.ByNet(w) == null || !Sim.ByNet(w).Shown)) Sim.Waiting = true; }

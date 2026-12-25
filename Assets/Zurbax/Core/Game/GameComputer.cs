@@ -101,7 +101,7 @@ namespace Zurbax.Core
         private bool JoinCode()
         {
             if (_code.Length < Servers.CodeMin || Boxed) return false;
-            if (Real) { if (Net.Busy) return false; if (Online && _code == Server.Code) { Say("YOU ARE ALREADY THERE", 2f); return false; } Say("LOOKING FOR " + _code + "...", 6f); Net.Find(_code, Mode == Mode.Daily ? Mode.DiveRun : Mode); _code = ""; return true; }
+            if (Real) { if (Net.Busy) return false; if (Online && _code == Server.Code) { Say("YOU ARE ALREADY THERE", 2f); return false; } _easy = false; Say("LOOKING FOR " + _code + "...", 6f); Net.Find(_code, Mode == Mode.Daily ? Mode.DiveRun : Mode); _code = ""; return true; }
             ServerInfo s = Servers.Find(_code, Mode, _time);
             if (s.Name == Server.Name) { Say("YOU ARE ALREADY THERE", 2f); return false; }
             if (s.Players >= s.Max) { Say(s.Name + " IS FULL", 2f); return false; }

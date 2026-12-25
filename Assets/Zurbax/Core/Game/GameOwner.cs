@@ -41,7 +41,7 @@ namespace Zurbax.Core
 
         private void ShowOwner(bool on)
         {
-            if (on && Online) { Say("NOT WITH OTHERS IN THE ROOM", 2.5f); return; }
+            if (on && Online) { Say("LEAVE THE ROOM FIRST", 2.5f); return; }
             OwnerOpen = on; if (on && Find("own") == null) OwnerPads();
             if (on) HangOwner(); RefreshOwner();
         }
