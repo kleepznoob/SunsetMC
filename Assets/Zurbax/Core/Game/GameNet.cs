@@ -51,7 +51,7 @@ namespace Zurbax.Core
         private int _lastN, _seq;
         private float _here, _beat, _slow, _hello, _browse, _crowd;
         private Card _shown;
-        private bool _looking;
+        private bool _looking, _asked;
 
         /// <summary>Hands the game something that can reach other people. Without one it stays a game against bots.</summary>
         public void Connect(IWire wire) { Net = wire; Server = Alone; if (wire.Ready) wire.Browse(); GoLobby(); }
@@ -80,7 +80,7 @@ namespace Zurbax.Core
         private void PickAny()
         {
             _looking = false; ServerInfo best = default;
-            foreach (ServerInfo s in Net.Rooms) if (s.Room != _room && s.Players < s.Max && (best.Room == 0 || s.Players > best.Players || s.Players == best.Players && s.Ping < best.Ping)) best = s;
+            foreach (ServerInfo s in Net.Rooms) if (s.Room != _room && s.Players < s.Max && (best.Room == 0 || best.Playing && !s.Playing || s.Playing == best.Playing && (s.Players > best.Players || s.Players == best.Players && s.Ping < best.Ping))) best = s;
             if (best.Room != 0) { Say("JOINING " + best.Name, 6f); Net.Enter(best.Room); } else if (_room == 0) OpenRoom(); else Say("NO OTHER ROOM IS OPEN RIGHT NOW", 3f);
         }
 
@@ -96,7 +96,7 @@ namespace Zurbax.Core
         private void Arrive()
         {
             Forget(); _room = Net.Room; Server = Net.Here; Mode = Server.Mode == Mode.Daily ? Mode.DiveRun : Server.Mode; Can.Clear(); _helped = false; _shown = default;
-            GoLobby(); Say(Server.Private ? "PRIVATE ROOM.  TELL YOUR FRIENDS THE CODE: " + Server.Code : "JOINED " + Server.Name + "    CODE " + Server.Code, 5f);
+            GoLobby(); Say((Server.Private ? "PRIVATE ROOM.  TELL YOUR FRIENDS THE CODE: " + Server.Code : "JOINED " + Server.Name + "    CODE " + Server.Code) + (Me.Voice && Me.Mic ? "\nVOICE CHAT IS ON" : ""), 5f);
         }
 
         // ---------------------------------------------------------------- going places together
@@ -173,9 +173,10 @@ namespace Zurbax.Core
             if (Net.Room != _room)
             {
                 if (Net.Room != 0) { Arrive(); return false; }
-                Forget(); Server = Alone; GoLobby(); Say(Net.Note != "" ? Net.Note : "THE ROOM IS GONE", 5f); return false;
+                Forget(); Server = Alone; GoLobby(); if (!Net.Busy) Say(Net.Note != "" ? Net.Note : "THE ROOM IS GONE", 5f); return false;
             }
-            if (_looking && !Net.Busy) PickAny();
+            if (_looking && !Net.Busy && !Net.Browsing) PickAny();
+            if (_asked && !Net.Busy && Net.Note != "") Say(Net.Note, 4f); _asked = Net.Busy;
             if (Phase == Phase.Lobby && Net.Ready && (_browse -= dt) <= 0) { _browse = 8f; if (!Net.Busy) Net.Browse(); }
             if (!Online) { while (Net.Take(out _, out _, out _)) { } return true; }
 

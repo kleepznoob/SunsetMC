@@ -9,7 +9,7 @@ public class BootTests
     static Evidence Clean() => new Evidence
     {
         BuildTags = "release-keys", Mounts = "/dev/block/dm-5 / ext4 ro 0 0\ntmpfs /dev tmpfs rw 0 0", GameFolder = "/game", ModFolder = "/sdcard/ModData/com.zurbax.game", Exists = p => p == "/system/bin/sh" || p == "/game",
-        Mapped = new[] { "/system/lib64/libc.so", "/data/app/~~x==/com.zurbax.game-1/lib/arm64/libunity.so", "/data/app/~~x==/com.zurbax.game-1/lib/arm64/libil2cpp.so", "/system/lib64/libsurfaceflinger.so", "C:\\Windows\\System32\\winhttp.dll", "[anon:libc_malloc]", "" },
+        Mapped = new[] { "/system/lib64/libc.so", "/data/app/~~x==/com.zurbax.game-1/lib/arm64/libunity.so", "/data/app/~~x==/com.zurbax.game-1/lib/arm64/libil2cpp.so", "/system/lib64/libsurfaceflinger.so", "C:\\Windows\\System32\\winhttp.dll", "C:\\Steam\\GameOverlayRenderer64.dll", "C:\\Steam\\steamclient64.dll", "C:\\game\\ZURBAX_Data\\Plugins\\x86_64\\steam_api64.dll", "[anon:libc_malloc]", "" },
         Assemblies = new[] { "mscorlib", "UnityEngine.CoreModule", "Zurbax.Core", "Zurbax.View", "Unity.InputSystem" }
     };
 

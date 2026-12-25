@@ -134,6 +134,23 @@ static void Play(string what)
                 Demo(0, Mode.DiveRun, 3, false); Now.Owner = new OwnerLock(); Now.Owner.Unlock(); Tap('m'); Run(0.3f); Now.Press("ownp3"); Run(0.3f); Shot("own_foes"); Now.Press("own6"); Now.Press("own11"); Now.Press("ownx"); Run(1.0f); Shot("own_spawned"); Now.ToggleOwner(); Now.Press("ownp0"); Now.Press("own0"); Now.Press("own2"); Now.Press("ownp2"); Run(0.3f); Shot("own_world"); Now.Press("own4"); Run(1); Console.WriteLine($"      helped {Now.Helped}, over {Now.Sim.Over}");
             }
             break;
+        case "online":
+            // Three real games in one room, over a connection that only exists in memory: the boards, then a monster that is somebody else.
+            Boot(null); Run(0.5f);
+            {
+                var net = new FakeNet { Loss = 0 }; var idle = new PlayerInput { Pose = new ApeInput { Left = new System.Numerics.Vector3(-0.28f, -0.26f, 0.22f), Right = new System.Numerics.Vector3(0.28f, -0.1f, 0.3f), Look = M.Forward }, Aim = M.Forward };
+                var them = new[] { "KIKI", "MOSS", "OTTO" }.Select((n, i) => { var me = new Profile { Name = n, Fur = 3 + i * 4, Hat = 2 + i, Outfit = 1 + i }; me.AddScrap(Profile.TotalFor(40)); me.BuyXp(Profile.TotalFor(40)); me.Monster = (int)(i == 0 ? Foe.Corrupt : Foe.Cubey); return new Game(me, 5, (uint)(i + 4)); }).ToArray();
+                bool Step() { net.Time += Dt; foreach (Game g in them) { g.Sim.Me.Talk = g == them[0] ? 0.8f : 0; g.Step(idle, Dt); } return false; }
+                void Board(string n, string id, float back) { Pad p = Now.Find(id); Shot("online_" + n, U(p.Pos) + U(p.Normal) * back, U(p.Pos), 66, "Messages,Wrist,Bars"); }
+                Now.Connect(net.Add("SAM")); foreach (Game g in them) g.Connect(net.Add("x")); them[2].Press("open"); Run(9, Step); Board("servers", "server2", 2.3f);
+                Now.Press("open"); Run(1, Step); for (int i = 0; i < 2; i++) { them[i].Net.Enter(Now.Net.Room); Run(1, Step); } Run(9, Step); Board("servers_in", "server2", 2.3f); Click();
+                for (int i = 0; i < 2; i++) them[i].Sim.Place(them[i].Sim.Me, new System.Numerics.Vector3(i * 1.4f - 0.7f, 0, 1f), 180); Now.Sim.Place(Now.Sim.Me, new System.Numerics.Vector3(0, 0, -1.4f), 0); Turn(0, -4); Run(1f, Step); Shot("online_lobby");
+                Pad pc = Now.Find("pc"); foreach (int t in new[] { 4, 3, 0 }) { Now.Press("tab" + t); Run(0.4f, Step); Shot("online_pc" + t, U(pc.Pos) + new Vector3(0.2f, 0.05f, 1.75f), U(pc.Pos) + new Vector3(0.2f, 0, 0), 74, "Messages,Wrist,Bars"); }
+                for (int k = 0; k < 8 && !(Now.Phase == Phase.Stage && Now.Sim.Boss.Net == them[0].Net.Me); k++) { if (Now.Phase == Phase.Stage) { Now.GoLobby(); foreach (Game g in them) g.GoLobby(); Run(2, Step); } Now.Press("mode4"); Now.Press("vote1"); for (int w = 0; w < 40 && Now.Phase != Phase.Stage; w++) Run(1, Step); }
+                Console.WriteLine($"      the monster is {Now.Sim.Boss.Name}, apes {Now.Sim.Apes.Count}"); Run(14, Step); Sim his = them[0].Sim; System.Numerics.Vector3 at = Now.Sim.Me.Head; Now.Sim.Me.Safe = 9;
+                System.Numerics.Vector3 way = M.Norm(M.Flat(Now.Sim.Map.At(6, out _) - at), M.Forward); his.Place(his.Me, at + way * 2.4f + M.Down * 0.7f, M.YawOf(-way)); Run(0.5f, Step); Look(U(at + way * 2f)); Run(0.4f, Step); Shot("online_monster");
+            }
+            break;
         case "icons":
             // The pictures on the wardrobe boards. node Tools/Preview/shot.js <folder> 512 512, then python3 Tools/Art/pixel.py <out> 96 96 20 <pictures>.
             Boot(null); Run(0.2f);

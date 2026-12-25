@@ -46,6 +46,13 @@ namespace Zurbax.View
             for (int i = 0; i < sim.Shots.Count; i++) _art.Shot(sim.Shots[i], i);
             if (Mirror.HasValue && sim.Me.Monster >= 0) _art.Self((Foe)sim.Me.Monster, Art.N(Mirror.Value + Vector3.down * 0.15f));
             if (sim.Reached > 0) Reach(Art.V(sim.Me.RightArm ? sim.Me.HandR : sim.Me.HandL), Art.V(sim.Apes[sim.Reached].Chest), t, fx);
+            // Somebody else who is the monster looks the way you do in the mirror.
+            foreach (Ape a in sim.Apes)
+            {
+                if (a.Far && a.Monster >= 0 && a.Alive && !a.Out && a.Shown && !a.Under) _art.Self((Foe)a.Monster, a.Head + M.Down * 0.15f, 78 + a.Id);
+                int held = a.Grasp >= 0 ? a.Grasp : -2 - a.HeldBy; Ape by = held > 0 ? sim.Apes[held] : null;
+                if (by != null && by.Monster == (int)Foe.Corrupt && (by.Head - a.Head).Length() > 1.4f) Reach(Art.V(by.RightArm ? by.HandR : by.HandL), Art.V(a.Chest), t, fx);
+            }
             // Filling a mesh forgets its box, and without one it is only drawn when you look at the middle of the map.
             Art.Fill(_ink, _art.Ink, false, false); _ink.bounds = Everywhere; Art.Fill(_fire, _art.Fire, false, false); _fire.bounds = Everywhere;
         }

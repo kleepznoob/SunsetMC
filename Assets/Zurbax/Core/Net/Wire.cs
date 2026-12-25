@@ -14,6 +14,8 @@ namespace Zurbax.Core
         string Note { get; }
         /// <summary>Waiting for an answer about a room.</summary>
         bool Busy { get; }
+        /// <summary>Waiting for a new list of rooms.</summary>
+        bool Browsing { get; }
         ulong Me { get; }
         /// <summary>What the player is called outside the game.</summary>
         string Nick { get; }

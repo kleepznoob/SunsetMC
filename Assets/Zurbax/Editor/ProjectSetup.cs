@@ -159,7 +159,7 @@ namespace Zurbax.EditorTools
         }
 
         [MenuItem("ZURBAX/Build for Windows", priority = 21)]
-        public static void BuildWindows() { if (Run()) Build(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64, "Builds/Windows/ZURBAX.exe"); }
+        public static void BuildWindows() { if (SteamFile.Fine() && Run()) Build(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64, "Builds/Windows/ZURBAX.exe"); }
 
         private static void Build(BuildTargetGroup group, BuildTarget target, string to)
         {

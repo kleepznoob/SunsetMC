@@ -80,6 +80,7 @@ namespace Zurbax.View
                 if (g.Mode == Mode.DiveRun) line = "STAGE " + g.Round + "   SPARES " + s.Spares;
                 else if (g.Mode == Mode.Hunt) line = me.IsBeast ? "CATCH THEM" : "REACH THE HATCH";
                 else if (g.Mode == Mode.Daily) line = "DAILY DIVE";
+                else if (g.Mode == Mode.Monster && !me.IsBeast) { int done = 0; foreach (Machine m in s.Machines) if (m.Fixed) done++; line = "FIXED " + done + " OF " + s.Machines.Count + "     " + s.Alive + " LEFT"; }
                 else if (g.Mode == Mode.Monster) line = s.Alive + " LEFT     " + Looks.PowerNames[Mathf.Max(0, me.Monster)] + (s.PowerIn > 0 ? " IN " + Mathf.CeilToInt(s.PowerIn) : " READY");
             }
             else if (g.VoteClock > 0 && !Reading(g, eye)) { clock = Mathf.CeilToInt(g.VoteClock).ToString(); line = g.Phase == Phase.Shop ? "SHOP CLOSES" : "VOTE CLOSES"; }

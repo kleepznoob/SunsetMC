@@ -157,10 +157,10 @@ namespace Zurbax.Core
 
         private readonly Enemy _self = new Enemy();
         /// <summary>The monster you play, as the mirror shows it: no bigger than an ape, because that is who is inside. Of the worm there is only room for the head.</summary>
-        public void Self(Foe kind, Vector3 at)
+        public void Self(Foe kind, Vector3 at, int id = 77)
         {
-            if (kind == Foe.Shreddy) { Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(77), 1, 1, 0); return; }
-            _self.Kind = kind; _self.Pos = kind == Foe.Corrupt ? at + M.Down * 0.35f : at; _self.Size = Sim.SizeOf(kind) * 0.44f; Draw(_self, 77);
+            if (kind == Foe.Shreddy) { Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(id), 1, 1, 0); return; }
+            _self.Kind = kind; _self.Pos = kind == Foe.Corrupt ? at + M.Down * 0.35f : at; _self.Size = Sim.SizeOf(kind) * 0.44f; Draw(_self, id);
         }
 
         /// <summary>What is in the air: a slice of toast, goo, and what you throw when you are the monster.</summary>

@@ -159,7 +159,7 @@ namespace Zurbax.Core
                 if (g.HeldBy < 0 && !g.Pooled && g.Age > 0.3f && g.Vel == Vector3.Zero && Style == 0) { g.Pooled = true; if (g.Age < 9f) Puddle(sim, g.Pos, g.Organ ? _rng.Range(0.05f, 0.1f) : g.Part == Part.ArmL || g.Part == Part.ArmR ? 0.2f : _rng.Range(0.28f, 0.42f)); }
                 float wet = 1 - g.Age / 5f;
                 if (wet <= 0 || !_rng.Chance(dt * (g.Organ ? 7f : 26f) * wet)) continue;
-                Vector3 vel = g.HeldBy >= 0 ? sim.Me.Vel : g.Vel;
+                Vector3 vel = g.HeldBy >= 2 ? sim.Apes[(g.HeldBy - 2) / 2].Vel : g.HeldBy >= 0 ? sim.Me.Vel : g.Vel;
                 Burst(g.Pos, vel * 0.5f + M.Rotate(g.Rot, M.Down) * 0.8f, 0.6f, 1, 0.01f);
             }
         }

@@ -170,8 +170,8 @@ namespace Zurbax.Core
                 Pad p = Find("server" + i); p.Hidden = i >= list.Count; if (p.Hidden) continue; ServerInfo s = list[i];
                 p.On = Real ? s.Room == _room : s.Name == Server.Name; p.Off = s.Players >= s.Max && !p.On;
                 // Count who is really here, not what the made-up list says.
-                if (p.On) { s.Players = 0; foreach (Ape x in Sim.Apes) if (!x.IsDummy && !x.Out) s.Players++; }
-                p.Title = s.Name; p.Body = Servers.ModeNames[(int)s.Mode] + "   " + s.Players + "/" + s.Max + "   " + s.Ping + " MS";
+                if (p.On && Online) s.Players = Peers.Count + 1; else if (p.On) { s.Players = 0; foreach (Ape x in Sim.Apes) if (!x.IsDummy && !x.Out) s.Players++; }
+                p.Title = s.Name; p.Body = Servers.ModeNames[(int)s.Mode] + "   " + s.Players + "/" + s.Max + (s.Playing ? "   PLAYING" : s.Ping > 0 ? "   " + s.Ping + " MS" : "");
                 p.Foot = p.On ? "HERE" : p.Off ? "FULL" : "JOIN";
             }
 

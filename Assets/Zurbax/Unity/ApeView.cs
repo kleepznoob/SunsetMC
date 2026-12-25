@@ -172,7 +172,7 @@ namespace Zurbax.View
         /// <summary>"mine" is your own body: no head in the way of your eyes, and hands that turn with the controllers.</summary>
         public void Tick(Rig rig, Sim sim, Fx fx, float dt, bool blood)
         {
-            Ape a = Ape; bool you = a.Id == 0, mine = you && !_twin, show = a.Alive && !a.Out;
+            Ape a = Ape; bool you = a.Id == 0, mine = you && !_twin, show = a.Alive && !a.Out && a.Shown && !a.Under;
             // The room behind the glass is only so deep. Further back than that there is nothing to stand on.
             if (_twin) { Vector3 e = rig.Eye.position; show &= e.z > Rooms.MirrorZ && e.z < Rooms.MirrorZ + Rooms.MirrorDeep - 0.2f && Mathf.Abs(e.x) < 2.4f && e.y < 2.8f; }
             Show(Root, show); if (_tag != null) _tag.Show(false);
@@ -241,7 +241,7 @@ namespace Zurbax.View
             if (a.Stun > 0) for (int i = 0; i < 3; i++) { float w = Time.time * 5 + i * 2.1f; fx.Sign(at + new Vector3(Mathf.Cos(w) * 0.3f, 0.4f, Mathf.Sin(w) * 0.3f), 0.16f, 3, Color.white); }
             // A diver about to turn your grab against you.
             if (sim.Mode == Mode.Monster && !you && a.Parry > 0) fx.Ring(at + Vector3.down * 0.25f, (rig.Eye.position - at).normalized, 0.75f, new Color(1, 0.86f, 0.2f, 1));
-            if (sim.LastApe && !you) fx.Sign(at + Vector3.up * (1.0f + 0.12f * Mathf.Sin(Time.time * 5)), 0.6f, 15, Color.white, 180);
+            if (sim.LastApe && !you && !a.IsBeast) fx.Sign(at + Vector3.up * (1.0f + 0.12f * Mathf.Sin(Time.time * 5)), 0.6f, 15, Color.white, 180);
             if (a.IsBeast && !mine) fx.Sign(at + Vector3.up * 0.95f, 0.45f, 14, Color.white);
         }
     }

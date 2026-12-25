@@ -315,7 +315,7 @@ namespace Zurbax.Core
 
         public void WriteWorld(Pack p)
         {
-            p.Float((float)(Time % 1e6)); p.Float(Countdown); p.Float(Math.Min(Timer, 1e6f)); p.Float(Clock); p.Byte(Lap); p.Float(_lapClock); p.Near(Intermission, 10); p.Byte(LastApe ? 1 : 0);
+            p.Float((float)(Time % 1e6)); p.Float(Countdown); p.Float(Math.Min(Timer, 1e6f)); p.Byte(Lap); p.Float(_lapClock); p.Near(Intermission, 10); p.Byte(LastApe ? 1 : 0);
             p.Byte(Machines.Count); foreach (Machine m in Machines) p.Part(m.Done, 1);
             p.Byte(Enemies.Count); foreach (Enemy e in Enemies) p.Long(e.Owner);
         }
@@ -323,7 +323,7 @@ namespace Zurbax.Core
         /// <summary>False when it makes no sense.</summary>
         public bool ReadWorld(Pack p)
         {
-            float time = p.Float(), down = p.Float(), timer = p.Float(), clock = p.Float(); int lap = p.Byte(); float laps = p.Float(), rest = p.Near(10); bool last = p.Byte() == 1;
+            float time = p.Float(), down = p.Float(), timer = p.Float(); int lap = p.Byte(); float laps = p.Float(), rest = p.Near(10); bool last = p.Byte() == 1;
             int n = p.Byte(); var done = new float[Math.Min(n, 32)]; for (int i = 0; i < done.Length; i++) done[i] = p.Part(1);
             int foes = p.Byte(); var owners = new ulong[Math.Min(foes, 64)]; for (int i = 0; i < owners.Length; i++) owners[i] = p.Long();
             if (p.Bad || n > 32 || foes > 64) return false;
@@ -332,7 +332,7 @@ namespace Zurbax.Core
             if (!Safe)
             {
                 if (Math.Abs(down - Countdown) > 0.2f && (Countdown > 0 || down > 0.4f)) Countdown = Math.Max(0.01f, down);
-                if (timer < 9e5f && Math.Abs(timer - Timer) > 0.3f) Timer = timer; if (Math.Abs(clock - Clock) > 0.3f) Clock = clock;
+                if (timer < 9e5f && Math.Abs(timer - Timer) > 0.3f) Timer = timer;
                 if (lap == Lap && Math.Abs(laps - _lapClock) > 0.4f) _lapClock = laps; if (rest > 0 && Intermission > 0) Intermission = rest;
             }
             for (int i = 0; i < done.Length && i < Machines.Count; i++)

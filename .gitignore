@@ -19,6 +19,12 @@
 .vscode/
 .DS_Store
 
+# Valve's file. Everybody adds their own with ZURBAX > Add Steam
+/Assets/Steam/
+/Assets/Steam.meta
+steam_api*.dll
+steam_appid.txt
+
 # .NET tests and tools
 /Tests/**/bin/
 /Tests/**/obj/

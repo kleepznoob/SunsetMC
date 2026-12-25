@@ -1,6 +1,6 @@
 # ZURBAX
 
-A VR game for Quest: a parkour race against the clock, played with two gorilla arms, where bodies come apart.
+A VR game for Quest and PC: a parkour race against the clock, played with two gorilla arms, where bodies come apart.
 
 - **Move with your hands.** No stick walking. Push off floors, walls, pipes and trees, and momentum carries on.
 - **Race.** Reach the shop before the timer runs out. When it does, THE WHISTLE comes for you and cannot be stopped.
@@ -14,6 +14,7 @@ A VR game for Quest: a parkour race against the clock, played with two gorilla a
 3. The project sets itself up on first open: pipeline, scene, Quest settings, OpenXR. The Console prints a list of what was done.
 4. Press **Play**. It works without a headset, using a mouse and keyboard.
 5. For the headset: plug in the Quest with developer mode on, then **ZURBAX > Build for Quest (.apk)**. The file lands in `Builds/ZURBAX.apk`; install it with `adb install -r Builds/ZURBAX.apk`.
+6. For a PC headset: **ZURBAX > Build for Windows** (needs *Windows Build Support* on a Mac or Linux). Only this one can have real players, see *Playing with real people*.
 
 If a setup line says FAILED, run **ZURBAX > Set up project again**.
 
@@ -41,12 +42,27 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 - **Every enemy has one trick:** Cubey splits in three, Disc comes back, Shreddy digs under you, Marsh spits goo, Bomby throws bombs, Corrupt takes arms, Toasty shoots toast you can catch and eat, Lootie looks like scrap and steals yours, Magno pulls you in, Ticky puts you back 3 seconds, Bulby blinds you if you look, Boxy only moves when you do not look.
 - **Your ape:** drawn fur in 21 colours and four rare ones, 12 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
 - **Your name** floats over your head in pixel letters. Type it on the computer.
-- **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. The microphone is only used for how loud and how deep the sound is. Nothing is recorded, saved or sent. The switch is on the computer.
+- **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. For that, the microphone is only used for how loud and how deep the sound is. Nothing is recorded or saved. The switch is on the computer.
 - **The lobby** is something to play in: a tree and blocks to climb, monkey bars, a slide, tyres and ropes, a moving platform, trampolines, a hoop with a bin of loose heads and arms to throw at it, a timed gong run, a mirror, and high fives.
 - **Gore:** red, confetti or off, on the computer.
-- **Voices are not sent.** There is no voice chat yet, so for now you see your own mouth in the mirror.
-- **The computer** stands next to the mirror. SERVER: type a code and join it, or go to a random server. A code nobody uses yet makes a private room. COLOR: 21 free colours and the four rare ones. NAME: type yours. SETTINGS: turning, gore, tunnel vision, volume, music, talking mouth. There is a keyboard on the desk to hit.
-- **Public servers are a mock.** The list, player counts and ping are made up and the other apes are bots. `Servers.cs` and the bots in `SimBots.cs` are what real networking would replace.
+- **Voice chat on a PC:** your voice goes through Steam to the players in the same place and comes out of your mouth there, loud up close and gone on the other side of the map. VOICE CHAT switches it off, PLAYERS mutes one person. On a headset nothing is sent.
+- **The computer** stands next to the mirror. SERVER: type a code and join it, or go to a random server. A code nobody uses yet makes a private room. COLOR: 21 free colours and the four rare ones. NAME: type yours. SETTINGS: turning, gore, tunnel vision, volume, music, talking mouth, and voice chat on a PC. PLAYERS (PC only): who is in the room, their ping, and mute. There is a keyboard on the desk to hit.
+- **Public servers:** real people on a PC, through Steam (see below). On a Quest by itself the list, player counts and ping are made up and the other apes are bots, because Steam does not run there.
+
+## Playing with real people (PC VR)
+
+Rooms, codes and voice go through Steam. That needs a PC with Steam running: a PC headset, or a Quest linked to the PC. Up to 8 players share a room, bots fill the empty places, and every mode except DAILY works.
+
+1. In Unity: **ZURBAX > Add Steam (pick the SDK zip)** and choose the `steamworks_sdk_...zip` from partner.steamgames.com. It takes one file out of it. That file is Valve's and stays out of git, so everybody who builds the game does this once.
+2. Start Steam and sign in.
+3. **ZURBAX > Build for Windows**, or press Play in the editor.
+4. In the lobby press NEW ROOM, or type a code on the computer. The others pick the room from the list or type the same code.
+
+To test it you need two PCs with two Steam accounts: Steam allows one account per PC at a time.
+
+It runs on Valve's test number 480, so Steam says you are playing "Spacewar". When the game has its own number, change `App` in `Assets/Zurbax/Unity/Steam/SteamWire.cs`. Everybody in a room needs the same version of the game. When messages change, raise `Protocol` in `GameNet.cs`: old and new versions then no longer see each other's rooms.
+
+How it works: there is no server in the middle. Every machine runs the whole game and decides only what happens to its own player. One of them, the keeper, also runs the bots, the clock and the laps. When the keeper leaves, the next one takes over. Without the Steam file, or with Steam closed, the lobby says so and gives you bots.
 
 ## What there is to grind for
 
@@ -57,7 +73,7 @@ None of it can be bought, and every bit of it shows, so it is worth having and w
 - **Rank:** TWIG, BARK, STONE, IRON, GOLD, DIAMOND, ZURBAX. LAST LAP, HUNT and MONSTER move it up and down, and losing costs more the higher you are. It floats over your head. Being caught cheating costs 100 points and the skulls from that run.
 - **Stars:** level 30 can be handed in for a star, ten at most. Each one is 10% more scrap from games and 10% more luck with furs, for good.
 - **Gold arms:** 100 apes caught as one monster turns that monster gold.
-- **Top 10** in the lobby: rank, best time per map, kills. The other names are made up until there are real servers, and the board says so.
+- **Top 10** in the lobby: rank, best time per map, kills. The other names are made up, and the board says so.
 
 ## Anti-cheat
 
@@ -76,9 +92,9 @@ None of it can be bought, and every bit of it shows, so it is worth having and w
 - WORLD: low gravity, stop the clock, lights out, no enemies, win the stage, back to lobby.
 - ENEMIES: drop any of the twelve in front of you.
 
-A run with powers in it is worth nothing: no scrap, no records, no quests. For now the other apes are bots. When there are real servers, the server has to check who the owner is before it lets anybody be kicked.
+A run with powers in it is worth nothing: no scrap, no records, no quests. It only opens with bots: with real people in the room it stays shut.
 
-**What it cannot do.** All of this runs on the player's own headset, so somebody who takes the game apart can cut it out, and good root hiders can hide. It stops ready-made cheats, not experts. Before going online for real, a server has to decide scores, scrap and ripping. `Referee.cs` has no Unity in it, so the same code can run there. Meta's Platform SDK also offers a server-side check of the headset and the app, which is stronger than anything the game can do alone.
+**What it cannot do.** All of this runs on the player's own headset, so somebody who takes the game apart can cut it out, and good root hiders can hide. It stops ready-made cheats, not experts. With real people, every game also watches the others (`LineJudge.cs`): somebody who flies, blinks or runs a fast clock is thrown out on every machine that sees it. A server of your own that decides scores and scrap would be stronger. `Referee.cs` has no Unity in it, so the same code can run there. Meta's Platform SDK also offers a server-side check of the headset and the app, which is stronger than anything the game can do alone.
 
 ## How the code is laid out
 

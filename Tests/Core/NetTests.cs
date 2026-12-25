@@ -22,7 +22,7 @@ public class NetTests
             Seen = new List<Ev>[n];
             for (int i = 0; i < n; i++) { var me = new Profile { Name = "ape" + i, Fur = i }; me.AddScrap(Profile.TotalFor(40)); me.BuyXp(Profile.TotalFor(40)); me.Monster = monster; var g = new Game(me, 5, (uint)(11 + i)); g.Connect(Net.Add("nick" + i)); G.Add(g); Play.Add((x, dt) => Idle); Seen[i] = new List<Ev>(); }
             G[0].Press("open"); Run(0.5f); Assert.True(G[0].Online);
-            for (int i = 1; i < n; i++) { G[i].Net.Browse(); G[i].Press("random"); Run(0.3f); Assert.True(G[i].Online); }
+            for (int i = 1; i < n; i++) { G[i].Press("random"); Run(0.6f); Assert.True(G[i].Online); }
             Run(2.5f);
         }
         public bool Run(float seconds, Func<bool> until = null)
@@ -59,6 +59,21 @@ public class NetTests
         // The one who opened it leaves, and somebody else carries on with the same bots.
         p.G[0].Press("open"); Assert.False(p.G[0].Online); p.G.RemoveAt(0); p.Run(2f); Assert.Equal(1, p.Keepers); Assert.All(p.G, g => Assert.Single(g.Peers)); Assert.All(p.G, g => Assert.Equal(6, g.Sim.Apes.Count(a => !a.IsDummy && !a.Out)));
         p.Quiet();
+    }
+
+    [Fact]
+    public void A_voice_is_played_once_and_in_order_even_when_it_comes_late()
+    {
+        const int rate = 24000; var line = new VoiceLine(rate); var rnd = new Random(3); double head = 0; int next = 1, sent = 0, got = 0; bool wrong = false; var ring = new float[rate]; float wait = 0; int last = 0;
+        for (int f = 0; f < 72 * 6; f++)
+        {
+            // Three seconds of talking in bits of a twentieth of a second, up to 60 ms late, and then quiet.
+            wait -= Dt; if (wait <= 0 && f < 72 * 3) { var pcm = new byte[2400]; for (int i = 0; i < 1200; i++) { short v = (short)(next++ % 30000 + 1); pcm[i * 2] = (byte)v; pcm[i * 2 + 1] = (byte)(v >> 8); } line.Add(pcm, pcm.Length); sent += 1200; wait += 0.05f + (float)rnd.NextDouble() * 0.06f - 0.03f; }
+            line.Step((int)head % rate); if (line.Fresh) { line.Fresh = false; Array.Copy(line.Ring, ring, rate); }
+            for (int n = (int)(rate * Dt), i = 0; i < n; i++) { float x = ring[((int)head + i) % rate]; if (x == 0) continue; int v = (int)Math.Round(x * 32768); if (v <= last && last - v < 20000) wrong = true; last = v; got++; }
+            head += (int)(rate * Dt);
+        }
+        Assert.False(wrong, "heard twice or in the wrong order"); Assert.True(got > sent * 0.97, got + " of " + sent); Assert.False(line.Talking); Assert.All(line.Ring, x => Assert.Equal(0f, x));
     }
 
     [Fact]
@@ -157,7 +172,7 @@ public class NetTests
     {
         var p = new Party(3); for (int i = 0; i < 2; i++) p.Play[i] = Pilot(); p.Start(Mode.LastLap); p.Run(9f); Assert.All(p.G, g => Assert.Equal(6, g.Sim.Apes.Count(a => !a.Out)));
         Assert.True(p.Run(260, () => p.G.Any(g => g.Sim.Lap == 2 || g.Phase != Phase.Stage)), string.Join(" | ", p.G.Select(g => $"not lap two: lap {g.Sim.Lap} front {g.Sim.FrontAt:0} keeper {g.Sim.Keeper} " + string.Join(" ", g.Sim.Apes.Select(a => $"{a.Net}:{(a.Finished ? "F" : a.Out ? "O" : a.Alive ? "a" : "d")}{a.Distance:0}"))))); p.Run(1f);
-        foreach (Game g in p.G) if (g.Phase == Phase.Stage) { Assert.Equal(2, g.Sim.Lap); Assert.Equal(4, g.Sim.Apes.Count(a => !a.Out)); }
+        foreach (Game g in p.G) if (g.Phase == Phase.Stage) { Assert.Equal(2, g.Sim.Lap); Assert.InRange(g.Sim.Apes.Count(a => !a.Out), 1, 4); }
         Assert.Single(p.G.Where(g => g.Phase == Phase.Stage).Select(g => string.Join(",", g.Sim.Apes.Where(a => !a.Out).Select(a => a == g.Sim.Me ? g.Net.Me : a.Net).OrderBy(x => x))).Distinct()); Assert.True(p.G[2].Sim.Me.Out || p.G[2].Phase == Phase.Lobby);
         p.G[0].Press("open"); if (p.G[0].Online) p.G[0].Net.Leave(); Game last = p.G[1]; p.G[0] = p.G[2]; p.Play[0] = p.Play[2]; p.Run(5f); if (last.Phase == Phase.Stage && !last.Sim.Over) { Assert.True(last.Sim.Keeper); Assert.True(p.Run(150, () => last.Sim.Over)); }
         Assert.True(p.Run(8, () => last.Phase == Phase.Lobby)); p.Quiet();

@@ -14,6 +14,8 @@ namespace Zurbax.Core
         public int Players, Max, Ping;
         /// <summary>The real room behind it, or 0 when it is made up.</summary>
         public ulong Room;
+        /// <summary>They are in the middle of a run.</summary>
+        public bool Playing;
     }
 
     /// <summary>
