@@ -5,17 +5,13 @@ import { Pen, hex, tone, sheet } from './draw.js';
 const W = 1024, H = 2048, rnd = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };
 const wide = f => { for (const o of [-W, 0, W]) f(o) };
 
-/** Fur in tufts that lie over each other like shingles: dark where a tuft comes out from under the last one, light at its tip. Warm in the shade, so yellow stays yellow. */
+/** Flat fur with short strokes in it, all combed one way, in rows that lie over each other. */
 function fur(g, p, top, high) {
-  const w = W / 4, h = high / 4, y0 = top / 4, r = rnd(7), tones = [.5, .66, .8, .9, .97, 1].map(k => `rgb(${Math.min(255, 255 * k * (1 + (1 - k) * .16)) | 0},${255 * k * (1 - (1 - k) * .06) | 0},${255 * k * (1 - (1 - k) * .1) | 0})`);
-  const put = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (y < 0 || y >= h) return; g.fillStyle = tones[c]; g.fillRect((x % w + w) % w * 4, (y0 + y) * 4, 4, 4) };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) put(x, y, 2);
-  const rows = Math.ceil(h / 7) + 2; for (let k = rows; k >= -2; k--) for (let i = 0; i < 30; i++) {
-    const x = (i + (k & 1) * .5 + (r() - .5) * .6) * w / 30, y = k * 7 + r() * 5 - 6, len = 11 + r() * 7, wide = 7 + r() * 5, lean = (r() - .5) * 5, mood = r() < .16 ? -1 : r() < .3 ? 1 : 0;
-    for (let j = 0; j < len; j++) { const t = j / len, half = wide / 2 * (1 - t ** 1.9), mid = x + lean * t * t, a = Math.round(mid - half), b = Math.round(mid + half); for (let u = a; u <= b; u++) put(u, y + j, Math.max(0, Math.min(5, u == b ? 1 : t < .22 ? 2 : u == a ? 5 : (t < .5 ? 3 : 4) + mood))) }
-    put(x + lean, y + len, 0); put(x + lean, y + len + 1, 1);
-    if (r() < .5) { const s = x + (r() - .5) * wide * .5; for (let j = 3; j < len * .7; j++) put(s + lean * (j / len) ** 2, y + j, 2) }
+  g.fillStyle = '#ececec'; g.fillRect(0, top, W, high); const r = rnd(7), tuft = (x, y, c, w, n, l) => wide(o => { if (x + o < -60 || x + o > W + 60) return; for (let i = 0; i < n; i++) p.stamp(c, 1, g => { g.lineWidth = w; g.beginPath(); g.moveTo(x + o + i * 12 + 5, y - l * (.75 + .3 * ((i * 7 + (x | 0)) % 3))); g.lineTo(x + o + i * 12, y); g.stroke() }) });
+  p.j = 0; for (let y = top + 40; y < top + high + 30; y += 44) for (let i = 0; i < 11; i++) {
+    const x = (i + .5 * ((y / 44 | 0) % 2) + r() * .5) * W / 11, k = r(), l = 26 + r() * 18; tuft(x, y + r() * 14, k < .5 ? '#a9a9b0' : k < .8 ? '#c9c9ce' : '#ffffff', 5, 2 + (r() * 2.4 | 0), l);
   }
+  for (let i = 0; i < 26; i++) tuft(r() * W, top + 30 + r() * (high - 40), '#6f6f78', 5, 2, 24 + r() * 12);
 }
 
 const PICS = {

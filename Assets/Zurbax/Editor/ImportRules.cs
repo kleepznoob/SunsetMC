@@ -9,7 +9,7 @@ namespace Zurbax.EditorTools
     {
         private const string Root = "Assets/Zurbax/Resources/";
 
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         private void OnPreprocessTexture()
         {

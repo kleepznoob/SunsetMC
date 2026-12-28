@@ -23,7 +23,7 @@ namespace Zurbax.EditorTools
     [InitializeOnLoad]
     public static class ProjectSetup
     {
-        private const string Settings = "Assets/Zurbax/Settings", Scene = "Assets/Zurbax/Main.unity", Done = "ProjectSettings/ZurbaxSetup.txt", Version = "3";
+        private const string Settings = "Assets/Zurbax/Settings", Scene = "Assets/Zurbax/Main.unity", Done = "ProjectSettings/ZurbaxSetup.txt", Version = "4";
         private const string Loader = "UnityEngine.XR.OpenXR.OpenXRLoader";
         private static int _tries;
 
@@ -50,13 +50,25 @@ namespace Zurbax.EditorTools
             bool ok = true; var log = new List<string>();
             void Do(string what, Action a) { try { a(); log.Add("ok      " + what); } catch (Exception e) { ok = false; log.Add("FAILED  " + what + ": " + e.Message); Debug.LogException(e); } }
             if (!AssetDatabase.IsValidFolder(Settings)) AssetDatabase.CreateFolder("Assets/Zurbax", "Settings");
-            Do("render pipeline", Pipeline); Do("player settings", Player); Do("scene", MainScene);
+            Do("pictures", Pictures); Do("render pipeline", Pipeline); Do("player settings", Player); Do("scene", MainScene);
             Do("OpenXR on Quest", () => Xr(BuildTargetGroup.Android, new[] { "MetaQuestFeature", "OculusTouchControllerProfile" }, new[] { "MetaQuestTouchPlusControllerProfile", "MetaQuestTouchProControllerProfile", "FoveatedRenderingFeature", "XrPerformanceSettingsFeature" }));
             Do("OpenXR on PC", () => Xr(BuildTargetGroup.Standalone, new[] { "OculusTouchControllerProfile" }, new[] { "MetaQuestTouchPlusControllerProfile", "MetaQuestTouchProControllerProfile", "ValveIndexControllerProfile", "HTCViveControllerProfile", "MicrosoftMotionControllerProfile" }));
             AssetDatabase.SaveAssets();
             if (ok) File.WriteAllText(Done, Version + "\n");
             Debug.Log("ZURBAX setup\n" + string.Join("\n", log) + (ok ? "\nPress Play. With no headset: WASD and SPACE push, the mouse looks, T watches a demo." : "\nRun ZURBAX > Set up project again."));
             return ok;
+        }
+
+        /// <summary>A picture that Unity did not import leaves whatever it belongs on plain white. So those are imported again.</summary>
+        private static void Pictures()
+        {
+            const string art = "Assets/Zurbax/Resources/Art"; var lost = new List<string>();
+            foreach (string f in Directory.GetFiles(art, "*.png", SearchOption.AllDirectories))
+            {
+                string p = f.Replace('\\', '/'); if (AssetDatabase.LoadAssetAtPath<Texture2D>(p) != null) continue;
+                AssetDatabase.ImportAsset(p, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport); if (AssetDatabase.LoadAssetAtPath<Texture2D>(p) == null) lost.Add(p);
+            }
+            if (lost.Count > 0) throw new Exception("Unity cannot read " + string.Join(", ", lost));
         }
 
         // ---------------------------------------------------------------- drawing

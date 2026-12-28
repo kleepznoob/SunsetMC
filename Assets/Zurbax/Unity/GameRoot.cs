@@ -58,14 +58,15 @@ namespace Zurbax.View
         {
             yield return "LOOKING FOR ROOT AND MODS";
             _boot.Found = Integrity.Look(); if (_boot.Found.Kind != Tamper.None) yield break;
-            _fx = new Fx(); _sfx = new Sfx();
-            for (int i = 0; i < Pictures.Length; i++) { if (i % Batch == 0) yield return "HANGING UP THE SKY"; Art.Picture("Art/" + Pictures[i]); }
+            _fx = new Fx(); _sfx = new Sfx(); int lost = 0;
+            for (int i = 0; i < Pictures.Length; i++) { if (i % Batch == 0) yield return "HANGING UP THE SKY"; if (Art.Picture("Art/" + Pictures[i]) == null) { lost++; Debug.LogError("ZURBAX: the picture " + Pictures[i] + " is not there, so what it belongs on is white. ZURBAX > Set up project again imports it once more."); } }
             for (int i = 0; i < Sfx.Names.Length; i++) { if (i % Batch == 0) yield return "PRACTISING THE SCREAMS"; _sfx.Clip(Sfx.Names[i]); }
             yield return "FILLING THE BLOOD BUCKET"; _gore = new GoreView(); _gibs = new GibView();
             yield return "WAKING UP THE ENEMIES"; _foes = new FoeView(); _night = new NightView(); _map = new MapView(); _pads = new PadView(); _hud = new Hud();
             yield return "OPENING THE LOBBY"; _game = new Core.Game(_me, Today, (uint)Environment.TickCount | 1u) { Owner = OwnerFile(), OwnerFree = Application.isEditor }; Plug();
             yield return "OPENING THE LOBBY"; Enter();
-            if (_saved == SaveState.Restored) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. BACK TO THE LAST GOOD ONE.", 9f);
+            if (lost > 0) _game.Say(lost + " PICTURES ARE MISSING, SO SOME THINGS ARE WHITE. IN UNITY: ZURBAX > SET UP PROJECT AGAIN", 20f);
+            else if (_saved == SaveState.Restored) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. BACK TO THE LAST GOOD ONE.", 9f);
             else if (_saved == SaveState.Refused) _game.Say("YOUR SAVE WAS CHANGED BY SOMETHING ELSE. STARTING AGAIN.", 9f);
         }
 

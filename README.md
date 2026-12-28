@@ -127,8 +127,10 @@ A scripted headset player can also try the game on film, with ticks that are rea
 
 Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt far0 far1 far2 glory gore shop vr long clock who ape mouth clothes names computer foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
 
+**White walls?** Then Unity did not import the pictures. The game says so in the lobby. ZURBAX > Set up project again imports them once more.
+
 **Too slow?** The game lowers its own picture when frames run late (`Pace.cs`, `Frames.cs`). F3 shows the frames per second and how long the game and the graphics took; in a headset they are on the SETTINGS page of the lobby computer. The Unity editor itself is slow, so judge the speed in a build.
 
-`node Tools/Art/render.js Assets/Zurbax/Resources/Art atlas_` draws every wall, floor, fur and cloth again (`tiles.js` paints the walls and floors, `coat.js` the fur). `dotnet run --project Tools/Export -- <folder>` writes the ape, hats and outfits as OBJ files.
+`node Tools/Art/render.js Assets/Zurbax/Resources/Art atlas_ape` draws the fur and the cloth patterns again. `dotnet run --project Tools/Export -- <folder>` writes the ape, hats and outfits as OBJ files.
 
 See [docs/RESEARCH.md](docs/RESEARCH.md) for what was taken from Gilla and DIVE, and what was left alone on purpose.

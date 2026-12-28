@@ -130,7 +130,7 @@ namespace Zurbax.Core
         private static void Mirror(MapBuilder b)
         {
             const float w = 2.7f, h = 2.9f; float z = MirrorZ - MirrorDeep * 0.5f - 0.35f, back = MirrorZ - MirrorDeep - 0.25f;
-            b.Box(0, h * 0.5f, back, w * 2, h, 0.3f, Mat.Glass); b.Box(-w, h * 0.5f, z, 0.3f, h, MirrorDeep, Mat.White); b.Box(w, h * 0.5f, z, 0.3f, h, MirrorDeep, Mat.White);
+            b.Box(0, h * 0.5f, back, w * 2, h, 0.3f, Mat.Ice); b.Box(-w, h * 0.5f, z, 0.3f, h, MirrorDeep, Mat.White); b.Box(w, h * 0.5f, z, 0.3f, h, MirrorDeep, Mat.White);
             b.Slab(0, 0, z, w * 2, 0.4f, MirrorDeep, Mat.Tile); b.Slab(0, h + 0.3f, z, w * 2 + 0.3f, 0.3f, MirrorDeep + 0.3f, Mat.White); b.Lamp(-1.3f, h - 0.14f, z, 1.8f); b.Lamp(1.3f, h - 0.14f, z, 1.8f);
             // Nothing gets through the glass.
             b.Box(0, 1.35f, MirrorZ, 3.3f, 2.7f, 0.2f, Mat.Glass, ShapeFlags.Hidden | ShapeFlags.SeeThrough);
