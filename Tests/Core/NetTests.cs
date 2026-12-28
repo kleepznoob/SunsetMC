@@ -62,6 +62,25 @@ public class NetTests
     }
 
     [Fact]
+    public void Sound_comes_out_of_a_quarter_of_the_bytes_almost_as_it_went_in()
+    {
+        var sound = new short[1000]; var packed = new byte[1100]; var got = new byte[2000]; int at = 0; double off = 0, all = 0;
+        for (int p = 0; p < 12; p++)
+        {
+            for (int i = 0; i < 1000; i++) { double t = (p * 1000 + i) / 16000.0; sound[i] = (short)(12000 * Math.Sin(t * 2 * Math.PI * 180) * (0.6 + 0.4 * Math.Sin(t * 9)) + 3000 * Math.Sin(t * 2 * Math.PI * 900)); }
+            int n = Squeeze.Pack(sound, 1000, packed, ref at); Assert.Equal(503, n); Assert.Equal(2000, Squeeze.Unpack(packed, n, got));
+            if (p > 0) for (int i = 0; i < 1000; i++) { double d = (short)(got[i * 2] | got[i * 2 + 1] << 8) - sound[i]; off += d * d; all += (double)sound[i] * sound[i]; }
+        }
+        double clear = 10 * Math.Log10(all / off); _out.WriteLine($"{clear:0} dB"); Assert.True(clear > 20);
+        // Whatever somebody sends, it is only noise.
+        var rnd = new Random(5); for (int i = 0; i < 2000; i++) { var b = new byte[rnd.Next(0, 1300)]; rnd.NextBytes(b); Assert.InRange(Squeeze.Unpack(b, b.Length, got), 0, got.Length); } Assert.Equal(0, Squeeze.Unpack(packed, 5000, got));
+    }
+
+    [Theory]
+    [InlineData("BANANA JOE", true)] [InlineData("Class Clown", true)] [InlineData("Peacock 7", true)] [InlineData("NIGERIA 1", true)] [InlineData("sh1t", false)] [InlineData("F.U.C.K", false)] [InlineData("xX fuuuck Xx", false)] [InlineData("N4Z1", false)]
+    public void Names_nobody_wants_to_see_are_replaced(string name, bool fine) => Assert.Equal(fine ? name : "APE", Words.Clean(name, "APE"));
+
+    [Fact]
     public void A_voice_is_played_once_and_in_order_even_when_it_comes_late()
     {
         const int rate = 24000; var line = new VoiceLine(rate); var rnd = new Random(3); double head = 0; int next = 1, sent = 0, got = 0; bool wrong = false; var ring = new float[rate]; float wait = 0; int last = 0;

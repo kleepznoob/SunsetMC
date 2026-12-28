@@ -4,7 +4,7 @@ namespace Zurbax.Core
 {
     /// <summary>
     /// What the game needs from whoever carries its messages: rooms to find, open and join, and a way to send bytes to
-    /// the others in one. On a PC that is Steam. In the tests it is a list in memory that loses things on purpose.
+    /// the others in one. That is Steam on a PC, or our own server anywhere. In the tests it is a list in memory that loses things on purpose.
     /// Every player has a number of their own that nobody else can send as.
     /// </summary>
     public interface IWire
@@ -40,6 +40,10 @@ namespace Zurbax.Core
 
         void Send(ulong to, byte[] data, int count, bool sure);
         bool Take(out ulong from, out byte[] data, out int count);
+        /// <summary>Everything of this moment is in. Whoever sends things in bundles sends one now.</summary>
+        void Flush();
+        /// <summary>Seconds between two pictures of where everybody is.</summary>
+        float Beat { get; }
         int Ping(ulong who);
         /// <summary>Somebody else's name, without the words that should not be there.</summary>
         string Clean(ulong who, string name);

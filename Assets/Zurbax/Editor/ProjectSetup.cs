@@ -23,7 +23,7 @@ namespace Zurbax.EditorTools
     [InitializeOnLoad]
     public static class ProjectSetup
     {
-        private const string Settings = "Assets/Zurbax/Settings", Scene = "Assets/Zurbax/Main.unity", Done = "ProjectSettings/ZurbaxSetup.txt", Version = "4";
+        private const string Settings = "Assets/Zurbax/Settings", Scene = "Assets/Zurbax/Main.unity", Done = "ProjectSettings/ZurbaxSetup.txt", Version = "5";
         private const string Loader = "UnityEngine.XR.OpenXR.OpenXRLoader";
         private static int _tries;
 
@@ -104,7 +104,7 @@ namespace Zurbax.EditorTools
             if (PlayerSettings.GetApplicationIdentifier(quest).Contains("DefaultCompany") || !PlayerSettings.GetApplicationIdentifier(quest).Contains("zurbax")) PlayerSettings.SetApplicationIdentifier(quest, "com.zurbax.game");
             PlayerSettings.SetScriptingBackend(quest, ScriptingImplementation.IL2CPP); PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32; PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-            PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
+            PlayerSettings.Android.forceInternetPermission = true; PlayerSettings.Android.preferredInstallLocation = AndroidPreferredInstallLocation.Auto;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft; PlayerSettings.stripEngineCode = true;
             EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC;

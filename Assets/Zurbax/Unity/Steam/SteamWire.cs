@@ -12,7 +12,7 @@ namespace Zurbax.View
     /// Real rooms with real people, through Steam. It finds, opens and joins rooms and carries the bytes; what is in
     /// them is the game's business. Without the Steam file, or without Steam running, it is never ready and says why.
     /// </summary>
-    public sealed class SteamWire : IWire, IDisposable
+    public sealed class SteamWire : IWire, ISpeech, IDisposable
     {
         /// <summary>
         /// The number Steam knows the game by. 480 is Valve's own test game, which every developer may use, so players
@@ -249,6 +249,10 @@ namespace Zurbax.View
 
         private void Drop() { while (_postAt < _postEnd) SteamAPI_SteamNetworkingMessage_t_Release(_post[_postAt++]); _postAt = _postEnd = 0; }
 
+        /// <summary>Steam sends everything at once.</summary>
+        public void Flush() { }
+        public float Beat => 0.05f;
+
         public int Ping(ulong who) => _up && SteamAPI_ISteamNetworkingMessages_GetSessionConnectionInfo(_net, Who(who), IntPtr.Zero, _status) == 3 ? Math.Max(0, BitConverter.ToInt32(_status, 4)) : 0;
 
         /// <summary>Goes by what this player chose in Steam about rude words.</summary>
@@ -266,7 +270,8 @@ namespace Zurbax.View
         public int Listen(byte[] into) => _up && SteamAPI_ISteamUser_GetVoice(_user, true, into, (uint)into.Length, out uint got, false, IntPtr.Zero, 0, IntPtr.Zero, 0) == 0 ? (int)got : 0;
 
         /// <summary>Unpacks it to sound: two bytes for every sample.</summary>
-        public int Unpack(byte[] packed, int count, byte[] into, int rate) => _up && SteamAPI_ISteamUser_DecompressVoice(_user, packed, (uint)count, into, (uint)into.Length, out uint got, (uint)rate) == 0 ? (int)got : 0;
+        public int Unpack(byte[] packed, int count, byte[] into) => _up && SteamAPI_ISteamUser_DecompressVoice(_user, packed, (uint)count, into, (uint)into.Length, out uint got, (uint)Rate) == 0 ? (int)got : 0;
+        public int Rate => 24000;
     }
 }
 #endif

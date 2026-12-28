@@ -6,7 +6,7 @@ using Zurbax.Core;
 /// <summary>A little internet in memory: everything arrives late, some of it twice as late, and some of it never.</summary>
 public sealed class FakeNet
 {
-    public double Time; public float Late = 0.05f, Wobble = 0.05f, Loss = 0.08f; public long Bytes; public int Biggest;
+    public double Time; public float Late = 0.05f, Wobble = 0.05f, Loss = 0.08f, Beat = 0.05f; public long Bytes; public int Biggest;
     public readonly Random Rnd = new Random(7); public readonly List<FakeWire> All = new List<FakeWire>();
     public sealed class Room { public ulong Id; public ServerInfo Info; public List<ulong> In = new List<ulong>(); public ulong Owner; }
     public readonly List<Room> Rooms = new List<Room>(); ulong _next = 5000;
@@ -43,7 +43,7 @@ public sealed class FakeWire : IWire
         from = 0; data = null; count = 0; int best = -1; for (int i = 0; i < _in.Count; i++) if (_in[i].at <= _net.Time && (best < 0 || _in[i].at < _in[best].at)) best = i;
         if (best < 0) return false; (_, from, data) = _in[best]; count = data.Length; _in.RemoveAt(best); return true;
     }
-    public int Ping(ulong who) => 50; public string Clean(ulong who, string name) => name; public void Step(float dt)
+    public void Flush() { } public float Beat => _net.Beat; public int Ping(ulong who) => 50; public string Clean(ulong who, string name) => name; public void Step(float dt)
     {
         if (Browsing && (_list -= dt) <= 0) Listed();
         if (_then != null && (_in2 -= dt) <= 0) { Action a = _then; _then = null; a(); }

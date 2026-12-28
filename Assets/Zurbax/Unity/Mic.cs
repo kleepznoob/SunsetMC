@@ -4,10 +4,11 @@ using UnityEngine;
 namespace Zurbax.View
 {
     /// <summary>
-    /// Listens to the player, so the ape's mouth can move along. It keeps one second of sound, over and over, works out
-    /// how loud the newest bit is, and that is all: nothing is saved and nothing leaves the headset.
+    /// Listens to the player, so the ape's mouth can move along. It keeps one second of sound, over and over, and works out
+    /// how loud the newest bit is. With voice chat on, in a room on our own server, what is said also goes to the others
+    /// there. Nothing is ever saved.
     /// </summary>
-    public sealed class Mic
+    public sealed class Mic : ISpeech
     {
         private const int Rate = 16000, Window = 512;
 
@@ -21,6 +22,36 @@ namespace Zurbax.View
         private float _wait, _quiet;
         private bool _asked;
         private int _fails;
+
+        // ---------------------------------------------------------------- for voice chat
+
+        private const float Tail = 0.45f;
+        private readonly float[] _raw = new float[Packet];
+        private readonly short[] _said = new short[Packet];
+        /// <summary>A sixteenth of a second. Smaller ones would fill the line with beginnings.</summary>
+        private const int Packet = 1000;
+        private bool _send;
+        private int _from, _loud;
+        private float _last;
+
+        int ISpeech.Rate => Rate;
+        public void Record(bool on) { _send = on; _from = -1; }
+
+        /// <summary>One packet of what the player said, if there is one. The quiet in between is not worth sending.</summary>
+        public int Listen(byte[] into)
+        {
+            if (!_send || _clip == null || !Microphone.IsRecording(null)) { _from = -1; return 0; }
+            int at = Microphone.GetPosition(null); if (_from < 0) _from = at;
+            if ((at - _from + Rate) % Rate < Packet) return 0;
+            _clip.GetData(_raw, _from); _from = (_from + Packet) % Rate;
+            if (Voice.Open > 0.05f) _last = Time.unscaledTime; if (Time.unscaledTime - _last > Tail) { _loud = 0; return 0; }
+            for (int i = 0; i < Packet; i++) _said[i] = (short)(Mathf.Clamp(_raw[i], -1f, 1f) * 32767f);
+            return Squeeze.Pack(_said, Packet, into, ref _loud);
+        }
+
+        public int Unpack(byte[] packed, int count, byte[] into) => Squeeze.Unpack(packed, count, into);
+
+        // ---------------------------------------------------------------- the mouth
 
         public void Tick(bool want, float dt)
         {

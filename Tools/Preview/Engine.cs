@@ -218,6 +218,8 @@ namespace UnityEngine
     public enum AudioRolloffMode { Logarithmic, Linear }
     public sealed class AudioClip : Object
     {
+        public static AudioClip Create(string name, int samples, int channels, int rate, bool stream) => new AudioClip();
+        public bool SetData(float[] from, int at) => true;
         /// <summary>Somebody saying "ba ba oo ba": what the stand-in microphone hears.</summary>
         public bool GetData(float[] to, int from)
         {
@@ -238,7 +240,7 @@ namespace UnityEngine
     public sealed class AudioSource : Component
     {
         internal static readonly Dictionary<string, int> Played = new Dictionary<string, int>();
-        public AudioClip clip { get; set; } public float volume { get; set; } public float pitch { get; set; } public float spatialBlend { get; set; } public float minDistance { get; set; } public float maxDistance { get; set; } public float dopplerLevel { get; set; } public bool loop { get; set; } public bool playOnAwake { get; set; } public int priority { get; set; } public AudioRolloffMode rolloffMode { get; set; }
+        public bool mute { get; set; } public int timeSamples { get; set; } public AudioClip clip { get; set; } public float volume { get; set; } public float pitch { get; set; } public float spatialBlend { get; set; } public float minDistance { get; set; } public float maxDistance { get; set; } public float dopplerLevel { get; set; } public bool loop { get; set; } public bool playOnAwake { get; set; } public int priority { get; set; } public AudioRolloffMode rolloffMode { get; set; }
         /// <summary>Told about every sound that starts, so a film can have them too.</summary>
         public static Action<AudioSource> Heard;
         public void Play() { Heard?.Invoke(this); if (clip == null) Debug.LogWarning("PlayOneShot was called with a null AudioClip."); else Played[clip.name] = Played.TryGetValue(clip.name, out int n) ? n + 1 : 1; }

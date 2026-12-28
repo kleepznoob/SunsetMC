@@ -113,19 +113,24 @@ namespace Zurbax.View
             return p;
         }
 
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-        private SteamWire _steam;
-        private SteamVoice _voice;
+        private IDisposable _wire;
+        private VoiceChat _voice;
 
-        /// <summary>On a PC the servers are real. A headset on its own cannot reach Steam and keeps its bots.</summary>
-        private void Plug() { _steam = new SteamWire(); if (_steam.Note != "") Debug.Log("ZURBAX: " + _steam.Note + " " + _steam.Why); _voice = new SteamVoice(_steam, _game); _game.Connect(_steam, true); }
-        private void Talk(float dt) => _voice?.Tick(dt);
-        private void Unplug() { _voice?.Free(); _steam?.Dispose(); _voice = null; _steam = null; }
-#else
-        private void Plug() { }
-        private void Talk(float dt) { }
-        private void Unplug() { }
+        /// <summary>
+        /// Real people come in here. With an address in Resources/server.txt that is our own server, for headsets and PCs
+        /// together. Without one it is Steam on a PC, and a headset on its own keeps its bots.
+        /// </summary>
+        private void Plug()
+        {
+            var file = Resources.Load<TextAsset>("server"); string server = file == null ? "" : file.text.Trim();
+            if (server != "") { var cloud = new CloudWire(server); _wire = cloud; _voice = new VoiceChat(_mic, _game); _game.Connect(cloud, true); return; }
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            var steam = new SteamWire(); if (steam.Note != "") Debug.Log("ZURBAX: " + steam.Note + " " + steam.Why); _wire = steam; _voice = new VoiceChat(steam, _game); _game.Connect(steam, true);
 #endif
+        }
+
+        private void Talk(float dt) => _voice?.Tick(dt);
+        private void Unplug() { _voice?.Free(); _wire?.Dispose(); _voice = null; _wire = null; }
 
         private void OnDestroy() { Unplug(); if (_rig != null) _rig.Free(); if (_frames != null) _frames.Free(); Save(); }
         private void OnApplicationPause(bool paused) { if (paused) Save(); }

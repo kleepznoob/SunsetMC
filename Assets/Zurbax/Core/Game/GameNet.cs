@@ -23,15 +23,15 @@ namespace Zurbax.Core
     }
 
     /// <summary>
-    /// Playing with other real people. A room is a lobby on Steam; what goes on inside it is sent straight from player to
-    /// player, twenty times a second. Everybody goes from the lobby to a stage to the shop together, or stays behind and
+    /// Playing with other real people. A room is a lobby on Steam or a room on our own server; what goes on inside it is
+    /// sent from player to player, twelve to twenty times a second. Everybody goes from the lobby to a stage to the shop together, or stays behind and
     /// waits in the lobby: who sees whom only depends on being in the same place.
     /// </summary>
     public sealed partial class Game
     {
         /// <summary>Goes up whenever the messages change, so that old and new versions never end up in one room.</summary>
         public const int Protocol = 1;
-        private const float Beat = 0.05f, Lost = 5f, Patience = 9f;
+        private const float Lost = 5f, Patience = 9f;
         private const int LobbyCrowd = 6, MostMessages = 220, MostBytes = 220000;
         private enum Says : byte { State = 1, Hello, Turn, Notes, Curse, Voice }
 
@@ -49,7 +49,7 @@ namespace Zurbax.Core
         private ulong _room, _keeper, _nextFrom;
         private Turn _turn, _next, _was;
         private int _lastN, _seq;
-        private float _here, _beat, _slow, _hello, _browse, _crowd;
+        private float _here, _beat, _slow, _hello, _browse, _crowd, _later;
         private Card _shown;
         private bool _looking, _asked, _join, _easy;
         private int _tries;
@@ -84,6 +84,8 @@ namespace Zurbax.Core
         private void PickAny()
         {
             _looking = false; ServerInfo best = default;
+            // The line went while it was looking. It looks again as soon as there is one.
+            if (!Net.Ready) { _join = _easy; return; }
             foreach (ServerInfo s in Net.Rooms) if (s.Room != _room && s.Players < s.Max && (best.Room == 0 || best.Playing && !s.Playing || s.Playing == best.Playing && (s.Players > best.Players || s.Players == best.Players && s.Ping < best.Ping))) best = s;
             if (best.Room != 0) { Say("JOINING " + best.Name, 6f); Net.Enter(best.Room); } else if (_room == 0) { OpenRoom(); _browse = 3f; } else Say("NO OTHER ROOM IS OPEN RIGHT NOW", 3f);
         }
@@ -192,7 +194,9 @@ namespace Zurbax.Core
             if (_join && Phase == Phase.Lobby && Net.Ready && !Net.Busy && !Boxed) { _join = false; _tries = 0; AnyRoom(); }
             if (_looking && !Net.Busy && !Net.Browsing) PickAny();
             // The room it picked can be full or gone by the time it gets there. Then it takes another one.
-            if (_asked && !Net.Busy && Net.Note != "") if (_easy && _room == 0 && _tries++ < 3) AnyRoom(); else Say(Net.Note, 4f); _asked = Net.Busy;
+            if (_asked && !Net.Busy && Net.Note != "") if (_easy && _room == 0 && _tries++ < 3) AnyRoom(); else { Say(Net.Note, 4f); _later = 12f; } _asked = Net.Busy;
+            // Still nothing, because the line is gone for example. It does not give up, it only waits a little.
+            if (_later > 0 && (_later -= dt) <= 0 && _easy && _room == 0 && !Net.Busy) _join = true;
             if (Phase == Phase.Lobby && Net.Ready && (_browse -= dt) <= 0) { _browse = 8f; if (!Net.Busy) Net.Browse(); }
             if (!Online) { while (Net.Take(out _, out _, out _)) { } return true; }
 
@@ -217,8 +221,8 @@ namespace Zurbax.Core
             if (!Online) { if (Net != null) Sim.Notes.Clear(); return; }
             SendNotes();
             if ((_hello -= dt) <= 0) { _hello = 1f; Card c = MyCard; Sim.Me.Name = c.Name; if (!c.Same(_shown)) { _shown = c; Hello(0); } if (Net.Owner == Net.Me) Net.Tell(Mode, Phase != Phase.Lobby); }
-            _slow -= dt; if ((_beat += dt) < Beat) return;
-            _beat = Math.Min(Beat, _beat - Beat); bool far = _slow <= 0; if (far) _slow = 0.25f;
+            _slow -= dt; if ((_beat += dt) < Net.Beat) return;
+            _beat = Math.Min(Net.Beat, _beat - Net.Beat); bool far = _slow <= 0; if (far) _slow = 0.25f;
             _seq = _seq + 1 & 0xFFFF; int end = 0;
             foreach (Peer p in Peers)
             {
@@ -227,6 +231,7 @@ namespace Zurbax.Core
                 // Somebody who is somewhere else only has to know where we are.
                 Net.Send(p.Id, _out.Data, p.Where == Where ? _out.End : end, false);
             }
+            Net.Flush();
         }
 
         private void Body()

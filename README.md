@@ -42,7 +42,7 @@ If a setup line says FAILED, run **ZURBAX > Set up project again**.
 - **Every enemy has one trick:** Cubey splits in three, Disc comes back, Shreddy digs under you, Marsh spits goo, Bomby throws bombs, Corrupt takes arms, Toasty shoots toast you can catch and eat, Lootie looks like scrap and steals yours, Magno pulls you in, Ticky puts you back 3 seconds, Bulby blinds you if you look, Boxy only moves when you do not look.
 - **Your ape:** drawn fur in 21 colours and four rare ones, 12 hats (Santa hat, wizard hat, road cone, crown and more) and 8 things to wear (Christmas sweater, wizard robe, scarf, bow tie, duck ring, beach shirt, cape, nut chain). Clothes tear with the ape.
 - **Your name** floats over your head in pixel letters. Type it on the computer.
-- **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. For that, the microphone is only used for how loud and how deep the sound is. Nothing is recorded or saved. The switch is on the computer.
+- **A mouth that talks:** it moves when you speak, and opens wide when you get hurt. For that, the microphone is only used for how loud and how deep the sound is. Nothing is recorded or saved. Only with voice chat on, in a room with other people, they hear what you say. The switches are on the computer.
 - **The lobby** is something to play in: a tree and blocks to climb, monkey bars, a slide, tyres and ropes, a moving platform, trampolines, a hoop with a bin of loose heads and arms to throw at it, a timed gong run, a mirror, and high fives.
 - **Gore:** red, confetti or off, on the computer.
 - **Voice chat on a PC:** your voice goes through Steam to the players in the same place and comes out of your mouth there, loud up close and gone on the other side of the map. VOICE CHAT switches it off, PLAYERS mutes one person. On a headset nothing is sent.
@@ -63,6 +63,18 @@ To test it you need two PCs with two Steam accounts: Steam allows one account pe
 It runs on Valve's test number 480, so Steam says you are playing "Spacewar". When the game has its own number, change `App` in `Assets/Zurbax/Unity/Steam/SteamWire.cs`. Everybody in a room needs the same version of the game. When messages change, raise `Protocol` in `GameNet.cs`: old and new versions then no longer see each other's rooms.
 
 How it works: there is no server in the middle. Every machine runs the whole game and decides only what happens to its own player. One of them, the keeper, also runs the bots, the clock and the laps. When the keeper leaves, the next one takes over. Without the Steam file, or with Steam closed, the lobby says so and gives you bots.
+
+## Our own free server (headset and PC together)
+
+The folder `server` is a small room server for [Cloudflare Workers](https://workers.cloudflare.com). The free plan asks for no card. When a day's free part is used up it stops until midnight UTC instead of sending a bill, and the game goes on with bots. By the numbers of the free plan that is about 40 hours of play a day, all players added up.
+
+1. Make a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
+2. Workers & Pages > Create application > import this repository from GitHub. Name: `zurbax-server`. Root directory: `server`. Deploy command: `npx wrangler deploy`. Under the build settings, set the watch path to `server/*`, or every push restarts the server and throws everybody out of their room.
+3. Put the address it shows (`https://zurbax-server.….workers.dev`) into `Assets/Zurbax/Resources/server.txt` and build the game again.
+
+While that file is empty, the game uses Steam on a PC and bots on a headset. With an address, everybody uses this server and Steam is not needed. What people say and do goes through the server to the others in the room; it keeps only the list of open rooms.
+
+`cd server && npm install && npm test` tries the server on your own computer. With `npm run dev` running, `ZURBAX_SERVER=http://127.0.0.1:8787 dotnet test Tests/Core --filter CloudTests` lets whole games play through it.
 
 ## The website
 
