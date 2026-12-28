@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-map="skies">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZURBAX: a VR parkour race where bodies come apart</title>
+<meta name="description" content="Run with two gorilla arms, race the clock and rip monsters in half. A VR game for PC and Quest, in the making.">
+<meta name="theme-color" content="#17141f">
+<meta property="og:title" content="ZURBAX"><meta property="og:description" content="Run with two gorilla arms, race the clock and rip monsters in half. A VR game for PC and Quest, in the making.">
+<meta property="og:image" content="art/card.jpg"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="art/icon.png">
+<link rel="preload" href="font/PermanentMarker.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="font/PatrickHandSC.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<a class="skip" href="#maps">Skip to the page</a>
+
+<header class="hero">
+  <img class="shot" src="art/still_skies.webp" alt="" width="1280" height="720">
+  <canvas id="world" aria-hidden="true"></canvas>
+  <div class="hatch" aria-hidden="true"><i></i><i></i></div>
+  <div class="bar">
+    <nav aria-label="Page"><a href="#maps">Maps</a><a href="#monsters">Monsters</a><a href="#modes">Modes</a><a href="#play">Play</a></nav>
+    <button class="btn small" id="sound" aria-pressed="false">Sound: off</button>
+  </div>
+  <div class="intro">
+    <h1><img src="art/logo.webp" alt="ZURBAX" width="256" height="128"></h1>
+    <p>A VR race with two gorilla arms, where bodies come apart.</p>
+    <p class="go"><a class="btn hot" href="#monsters">Rip a monster</a><a class="btn" href="#play">When can I play?</a></p>
+  </div>
+</header>
+
+<main>
+<section id="maps" class="band dark">
+  <div class="in">
+    <h2>Vote for a map</h2>
+    <p class="lead">This is the wall from the game. Touch a picture and you drop into that map.</p>
+    <div class="votes" role="group" aria-label="Maps">
+      <button class="vote" data-to="skies" aria-pressed="true"><img src="art/map_skies.webp" alt="" width="256" height="200"><span class="dots" aria-hidden="true"></span><b>Blue Skies</b><span>Floating islands, a sky ship and a castle.</span></button>
+      <button class="vote" data-to="rust" aria-pressed="false"><img src="art/map_rust.webp" alt="" width="256" height="200"><span class="dots" aria-hidden="true"></span><b>Rustworks</b><span>An empty base with a train yard and a foundry.</span></button>
+      <button class="vote" data-to="burn" aria-pressed="false"><img src="art/map_burn.webp" alt="" width="256" height="200"><span class="dots" aria-hidden="true"></span><b>Sunburn</b><span>A desert with a buried town and a colossus.</span></button>
+    </div>
+    <p class="note">All three are built by hand, about half a kilometre each.</p>
+  </div>
+</section>
+
+<section id="move" class="band world">
+  <div class="in">
+    <h2>Your arms are your legs</h2>
+    <p class="lead">There is no stick to walk with. You push off the world with your hands.</p>
+    <div class="clips">
+      <figure><div class="tv"><video src="clips/push.mp4" poster="clips/push.webp" muted loop playsinline preload="none" width="854" height="480" aria-label="Apes racing across the desert on their arms"></video></div><figcaption><b>Push</b>Slap the floor, a wall, a pipe or a tree. The speed stays with you.</figcaption></figure>
+      <figure><div class="tv"><video src="clips/dive.mp4" poster="clips/dive.webp" muted loop playsinline preload="none" width="854" height="480" aria-label="Diving from island to island past a big disc with a face"></video></div><figcaption><b>Dive</b>Pull the trigger and you fly where you point. Dive into an attack to block it.</figcaption></figure>
+      <figure><div class="tv"><video src="clips/rip.mp4" poster="clips/rip.webp" muted loop playsinline preload="none" width="854" height="480" aria-label="Two arms pull a practice ape apart"></video></div><figcaption><b>Rip</b>Grab with both hands and pull. If you lose an arm, you go on with one.</figcaption></figure>
+    </div>
+    <ol class="round">
+      <li><b>Race</b>Reach the shop before the timer ends, or The Whistle comes for you.</li>
+      <li><b>Shop</b>Spend your scrap on an upgrade. There are 16.</li>
+      <li><b>Curse</b>Take one of 22. You have to.</li>
+      <li><b>Drop</b>Vote for the next map and fall through the hatch.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="monsters" class="band paper">
+  <div class="in">
+    <h2>Grab one and pull</h2>
+    <div class="row"><p class="lead">Drag a monster sideways until it tears. Or just tap it.</p>
+      <div class="gore" role="group" aria-label="Gore"><button class="btn small" data-gore="red" aria-pressed="true">Red</button><button class="btn small" data-gore="confetti" aria-pressed="false">Confetti</button><button class="btn small" data-gore="off" aria-pressed="false">Off</button></div></div>
+    <div class="foes" id="foes"></div>
+    <p class="score" id="score" aria-live="polite">You have 0 scrap.</p>
+  </div>
+</section>
+
+<section id="beast" class="band night">
+  <div class="in split">
+    <div class="stage"><button class="foe big" id="big" aria-label="Rip Corrupt"><canvas></canvas></button></div>
+    <div>
+      <h2>Or be the monster</h2>
+      <p class="lead">You against seven apes. They fix five machines, and every one takes 15 seconds off your clock. Every ape you rip gives 8 back. The last one gets both arms and 40 seconds.</p>
+      <div class="who" id="who" role="group" aria-label="Monsters you can be"></div>
+      <p class="power" id="power" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section id="modes" class="band dark">
+  <div class="in">
+    <h2>Five ways to lose an arm</h2>
+    <ul class="modes">
+      <li><img src="art/mode_0.webp" alt="" width="128" height="128"><div><b>Dive Run</b>Race, shop, curse, drop. It gets harder until you are done.</div></li>
+      <li><img src="art/mode_1.webp" alt="" width="128" height="128"><div><b>Last Lap</b>Three laps. The slowest get cut, and the track falls apart.</div></li>
+      <li><img src="art/mode_2.webp" alt="" width="128" height="128"><div><b>Hunt</b>One ape is the beast and rips the rest.</div></li>
+      <li><img src="art/mode_3.webp" alt="" width="128" height="128"><div><b>Daily</b>The same three stages and curses for everybody, on one clock.</div></li>
+      <li><img src="art/mode_4.webp" alt="" width="128" height="128"><div><b>Monster</b>Pick a monster and catch all seven.</div></li>
+    </ul>
+  </div>
+</section>
+
+<section id="ape" class="band world">
+  <div class="in">
+    <h2>Dress your ape</h2>
+    <p class="lead">12 hats, 8 things to wear and 21 colours. Clothes tear with the ape.</p>
+  </div>
+  <div class="apes" tabindex="0" role="group" aria-label="Nine dressed apes"><div>
+    <img src="art/ape00.webp" alt="A yellow ape with nothing on" loading="lazy"><img src="art/ape01.webp" alt="A blue ape with a propeller cap and a bow tie" loading="lazy"><img src="art/ape02.webp" alt="A green ape with a plunger on its head and a scarf" loading="lazy"><img src="art/ape03.webp" alt="A pink ape with horns and a Christmas sweater" loading="lazy"><img src="art/ape04.webp" alt="A purple ape with a saw in its head and a duck ring" loading="lazy"><img src="art/ape05.webp" alt="A yellow ape with a crown and a beach shirt" loading="lazy"><img src="art/ape06.webp" alt="A grey ape with a Santa hat and a cape" loading="lazy"><img src="art/ape07.webp" alt="An orange ape with a cowboy hat and a wizard robe" loading="lazy"><img src="art/ape08.webp" alt="A red ape with a wizard hat and a chain with a nut" loading="lazy">
+  </div></div>
+  <div class="in">
+    <h3>Four furs you can only find</h3>
+    <p class="lead">Every rip has a chance to turn you into one of these.</p>
+    <ul class="furs">
+      <li class="gold"><img src="art/ape09.webp" alt="" loading="lazy"><b>Gold</b>1 in 250</li>
+      <li class="diamond"><img src="art/ape10.webp" alt="" loading="lazy"><b>Diamond</b>1 in 1,000</li>
+      <li class="ghost"><img src="art/ape11.webp" alt="" loading="lazy"><b>Ghost</b>1 in 4,000</li>
+      <li class="rainbow"><img src="art/ape12.webp" alt="" loading="lazy"><b>Rainbow</b>1 in 10,000</li>
+    </ul>
+    <p class="note">Nothing in the game can be bought with money. Cheaters lose the run, and their rank drops.</p>
+  </div>
+</section>
+
+<section id="play" class="band dark">
+  <div class="in">
+    <h2>When can I play?</h2>
+    <p class="lead" id="when">Not yet. ZURBAX is still being made, and it is headed for Steam.</p>
+    <p class="go" id="steam" hidden><a class="btn hot">Get it on Steam</a></p>
+    <div class="two">
+      <div><h3>PC VR</h3><p>Real players through Steam, up to 8 in a room. Start the game and you are in a public room, or type a code to meet a friend. Voice chat is built in.</p></div>
+      <div><h3>Quest on its own</h3><p>The whole game against bots. Real players need a PC, because Steam does not run on a headset.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer><img src="art/logo.webp" alt="ZURBAX" width="256" height="128"><p>Everything you see here comes from the game. Lettering: Permanent Marker and Patrick Hand SC.</p></footer>
+</body>
+</html>

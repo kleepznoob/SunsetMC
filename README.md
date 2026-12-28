@@ -64,6 +64,12 @@ It runs on Valve's test number 480, so Steam says you are playing "Spacewar". Wh
 
 How it works: there is no server in the middle. Every machine runs the whole game and decides only what happens to its own player. One of them, the keeper, also runs the bots, the clock and the laps. When the keeper leaves, the next one takes over. Without the Steam file, or with Steam closed, the lobby says so and gives you bots.
 
+## The website
+
+`website/` is the page for the game: plain files, nothing to build. The first screen is a real piece of a map drawn live, the vote wall changes the map, and the monsters can be pulled apart. To look at it on your own computer: `cd website && python3 -m http.server`, then open `localhost:8000`.
+
+On Vercel, make a project from this repository and set **Root Directory** to `website`. When the game has a Steam page, put its link in `STEAM` at the top of `website/main.js` and the button shows up.
+
 ## What there is to grind for
 
 None of it can be bought, and every bit of it shows, so it is worth having and worth cheating for. `Ladder.cs` and `GameGlory.cs` hold it all.

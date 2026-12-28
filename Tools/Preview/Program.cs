@@ -239,6 +239,19 @@ FoeView o = Foes(new[] { (new System.Numerics.Vector3(foeAt.x, foeAt.y, foeAt.z)
                 Shot(name, eye, at, fov, "Messages,Wrist,Bars,Letters,Tag", roll); o.Clear(); v[0].Free();
             }
             break;
+        case "site":
+            // Apes for the website, one at a time with nothing behind them: nine dressed ones, the four rare furs, and two in the air.
+            Boot(null); Run(0.5f);
+            for (int k = 0; k < 15; k++)
+            {
+                var at = new System.Numerics.Vector3(-16.5f, 4.2f, 1.5f); bool air = k > 12;
+                Ape a = Rack(1, _ => new Ape { Fur = k > 12 ? 5 : k > 8 ? k + 12 : new[] { 5, 1, 2, 3, 4, 5, 6, 0, 7 }[k], Outfit = k < 9 ? k : 0, Hat = k == 0 || k > 8 ? 0 : k + 3 }, _ => at, out ApeView[] v)[0];
+                if (air) { a.Look = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(k == 13 ? 0.45f : -0.5f, -0.25f, -1)); a.Vel = a.Look * 9; a.HandL = at + new System.Numerics.Vector3(0.66f, k == 13 ? 0.35f : -0.1f, -0.35f); a.HandR = at + new System.Numerics.Vector3(-0.66f, k == 13 ? -0.15f : 0.4f, -0.35f); }
+                else { a.HandL = at + new System.Numerics.Vector3(0.44f, -0.58f, -0.22f); a.HandR = at + new System.Numerics.Vector3(-0.44f, k % 2 == 0 ? -0.58f : 0.32f, -0.3f); }
+                for (int i = 0; i < 90; i++) v[0].Tick(Loop.Rig, Now.Sim, Loop.Field<Fx>("_fx"), 1 / 72f, true);
+                var c = U(at) + new Vector3(0, air ? -0.1f : -0.24f, 0); Only = v[0].Root; Shot($"ape{k:00}", c + new Vector3(air ? 0 : 0.35f, 0.25f, -2.1f), c, 46); Only = null; v[0].Free(); Frame();
+            }
+            break;
         case "clock":
             // The whole game at true speed and then sped up by half, against the real clock of this computer.
             foreach (float speed in new[] { 1f, 1.5f })
