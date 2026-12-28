@@ -4,11 +4,12 @@ precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec2 
 uniform mat4 M, VP; uniform vec2 scroll; uniform float behind; out vec4 col; out vec2 uv; out vec3 ws;
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(0.04045, s)); }
 void main() { vec4 w = M * vec4(p, 1.); ws = w.xyz; gl_Position = VP * w; if (behind > 0.) gl_Position.z = gl_Position.w * 0.99999; uv = u + scroll; col = vec4(lin(c.rgb), c.a); }`;
-const FS = `#version 300 es
+// Two of these: one that can cut holes and one that cannot. A phone skips hidden pixels only where nothing can have a hole.
+const FS = holes => `#version 300 es
 precision highp float; in vec4 col; in vec2 uv; in vec3 ws; out vec4 o; uniform sampler2D map; uniform float cut, fogAmount; uniform vec3 eye, fog; uniform vec2 range;
-// Pixels stay square and sharp, but do not flicker.
-vec4 pix(vec2 uv) { vec2 z = vec2(textureSize(map, 0)), p = uv * z, w = max(fwidth(p), 1e-4), e = floor(p + .5); return textureGrad(map, (e + clamp((p - e) / w, -.5, .5)) / z, dFdx(uv), dFdy(uv)); }
-void main() { vec4 c = pix(uv) * col; if (cut > 0.) { c.a = clamp((c.a - cut) / max(fwidth(c.a), 1e-4) + .5, 0., 1.); if (c.a < .01) discard; }
+// Pixels stay square and sharp up close, and far away the graphics card smooths them by itself.
+vec4 pix(vec2 uv) { vec2 z = vec2(textureSize(map, 0)), p = uv * z, w = fwidth(p), e = floor(p + .5); return texture(map, mix(e + clamp((p - e) / max(w, 1e-4), -.5, .5), p, clamp(w * 2. - 1., 0., 1.)) / z); }
+void main() { vec4 c = pix(uv) * col;${holes ? ' c.a = clamp((c.a - cut) / max(fwidth(c.a), 1e-4) + .5, 0., 1.); if (c.a < .01) discard;' : ''}
   c.rgb = mix(c.rgb, fog, clamp((distance(ws, eye) - range.x) * range.y, 0., 1.) * fogAmount); o = c; }`;
 const COPY = [`#version 300 es
 void main() { gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2. - 1., 0., 1.); }`, `#version 300 es
@@ -43,7 +44,7 @@ async function unpack(url) {
 export function World(canvas, still) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl || !self.DecompressionStream) return null;
   const program = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.linkProgram(p); return { p, u: new Proxy({}, { get: (o, n) => n in o ? o[n] : (o[n] = gl.getUniformLocation(p, n)) }) }; };
-  const toon = program(VS, FS), copy = program(...COPY), pics = {}, worlds = {}, aniso = gl.getExtension('EXT_texture_filter_anisotropic'), none = gl.createVertexArray();
+  const solid = program(VS, FS(false)), holes = program(VS, FS(true)), copy = program(...COPY), pics = {}, worlds = {}, aniso = gl.getExtension('EXT_texture_filter_anisotropic'), none = gl.createVertexArray();
   const picture = name => pics[name] ??= new Promise((ok, no) => {
     const t = gl.createTexture(), put = src => {
       gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
@@ -65,11 +66,17 @@ export function World(canvas, still) {
     gl.bindVertexArray(null); return S;
   })().catch(e => { delete worlds[name]; throw e; });
 
-  let W = 0, H = 0, ms, flat, tex, bufs = [];
+  // Starts sharp. Where that is too slow, it draws fewer pixels until it is smooth.
+  const STEPS = [[2, 4], [1.5, 4], [1.25, 2], [1, 2], [.75, 0]]; let W = 0, H = 0, ms, flat, tex, bufs = [], step = 0, slow = 0, many = 0, was = 1e9, fixed = false;
+  const pace = took => {
+    if (took > 250 || fixed) return; slow += took; if (++many < 40) return; const mean = slow / many; slow = many = 0;
+    // Fewer pixels did not help, so it was never the pixels: a phone that saves power, for one.
+    if (step && mean > was * .93) { step--; fixed = true; } else if (mean > 21 && step < STEPS.length - 1) { was = mean; step++; } else fixed = step == STEPS.length - 1;
+  };
   function size() {
-    const k = Math.min(devicePixelRatio || 1, innerWidth < 800 ? 2 : 1.5), w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k)); if (w == W && h == H) return; W = canvas.width = w; H = canvas.height = h;
+    const [most, soft] = STEPS[step], k = Math.min(devicePixelRatio || 1, innerWidth < 800 ? most : most * .75), w = Math.max(2, Math.round(canvas.clientWidth * k)), h = Math.max(2, Math.round(canvas.clientHeight * k)); if (w == W && h == H && soft == size.soft) return; size.soft = soft; W = canvas.width = w; H = canvas.height = h;
     for (const b of bufs) gl.deleteRenderbuffer(b); gl.deleteTexture(tex); ms ??= gl.createFramebuffer(); flat ??= gl.createFramebuffer();
-    bufs = [gl.SRGB8_ALPHA8, gl.DEPTH_COMPONENT24].map((f, i) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, f, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, ms); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); return r; });
+    bufs = [gl.SRGB8_ALPHA8, gl.DEPTH_COMPONENT24].map((f, i) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, soft, f, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, ms); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); return r; });
     gl.bindTexture(gl.TEXTURE_2D, tex = gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.SRGB8_ALPHA8, W, H); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, flat); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   }
@@ -77,7 +84,7 @@ export function World(canvas, still) {
   let lost = false; canvas.addEventListener('webglcontextlost', () => { lost = true; S = null; canvas.classList.remove('on'); });
   let S = null, name = '', px = 0, py = 0, mx = 0, my = 0, clock = 0, last = 0, drew = -1, seen = true, drop = 0, asked = 0;
   function draw(now) {
-    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; clock += still ? 0 : dt; size(); px += (mx - px) * Math.min(1, dt * 4); py += (my - py) * Math.min(1, dt * 4);
+    const dt = Math.min(.05, (now - last) / 1000 || 0); if (last && !still) pace(now - last); last = now; clock += still ? 0 : dt; size(); px += (mx - px) * Math.min(1, dt * 4); py += (my - py) * Math.min(1, dt * 4);
     const t = clock, thin = W / H < 1.05, P = (thin ? TALL : WIDE)[name], scrolled = Math.min(1, scrollY / innerHeight);
     // The camera leans with your hand, and looks at one spot while it does.
     let R = turn(S.rot, [1, 0, 0]), U = turn(S.rot, [0, 1, 0]), F = turn(S.rot, [0, 0, 1]); F = norm(add(add(F, R, Math.tan(P.yaw)), U, Math.tan(P.pitch))); R = norm(cross(U, F)); U = cross(F, R);
@@ -86,7 +93,7 @@ export function World(canvas, still) {
     const f = thin ? (W / H) / Math.tan(P.wide * Math.PI / 360) : 1 / Math.tan(S.fov * Math.PI / 360), a = f * H / W, n = .05, r = 400, A = (r + n) / (r - n), B = -2 * r * n / (r - n), o = [-dot(R, eye), -dot(U, eye), -dot(F, eye)];
     const VP = new Float32Array([...[0, 1, 2].flatMap(i => [R[i] * a, U[i] * f, F[i] * A, F[i]]), o[0] * a, o[1] * f, o[2] * A + B, o[2]]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW);
-    const u = toon.u; gl.useProgram(toon.p); gl.uniformMatrix4fv(u.VP, false, VP); gl.uniform3fv(u.eye, eye); gl.uniform3f(u.fog, S.fog[0], S.fog[1], S.fog[2]); gl.uniform2f(u.range, S.fog[3], S.fog[4]); gl.uniform1i(u.map, 0); gl.activeTexture(gl.TEXTURE0);
+    for (const { p, u } of [holes, solid]) { gl.useProgram(p); gl.uniformMatrix4fv(u.VP, false, VP); gl.uniform3fv(u.eye, eye); gl.uniform3f(u.fog, S.fog[0], S.fog[1], S.fog[2]); gl.uniform2f(u.range, S.fog[3], S.fog[4]); gl.uniform1i(u.map, 0); } gl.activeTexture(gl.TEXTURE0); let used = solid;
     const tick = Math.floor(t * 8), fresh = tick != drew; drew = tick;
     for (const d of S.draws) {
       // The ape and the monster hang in the air, each at its own pace.
@@ -100,14 +107,16 @@ export function World(canvas, still) {
         for (let q = 0; q < d.n; q += 4) { const uu = (d.rest[q * 6 + 3] + d.rest[q * 6 + 15]) / 2, vv = (d.rest[q * 6 + 4] + d.rest[q * 6 + 16]) / 2, cell = Math.floor(uu * 16) + 16 * Math.floor((1 - vv) * 8); let to = cell; for (let k = 0; k < (cell > 56 ? tick % 4 : (tick >> 1) % 2); k++) to = NEXT[to] ?? to; for (let i = 0; i < 4; i++) { { d.v[(q + i) * 6 + 3] = d.rest[(q + i) * 6 + 3] + (to % 16 - cell % 16) / 16; d.v[(q + i) * 6 + 4] = d.rest[(q + i) * 6 + 4] - ((to >> 4) - (cell >> 4)) / 8; } } }
         gl.bindBuffer(gl.ARRAY_BUFFER, d.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.v);
       }
-      gl.uniformMatrix4fv(u.M, false, M); gl.uniform2f(u.scroll, d.scroll[0] * (S.time + t) % 1, d.scroll[1] * (S.time + t) % 1); gl.uniform1f(u.behind, d.behind); gl.uniform1f(u.cut, d.cut); gl.uniform1f(u.fogAmount, d.fog); gl.bindTexture(gl.TEXTURE_2D, d.pic);
+      const want = d.cut ? holes : solid, u = want.u; if (want != used) gl.useProgram((used = want).p);
+      gl.uniformMatrix4fv(u.M, false, M); gl.uniform2f(u.scroll, d.scroll[0] * (S.time + t) % 1, d.scroll[1] * (S.time + t) % 1); gl.uniform1f(u.behind, d.behind); if (d.cut) gl.uniform1f(u.cut, d.cut); gl.uniform1f(u.fogAmount, d.fog); gl.bindTexture(gl.TEXTURE_2D, d.pic);
       d.cull ? gl.enable(gl.CULL_FACE) : gl.disable(gl.CULL_FACE); gl.cullFace(d.cull == 1 ? gl.FRONT : gl.BACK); gl.depthMask(d.z > 0); d.cut ? gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE) : gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       gl.drawElements(gl.TRIANGLES, d.i, gl.UNSIGNED_INT, 0);
     }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, tex); gl.useProgram(copy.p); gl.uniform1i(copy.u.map, 0); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  const loop = now => { if (S && seen && !document.hidden) draw(now); else last = now; if (!still) requestAnimationFrame(loop); }, once = () => { if (still && S) draw(performance.now()); };
+  // Sixty times a second is plenty, also on a screen that could do twice that.
+  const loop = now => { if (!S || !seen || document.hidden) last = 0; else if (now - last > 11) draw(now); if (!still) requestAnimationFrame(loop); }, once = () => { if (still && S) draw(performance.now()); };
   new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(canvas); requestAnimationFrame(loop); addEventListener('resize', once);
   addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1; }, { passive: true });
 
