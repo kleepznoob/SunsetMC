@@ -88,6 +88,26 @@ public class FoeTests
     }
 
     [Fact]
+    public void Nobody_sticks_through_the_ceiling()
+    {
+        int smaller = 0, lower = 0; Vector3 eye = new Vector3(0, 1, -6);
+        for (Foe f = 0; f < Foe.Count; f++) foreach (float roof in new[] { 2.6f, 3.2f, 4f, 9f }) foreach (float head in new[] { 0.8f, 1.5f, 2.2f })
+        {
+            if (f == Foe.Shreddy) continue;
+            var e = new Enemy { Kind = f, Size = Sim.SizeOf(f), Pos = M.Up * head }; var free = new FoeArt { Blood = true }; var art = new FoeArt { Blood = true };
+            free.Begin(eye, 1, Dt); free.Draw(e, 0, 0); art.Begin(eye, 1, Dt); art.Draw(e, 0, 0, roof);
+            float tall = art.Ink.Pos.Max(p => p.Y) - art.Ink.Pos.Min(p => p.Y), was = free.Ink.Pos.Max(p => p.Y) - free.Ink.Pos.Min(p => p.Y);
+            Assert.True(art.Top(0) < roof, $"{f} at {head} is {art.Top(0):0.00} high under {roof}"); Assert.True(art.Ink.Pos.Min(p => p.Y) > -0.7f); Assert.InRange(tall / was, 0.35f, 1.001f);
+            if (tall < was * 0.99f) smaller++; else if (art.Lift(0) < free.Lift(0) - 0.01f) lower++; if (roof > 8) Assert.Equal(free.Lift(0), art.Lift(0));
+        }
+        Assert.True(smaller > 2 && lower > 2, smaller + " smaller, " + lower + " lower");
+        // It does not shrink at once when it walks under something, and it grows back.
+        var a = new FoeArt(); var c = new Enemy { Kind = Foe.Corrupt, Size = Sim.SizeOf(Foe.Corrupt), Pos = M.Up * 1.5f }; float High(float roof) { a.Begin(eye, 1, Dt); a.Draw(c, 0, 0, roof); return a.Top(0); }
+        float full = High(FoeArt.NoRoof); Assert.InRange(High(2.6f), 2.6f, full); for (int i = 0; i < 40; i++) High(2.6f); Assert.True(High(2.6f) < 2.6f); for (int i = 0; i < 90; i++) High(FoeArt.NoRoof); Assert.Equal(full, High(FoeArt.NoRoof), 2);
+        Sim s = Arena(); Assert.Equal(FoeArt.NoRoof, s.RoofOver(M.Up * 500));
+    }
+
+    [Fact]
     public void Toast_lands_on_you_unless_you_catch_it_and_then_it_is_breakfast()
     {
         Sim s = Arena(); Enemy e = s.AddFoe(Foe.Toasty); e.Pos = s.Me.Chest + M.Forward * 5f; e.Next = 0;

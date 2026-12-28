@@ -43,10 +43,10 @@ namespace Zurbax.Core
         /// <summary>A bomb's fuse sticks out on top, so its drawing hangs this much higher than its middle.</summary>
         private const float Fuse = 0.156f;
 
-        private readonly Dictionary<int, float> _turn = new Dictionary<int, float>(), _lift = new Dictionary<int, float>(), _tops = new Dictionary<int, float>();
+        private readonly Dictionary<int, float> _turn = new Dictionary<int, float>(), _lift = new Dictionary<int, float>(), _tops = new Dictionary<int, float>(), _fit = new Dictionary<int, float>();
         private Vector3 _eye, _tint = Vector3.One; private float _t, _dt, _low, _high;
         /// <summary>For drawings with nothing under them.</summary>
-        public const float NoFloor = float.NegativeInfinity;
+        public const float NoFloor = float.NegativeInfinity, NoRoof = float.PositiveInfinity;
 
         public void Begin(Vector3 eye, float time, float dt) { _eye = eye; _t = time; _dt = dt; Ink.Clear(); Fire.Clear(); FireHeat = 0; }
 
@@ -100,11 +100,19 @@ namespace Zurbax.Core
         /// <summary>How high its highest point is.</summary>
         public float Top(int id) => _tops.TryGetValue(id, out float a) ? a : NoFloor;
 
-        /// <summary>Lifts what was drawn since the two marks out of the floor. Up fast, down slowly, so it never jumps.</summary>
-        private void Stand(int id, float floor, int ink, int fire)
+        /// <summary>
+        /// Moves what was drawn since the two marks out of the floor and out of the ceiling. Where it is taller than the
+        /// room it gets smaller. Fast when it has to, slowly on the way back, so it never jumps.
+        /// </summary>
+        private void Stand(int id, Vector3 at, float floor, float roof, int ink, int fire)
         {
-            float need = Math.Max(0, floor + 0.02f - _low), a = _lift.TryGetValue(id, out float was) ? was + M.Clamp(need - was, -3f * _dt, 14f * _dt) : need; _lift[id] = a; _tops[id] = _high + a; if (a <= 0) return;
-            Vector3 up = M.Up * a; for (int i = ink; i < Ink.Pos.Count; i++) Ink.Pos[i] += up; for (int i = fire; i < Fire.Pos.Count; i++) Fire.Pos[i] += up; if (Fire.Pos.Count > fire) FireAt += up;
+            if (_high < _low) return;
+            float room = roof - floor - 0.08f, fit = M.Clamp(room / (_high - _low), 0.35f, 1);
+            if (_fit.TryGetValue(id, out float k)) fit = k + M.Clamp(fit - k, -6f * _dt, 0.8f * _dt); _fit[id] = fit;
+            float low = floor + 0.02f - (at.Y + (_low - at.Y) * fit), high = roof - 0.06f - (at.Y + (_high - at.Y) * fit), need = Math.Max(low, Math.Min(0, high));
+            float a = _lift.TryGetValue(id, out float was) ? was + M.Clamp(need - was, was > high ? -14f * _dt : -3f * _dt, 14f * _dt) : need; _lift[id] = a; _tops[id] = at.Y + (_high - at.Y) * fit + a; if (a == 0 && fit >= 1) return;
+            Vector3 Put(Vector3 p) => at + (p - at) * fit + M.Up * a;
+            for (int i = ink; i < Ink.Pos.Count; i++) Ink.Pos[i] = Put(Ink.Pos[i]); for (int i = fire; i < Fire.Pos.Count; i++) Fire.Pos[i] = Put(Fire.Pos[i]); if (Fire.Pos.Count > fire) FireAt = Put(FireAt);
         }
 
         private int Again(int seed) => ((int)(_t * Times) + seed) & 1;
@@ -112,11 +120,11 @@ namespace Zurbax.Core
 
         // ---------------------------------------------------------------- all of them
 
-        /// <summary>One enemy. With a floor under it, it stands on that and not in it.</summary>
-        public void Draw(Enemy e, int id, float floor = NoFloor)
+        /// <summary>One enemy. With a floor under it, it stands on that and not in it, and its head stays under the roof.</summary>
+        public void Draw(Enemy e, int id, float floor = NoFloor, float roof = NoRoof)
         {
             if (!e.Here) return;
-            int ink = Ink.Pos.Count, fire = Fire.Pos.Count; _low = float.PositiveInfinity; _high = NoFloor; One(e, id); Stand(id, floor, ink, fire);
+            int ink = Ink.Pos.Count, fire = Fire.Pos.Count; _low = float.PositiveInfinity; _high = NoFloor; One(e, id); Stand(id, e.Pos, floor, roof, ink, fire);
         }
 
         private void One(Enemy e, int id)
@@ -185,10 +193,10 @@ namespace Zurbax.Core
 
         private readonly Enemy _self = new Enemy();
         /// <summary>The monster you play, as the mirror shows it: no bigger than an ape, because that is who is inside. Of the worm there is only room for the head.</summary>
-        public void Self(Foe kind, Vector3 at, int id = 77, float floor = NoFloor)
+        public void Self(Foe kind, Vector3 at, int id = 77, float floor = NoFloor, float roof = NoRoof)
         {
-            if (kind == Foe.Shreddy) { int ink = Ink.Pos.Count; _low = float.PositiveInfinity; _high = NoFloor; Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(id), 1, 1, 0); Stand(id, floor, ink, Fire.Pos.Count); return; }
-            _self.Kind = kind; _self.Pos = kind == Foe.Corrupt ? at + M.Down * 0.35f : at; _self.Size = Sim.SizeOf(kind) * 0.44f; Draw(_self, id, floor);
+            if (kind == Foe.Shreddy) { int ink = Ink.Pos.Count; _low = float.PositiveInfinity; _high = NoFloor; Whole(Facing(at, 1.25f, 0.06f * M.Sin(_t * 3)), Cut.Worm + Again(id), 1, 1, 0); Stand(id, at, floor, roof, ink, Fire.Pos.Count); return; }
+            _self.Kind = kind; _self.Pos = kind == Foe.Corrupt ? at + M.Down * 0.35f : at; _self.Size = Sim.SizeOf(kind) * 0.44f; Draw(_self, id, floor, roof);
         }
 
         /// <summary>What is in the air: a slice of toast, goo, and what you throw when you are the monster.</summary>
