@@ -16,6 +16,8 @@ namespace Zurbax.View
         private static readonly Dictionary<string, Texture> Pictures = new Dictionary<string, Texture>();
         private static readonly Dictionary<string, Material> Shared = new Dictionary<string, Material>();
         private static Shader _toon, _wet;
+        /// <summary>Only what really has holes may use the slower shader that can cut them.</summary>
+        private const string Holes = "ZURBAX_HOLES";
 
         /// <summary>Play mode can start again without a reload, and by then everything made last time is gone.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -132,7 +134,7 @@ namespace Zurbax.View
             bool clear = look == Look.Clear || look == Look.Over;
             m.SetFloat("_FogAmount", fog ? 1 : 0);
             m.SetFloat("_Cull", (float)(bothSides || look == Look.Over ? CullMode.Off : CullMode.Back));
-            m.SetFloat("_Cutoff", look == Look.Cut ? 0.5f : 0);
+            m.SetFloat("_Cutoff", look == Look.Cut ? 0.5f : 0); if (look == Look.Cut) m.EnableKeyword(Holes);
             m.SetFloat("_Coverage", look == Look.Cut ? 1 : 0);
             m.SetFloat("_SrcBlend", (float)(clear ? BlendMode.SrcAlpha : BlendMode.One));
             m.SetFloat("_DstBlend", (float)(clear ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));
@@ -159,7 +161,7 @@ namespace Zurbax.View
             if (t != null) m.mainTexture = t;
             if (n != null) m.SetTexture("_BumpMap", n);
             m.SetColor("_BaseColor", new Color(1.35f, 1.2f, 1.2f).gamma);
-            m.SetFloat("_Wet", wet); m.SetFloat("_Cutoff", cutoff); m.SetFloat("_UseColor", colour ? 1 : 0);
+            m.SetFloat("_Wet", wet); m.SetFloat("_Cutoff", cutoff); m.SetFloat("_UseColor", colour ? 1 : 0); if (cutoff > 0) m.EnableKeyword(Holes);
             m.SetFloat("_Cull", (float)(bothSides ? CullMode.Off : CullMode.Back));
             m.SetFloat("_SrcBlend", (float)(clear ? BlendMode.SrcAlpha : BlendMode.One));
             m.SetFloat("_DstBlend", (float)(clear ? BlendMode.OneMinusSrcAlpha : BlendMode.Zero));

@@ -37,6 +37,7 @@ Shader "Zurbax/Wet"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local_fragment _ ZURBAX_HOLES
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
@@ -109,12 +110,11 @@ Shader "Zurbax/Wet"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 dux = ddx(input.uv), duy = ddy(input.uv);
-                half4 c = SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, Square(input.uv, _BaseMap_TexelSize), dux, duy) * input.color;
-                if (_Cutoff > 0)
-                {
+                half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, Square(input.uv, _BaseMap_TexelSize)) * input.color;
+                #if defined(ZURBAX_HOLES)
                     clip(c.a - _Cutoff);
                     c.a = 1;
-                }
+                #endif
 
                 // The meshes change every frame and carry no tangents, so the bump directions come from the picture itself.
                 float3 n = normalize(input.normalWS) * (front ? 1.0 : -1.0);
@@ -123,7 +123,7 @@ Shader "Zurbax/Wet"
                 float3 t = px * dux.x + py * duy.x, b = px * dux.y + py * duy.y;
                 float scale = rsqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
                 float handed = dot(cross(dpx, dpy), n) < 0 ? -1.0 : 1.0;
-                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_BumpMap, sampler_BumpMap, Square(input.uv, _BumpMap_TexelSize), dux, duy), _Bump);
+                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, Square(input.uv, _BumpMap_TexelSize)), _Bump);
                 n = normalize((t * bump.x + b * bump.y) * scale * handed + n * bump.z);
 
                 float3 toEye = GetCameraPositionWS() - input.positionWS;

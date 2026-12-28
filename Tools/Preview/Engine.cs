@@ -110,7 +110,7 @@ namespace UnityEngine
     public sealed class Mesh : Object
     {
         internal Vector3[] V = new Vector3[0], N = new Vector3[0]; internal Vector2[] U = new Vector2[0]; internal Color32[] C = new Color32[0]; internal List<int[]> T = new List<int[]> { new int[0] }; internal BoneWeight[] W = new BoneWeight[0]; internal Matrix4x4[] Bind = new Matrix4x4[0];
-        internal bool Shut; internal static long Uploaded;
+        internal bool Shut; internal static long Uploaded, Sent; internal static int Fills; internal static readonly List<string> New = new List<string>();
         private void Edit() { Live(); if (Shut) Debug.LogError("Not allowed to change mesh '" + name + "' after UploadMeshData(true)"); }
         private void Same(int n, string what) { if (n != 0 && n != V.Length) Debug.LogError("Mesh." + what + " is out of bounds: " + n + " for " + V.Length + " vertices in '" + name + "'"); Uploaded += n; }
         public IndexFormat indexFormat { get; set; }
@@ -120,7 +120,7 @@ namespace UnityEngine
         public void UploadMeshData(bool shut) { Edit(); Shut |= shut; }
         public int subMeshCount { set { Edit(); while (T.Count < value) T.Add(new int[0]); while (T.Count > value) T.RemoveAt(T.Count - 1); } }
         public Vector3[] vertices { set { Edit(); V = (Vector3[])value.Clone(); } }
-        public void SetVertices(List<Vector3> v) { Edit(); V = v.ToArray(); Uploaded += V.Length; foreach (Vector3 p in V) if (p.Bad) { Debug.LogError("not a number in mesh " + name); break; } if (V.Length > 65535 && indexFormat == IndexFormat.UInt16) Debug.LogError("Mesh '" + name + "' has " + V.Length + " vertices with 16 bit indices"); }
+        public void SetVertices(List<Vector3> v) { Edit(); V = v.ToArray(); Uploaded += V.Length; Sent += V.Length * 24L; if (V.Length > 0) Fills++; if (V.Length > 1500) New.Add(name + " " + V.Length); foreach (Vector3 p in V) if (p.Bad) { Debug.LogError("not a number in mesh " + name); break; } if (V.Length > 65535 && indexFormat == IndexFormat.UInt16) Debug.LogError("Mesh '" + name + "' has " + V.Length + " vertices with 16 bit indices"); }
         public Vector2[] uv { set { Edit(); Same(value.Length, "uv"); U = (Vector2[])value.Clone(); } }
         public void SetUVs(int c, List<Vector2> u) { Edit(); Same(u.Count, "uvs"); U = u.ToArray(); }
         public void SetUVs(int c, Vector2[] u) { Edit(); Same(u.Length, "uvs"); U = (Vector2[])u.Clone(); }
@@ -176,6 +176,7 @@ namespace UnityEngine
         public Material(Shader s) { if (s == null) throw new ArgumentNullException("shader"); S = s; }
         public Texture mainTexture { get => Tex.TryGetValue("_BaseMap", out Texture t) ? t : null; set => Tex["_BaseMap"] = value; }
         public Color color { set { Live(); Tint = value; } }
+        internal readonly HashSet<string> Keys = new HashSet<string>(); public void EnableKeyword(string k) { Live(); Keys.Add(k); if (!Preview.Loop.ShaderText(S.name.Split('/').Last()).Contains(k)) Debug.LogError("shader " + S.name + " has no " + k); }
         public int renderQueue { get; set; } = 2000;
         private void Has(string n) { Live(); if (!Preview.Loop.ShaderText(S.name).Contains(n + "(")) Debug.LogError("Material: shader " + S.name + " has no property " + n); }
         public void SetFloat(string n, float v) { Has(n); F[n] = v; } public void SetVector(string n, Vector4 v) { Has(n); Vec[n] = v; } public void SetTexture(string n, Texture t) { Has(n); Tex[n] = t; }
@@ -247,8 +248,10 @@ namespace UnityEngine
     // ---------------------------------------------------------------- the rest
 
     public static class Time { public static float time, unscaledTime, unscaledDeltaTime; }
-    public static class Application { public const string version = "1.0", buildGUID = "7c41e09b", identifier = "com.zurbax.game"; public const bool isEditor = false; public static string dataPath => Path.Combine(persistentDataPath, "Data"); public static bool isMobilePlatform => Preview.Loop.Quest; public static string persistentDataPath; public static int targetFrameRate { set { } } }
+    public static class Application { public const string version = "1.0", buildGUID = "7c41e09b", identifier = "com.zurbax.game"; public const bool isEditor = false; public static string dataPath => Path.Combine(persistentDataPath, "Data"); public static bool isMobilePlatform => Preview.Loop.Quest; public static string persistentDataPath; public static int targetFrameRate { get; set; } = -1; }
     public static class QualitySettings { public static int vSyncCount { set { } } }
+    public struct RefreshRate { public double value => 60; } public struct Resolution { public RefreshRate refreshRateRatio => default; } public static class Screen { public static Resolution currentResolution => default; }
+    public struct FrameTiming { public double cpuMainThreadFrameTime, gpuFrameTime; } public static class FrameTimingManager { public static void CaptureFrameTimings() { } public static uint GetLatestTimings(uint n, FrameTiming[] t) => 0; }
     public enum CursorLockMode { None, Locked } public static class Cursor { public static CursorLockMode lockState { get; set; } }
     public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad, AfterAssembliesLoaded, BeforeSplashScreen, SubsystemRegistration }
     [AttributeUsage(AttributeTargets.Method)] public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute { public readonly RuntimeInitializeLoadType When; public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { When = t; } }
@@ -335,10 +338,13 @@ namespace UnityEngine.Rendering
     public enum BlendMode { Zero = 0, One = 1, SrcAlpha = 5, OneMinusSrcAlpha = 10 } public enum CompareFunction { Disabled, Never, Less, Equal, LessEqual, Greater, NotEqual, GreaterEqual, Always }
 }
 
+namespace UnityEngine.Rendering { public class RenderPipelineAsset : Object { } public static class GraphicsSettings { public static RenderPipelineAsset currentRenderPipeline { get; } = new Universal.UniversalRenderPipelineAsset(); } }
+namespace UnityEngine.Rendering.Universal { public sealed class UniversalRenderPipelineAsset : RenderPipelineAsset { public float renderScale { get; set; } = 1; public int msaaSampleCount { get; set; } = 4; } }
+
 namespace UnityEngine.XR
 {
     public enum TrackingOriginModeFlags { Unknown = 0, Device = 1, Floor = 2 }
-    public sealed class XRDisplaySubsystem : IntegratedSubsystem { public float foveatedRenderingLevel { set { } } }
+    public sealed class XRDisplaySubsystem : IntegratedSubsystem { public float foveatedRenderingLevel { set { } } public bool TryGetDisplayRefreshRate(out float hz) { hz = 72; return true; } }
     public sealed class XRInputSubsystem : IntegratedSubsystem { public event Action<XRInputSubsystem> trackingOriginUpdated; public bool TrySetTrackingOriginMode(TrackingOriginModeFlags f) => true; }
 }
 
@@ -370,6 +376,6 @@ namespace UnityEngine.InputSystem
     public sealed class Keyboard
     {
         public static Keyboard current { get; internal set; } = new Keyboard(); private readonly Dictionary<char, KeyControl> _k = new Dictionary<char, KeyControl>(); internal KeyControl K(char c) { if (!_k.TryGetValue(c, out KeyControl k)) _k[c] = k = new KeyControl(); return k; } internal IEnumerable<KeyControl> All => _k.Values;
-        public KeyControl aKey => K('a'); public KeyControl dKey => K('d'); public KeyControl fKey => K('f'); public KeyControl f8Key => K('8'); public KeyControl sKey => K('s'); public KeyControl mKey => K('m'); public KeyControl tKey => K('t'); public KeyControl wKey => K('w'); public KeyControl spaceKey => K(' '); public KeyControl leftShiftKey => K('^'); public KeyControl escapeKey => K('!'); public KeyControl backspaceKey => K('<');
+        public KeyControl aKey => K('a'); public KeyControl dKey => K('d'); public KeyControl fKey => K('f'); public KeyControl f3Key => K('3'); public KeyControl f8Key => K('8'); public KeyControl sKey => K('s'); public KeyControl mKey => K('m'); public KeyControl tKey => K('t'); public KeyControl wKey => K('w'); public KeyControl spaceKey => K(' '); public KeyControl leftShiftKey => K('^'); public KeyControl escapeKey => K('!'); public KeyControl backspaceKey => K('<');
     }
 }

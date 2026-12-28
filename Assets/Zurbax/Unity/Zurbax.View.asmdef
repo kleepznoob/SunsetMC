@@ -1,7 +1,7 @@
 {
     "name": "Zurbax.View",
     "rootNamespace": "Zurbax.View",
-    "references": ["Zurbax.Core", "Unity.InputSystem"],
+    "references": ["Zurbax.Core", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.XR.OpenXR"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

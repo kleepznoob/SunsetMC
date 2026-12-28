@@ -252,6 +252,17 @@ FoeView o = Foes(new[] { (new System.Numerics.Vector3(foeAt.x, foeAt.y, foeAt.z)
                 var c = U(at) + new Vector3(0, air ? -0.1f : -0.24f, 0); Only = v[0].Root; Shot($"ape{k:00}", c + new Vector3(air ? 0 : 0.35f, 0.25f, -2.1f), c, 46); Only = null; v[0].Free(); Frame();
             }
             break;
+        case "cost":
+            // What a frame costs in every mode, without the pictures. Run it on Mono too: that is what Unity's editor uses.
+            foreach (var (n, stage, mode) in new[] { ("lobby", 0, Mode.DiveRun), ("dive skies", 0, Mode.DiveRun), ("dive rust", 1, Mode.DiveRun), ("lap burn", 2, Mode.LastLap), ("hunt rust", 1, Mode.Hunt), ("monster skies", 0, Mode.Monster) })
+            {
+                if (n == "lobby") { Boot(null); Run(1); } else { Enter(stage, mode); Tap('t'); }
+                Run(1.5f); Loop.Cost(n, 5);
+            }
+            break;
+        case "slow":
+            // Plays a few rounds and prints every frame that took too long.
+            Loop.Slow = 4; Boot(null); Console.WriteLine("SLOW up"); Run(40); Enter(0, Mode.DiveRun); Console.WriteLine("SLOW in " + Now.Sim.Map.Name); Tap('t'); Run(25); Tap('t'); Enter(1, Mode.Hunt); Console.WriteLine("SLOW in " + Now.Sim.Map.Name); Tap('t'); Run(25); Loop.Slow = 1e9; break;
         case "clock":
             // The whole game at true speed and then sped up by half, against the real clock of this computer.
             foreach (float speed in new[] { 1f, 1.5f })

@@ -62,7 +62,7 @@ namespace Zurbax.View
 
         private static void Show(GameObject o, bool on) { if (o.activeSelf != on) o.SetActive(on); }
 
-        public void Tick(Core.Game g, Rig rig, float dt)
+        public void Tick(Core.Game g, Rig rig, float dt, string story)
         {
             Sim s = g.Sim; Ape me = s.Me; Transform eye = rig.Eye; bool stage = g.Phase == Phase.Stage;
             _gaze = Quaternion.Slerp(_gaze, Quaternion.LookRotation(eye.forward, Vector3.up), 1 - Mathf.Exp(-dt * (rig.Vr ? 5f : 60f)));
@@ -89,7 +89,7 @@ namespace Zurbax.View
             string say = g.BannerTime > 0 ? g.Banner : ""; if (stage && !me.Alive) say = Core.Game.Why(me.LastHurt);
             _banner.Set(say, 0.075f, me.Alive ? 0xFFE45C : 0xFF5A46, true, true, 1.7f);
             _bigFor -= dt; if (_bigFor <= 0) _big.Set("", 0.26f, 0xFFFFFF, true, true, 3f);
-            _help.Set(rig.Leaving > 0.1f && g.Phase != Phase.Lobby ? "HOLD TO LEAVE" : rig.Vr || Time.time > 14f ? "" : "WASD + SPACE push   SHIFT hard push   MOUSE look   CLICK dive / touch   F grab and rip   T watch a demo", 0.045f, 0xFFFFFF, false, true, 1.9f);
+            _help.Set(story != "" ? story : rig.Leaving > 0.1f && g.Phase != Phase.Lobby ? "HOLD TO LEAVE" : rig.Vr || Time.time > 14f ? "" : "WASD + SPACE push   SHIFT hard push   MOUSE look   CLICK dive / touch   F grab and rip   T watch a demo", 0.045f, 0xFFFFFF, false, true, 1.9f);
 
             // The wrist.
             bool leftWrist = me.LeftArm || !me.RightArm; Vector3 hand = Art.V(leftWrist ? me.HandL : me.HandR);

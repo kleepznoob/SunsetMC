@@ -24,6 +24,8 @@ namespace Zurbax.Core
 
         /// <summary>Why the mouth is not listening, if it is not. The client fills this in.</summary>
         public string MicNote = "";
+        /// <summary>How smoothly it runs, for the settings page. Also from the client.</summary>
+        public string Speed = "";
 
         private void ComputerPads()
         {
@@ -61,6 +63,7 @@ namespace Zurbax.Core
                 case Page.Color: pc.Body = Looks.FurNames[Me.Fur] + (Me.Fur < Looks.Common ? "      THE BIG FOUR COME FROM RIPPING" : "      1 RIP IN " + Looks.RareOdds[Me.Fur - Looks.Common]); break;
                 case Page.Name: pc.Body = "TYPE IT ON THE KEYS:"; pc.Foot = Me.Name + (Me.Name.Length < Profile.NameMax ? "_" : ""); break;
                 case Page.Settings:
+                    if (Speed != "") pc.Title += "   " + Speed;
                     Knob("turn", "TURN", Me.SnapTurn == 0 ? "SMOOTH" : "SNAP " + Me.SnapTurn); Knob("gore", "GORE", Me.Gore == 0 ? "RED" : Me.Gore == 1 ? "CONFETTI" : "OFF");
                     Knob("vig", "TUNNEL VISION", Me.Vignette ? "ON" : "OFF"); Knob("vol", "VOLUME", ((int)Math.Round(Me.Volume * 100)).ToString()); Knob("music", "MUSIC", ((int)Math.Round(Me.Music * 100)).ToString());
                     Knob("mic", "TALKING MOUTH", !Me.Mic ? "OFF" : MicNote == "" ? "ON" : MicNote); Find("mic").Off = Me.Mic && MicNote != ""; if (Net != null) Knob("voice", "VOICE CHAT", Me.Voice ? "ON" : "OFF"); break;

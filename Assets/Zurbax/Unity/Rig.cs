@@ -32,6 +32,7 @@ namespace Zurbax.View
         private readonly InputAction _headPos, _headRot, _stick, _leave, _menu;
         private readonly InputAction[] _pos = new InputAction[2], _aim = new InputAction[2], _grip = new InputAction[2], _pull = new InputAction[2];
         private readonly List<XRDisplaySubsystem> _displays = new List<XRDisplaySubsystem>();
+        public List<XRDisplaySubsystem> Displays => _displays;
         private readonly List<XRInputSubsystem> _inputs = new List<XRInputSubsystem>();
         private readonly ArmDriver _arms = new ArmDriver();
         private Autopilot _pilot;
@@ -87,8 +88,6 @@ namespace Zurbax.View
             Cursor.lockState = CursorLockMode.None; Demo = false;
             SubsystemManager.GetSubsystems(_inputs);
             foreach (XRInputSubsystem s in _inputs) { s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor); s.trackingOriginUpdated += _ => _recentre = true; }
-            // Saves a lot of pixels at the edges, where a headset's lenses blur them anyway. Does nothing where it is unsupported.
-            foreach (XRDisplaySubsystem d in _displays) d.foveatedRenderingLevel = 0.6f;
         }
 
         private void ReadDevices()

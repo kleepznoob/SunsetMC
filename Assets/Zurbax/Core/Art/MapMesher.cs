@@ -19,7 +19,9 @@ namespace Zurbax.Core
     public static class MapMesher
     {
         public const int Cells = 8;
-        private const float Tile = 2f, Pad = 0.035f, InkWidth = 0.032f;
+        private const float Tile = 2f, InkWidth = 0.032f;
+        /// <summary>A tile is 60 pixels in a cell of 64. The rest repeats it, so tiles meet without a seam and far away no cell leaks into the next.</summary>
+        private const float Pad = 2f / 64;
 
         public static List<MapPiece> Build(MapDef map)
         {
@@ -83,6 +85,21 @@ namespace Zurbax.Core
             return new Vector3(k, k, k * M.Lerp(1f, 1.05f, 1 - k));
         }
 
+        private static float Ease(float t) => t * t * (3 - 2 * t);
+
+        /// <summary>Big soft patches that do not follow the blocks, a few metres across, so a long floor never looks stamped.</summary>
+        private static float Patch(Vector3 p)
+        {
+            float At(int x, int y, int z) => MeshData.Hash(new Vector3(x, y, z));
+            float Layer(Vector3 q)
+            {
+                int x = (int)Math.Floor(q.X), y = (int)Math.Floor(q.Y), z = (int)Math.Floor(q.Z); float a = Ease(q.X - x), b = Ease(q.Y - y), c = Ease(q.Z - z);
+                float Side(int k) => M.Lerp(M.Lerp(At(x, y, k), At(x + 1, y, k), a), M.Lerp(At(x, y + 1, k), At(x + 1, y + 1, k), a), b);
+                return M.Lerp(Side(z), Side(z + 1), c);
+            }
+            return 0.84f + 0.32f * (0.65f * Layer(p / 9f) + 0.35f * Layer(p / 3.7f + new Vector3(7, 3, 5)));
+        }
+
         private static void Box(MeshData o, Shape s, Func<Vector3, Vector3> P)
         {
             Vector3 h = s.Half;
@@ -95,7 +112,7 @@ namespace Zurbax.Core
                 // Pictures like signs, crates and glowing panels are stretched to fit; everything else tiles.
                 bool fit = s.Mat == Mat.Crate || s.Mat == Mat.Sign || s.Mat == Mat.Glow || s.Mat == Mat.Bounce || s.Mat == Mat.Beacon;
                 int nu = fit ? 1 : Math.Max(1, (int)Math.Ceiling(w / Tile - 0.05f)), nv = fit ? 1 : Math.Max(1, (int)Math.Ceiling(t / Tile - 0.05f));
-                bool flip = Vector3.Dot(Vector3.Cross(u, v), n) > 0;
+                bool flip = Vector3.Dot(Vector3.Cross(u, v), n) > 0; bool plain = Glowing(s.Mat) || s.Mat == Mat.Sign || s.Mat == Mat.Ink;
                 for (int i = 0; i < nu; i++)
                     for (int j = 0; j < nv; j++)
                     {
@@ -110,7 +127,7 @@ namespace Zurbax.Core
                             bool ku = k == 1 || k == 2, kv = k >= 2;
                             float a = (ku ? a1 : a0) - w * 0.5f, b = (kv ? b1 : b0) - t * 0.5f;
                             Vector3 p = P(c + u * a + v * b);
-                            o.Vert(p, Light(wn, s.Mat, top ? 0 : t * 0.5f - b), Cell(s.Mat, top, ku ? ul : 0, kv ? 1 : 1 - vl));
+                            o.Vert(p, Light(wn, s.Mat, top ? 0 : t * 0.5f - b) * (plain ? 1 : Patch(p)), Cell(s.Mat, top, ku ? ul : 0, kv ? 1 : 1 - vl));
                         }
                         if (flip) o.Quad(q, q + 1, q + 2, q + 3); else o.Quad(q, q + 3, q + 2, q + 1);
                     }

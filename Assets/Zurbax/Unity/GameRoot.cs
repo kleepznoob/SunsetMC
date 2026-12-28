@@ -20,6 +20,8 @@ namespace Zurbax.View
         private int _room = -1;
         private float _saveIn = -1, _left;
         private readonly Mic _mic = new Mic();
+        private Frames _frames;
+        private bool _telling;
         private PlayerInput _last;
 
         private static string SavePath => Path.Combine(Application.persistentDataPath, "zurbax.txt");
@@ -36,8 +38,7 @@ namespace Zurbax.View
         {
             MapView.Prepare();
             foreach (Camera c in FindObjectsByType<Camera>(FindObjectsSortMode.None)) c.gameObject.SetActive(false);
-            QualitySettings.vSyncCount = 0;
-            if (!Application.isMobilePlatform) Application.targetFrameRate = -1;
+            QualitySettings.vSyncCount = 0; _frames = new Frames();
 
             _me = Open(); _rig = new Rig(); _boot = new BootView(); _load = Load(); _steps = 0;
         }
@@ -125,7 +126,7 @@ namespace Zurbax.View
         private void Unplug() { }
 #endif
 
-        private void OnDestroy() { Unplug(); if (_rig != null) _rig.Free(); Save(); }
+        private void OnDestroy() { Unplug(); if (_rig != null) _rig.Free(); if (_frames != null) _frames.Free(); Save(); }
         private void OnApplicationPause(bool paused) { if (paused) Save(); }
         private void OnApplicationQuit() => Save();
 
@@ -139,7 +140,8 @@ namespace Zurbax.View
 
         private void Update()
         {
-            if (Waiting()) return;
+            bool waiting = Waiting(); _frames.Tick(_rig.Vr, _rig.Displays, Time.unscaledDeltaTime); if (waiting) return;
+            _game.Speed = _frames.Note; if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.f3Key.wasPressedThisFrame) _telling = !_telling;
             float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.0005f, 0.1f);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // F8 shows what a rooted headset gets to see.
@@ -184,7 +186,7 @@ namespace Zurbax.View
             while (_apes.Count < s.Apes.Count) _apes.Add(new ApeView(s.Apes[_apes.Count]));
             foreach (ApeView a in _apes) { a.Taller = _foes.Taller(a.Ape); a.Tick(_rig, s, _fx, dt, blood); }
             if (_twin != null) _twin.Tick(_rig, s, _fx, dt, blood);
-            _gibs.Tick(s, _fx, blood); _gore.Tick(_game.Gore, eye); _pads.Tick(); _hud.Tick(_game, _rig, dt); _sfx.Tick(_game, dt);
+            _gibs.Tick(s, _fx, blood); _gore.Tick(_game.Gore, eye); _pads.Tick(); _hud.Tick(_game, _rig, dt, _telling ? _frames.Story : ""); _sfx.Tick(_game, dt);
             if (s.Me.Alive && s.Me.Vel.Length() > 11f && UnityEngine.Random.value < 0.35f)
             {
                 Vector3 v = Art.V(s.Me.Vel), at = eye + v * 0.35f + UnityEngine.Random.insideUnitSphere * 2.2f; _fx.Line(at, at - v.normalized * 1.4f, 0.012f, new Color(1, 1, 1, 0.5f));

@@ -20,22 +20,25 @@ namespace Zurbax.View
         private int _read;
         private float _wait, _quiet;
         private bool _asked;
+        private int _fails;
 
         public void Tick(bool want, float dt)
         {
-            if (!want) { if (_clip != null) Stop(); _asked = false; Note = ""; Voice.Hush(dt); return; }
+            if (!want) { if (_clip != null) Stop(); _asked = false; _fails = 0; _wait = 0; Note = ""; Voice.Hush(dt); return; }
             if (_clip == null)
             {
-                Voice.Hush(dt); if ((_wait -= dt) > 0) return; _wait = 2f;
+                Voice.Hush(dt); if ((_wait -= dt) > 0) return;
+                // Asking the computer for its microphones can hold up the whole picture, so it is asked less and less often.
+                _wait = _fails < 1 ? 2f : _fails < 3 ? 15f : 120f;
                 if (!Allowed()) return;
-                if (Microphone.devices.Length == 0) { Note = "NO MIC"; return; }
-                _clip = Microphone.Start(null, true, 1, Rate); _read = 0; _quiet = 0; Note = _clip == null ? "MIC IS BUSY" : ""; return;
+                if (Microphone.devices.Length == 0) { _fails++; Note = "NO MIC"; return; }
+                _clip = Microphone.Start(null, true, 1, Rate); _read = 0; _quiet = 0; Note = _clip == null ? "MIC IS BUSY" : ""; _fails++; return;
             }
             // Taking the headset off, or another app, can cut it short. Then it simply starts again.
             if (!Microphone.IsRecording(null)) { Stop(); return; }
             int at = Microphone.GetPosition(null), fresh = (at - _read + Rate) % Rate;
             if (fresh < Window / 2) { if ((_quiet += dt) > 0.12f) Voice.Hush(dt); return; }
-            _clip.GetData(_new, (at - Window + Rate) % Rate); _read = at; Voice.Hear(_new, Window, Rate, dt + _quiet); _quiet = 0;
+            _clip.GetData(_new, (at - Window + Rate) % Rate); _read = at; Voice.Hear(_new, Window, Rate, dt + _quiet); _quiet = 0; _fails = 0;
         }
 
         private void Stop() { Microphone.End(null); if (_clip != null) Object.Destroy(_clip); _clip = null; }

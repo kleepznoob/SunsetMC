@@ -9,7 +9,7 @@ namespace Zurbax.EditorTools
     {
         private const string Root = "Assets/Zurbax/Resources/";
 
-        public override uint GetVersion() => 6;
+        public override uint GetVersion() => 7;
 
         private void OnPreprocessTexture()
         {
@@ -19,7 +19,7 @@ namespace Zurbax.EditorTools
             bool picture = !tiles && !sky && !bumps;
             t.textureType = bumps ? TextureImporterType.NormalMap : TextureImporterType.Default;
             t.sRGBTexture = !bumps; t.npotScale = TextureImporterNPOTScale.ToNearest; t.maxTextureSize = 2048; t.isReadable = false;
-            t.mipmapEnabled = true; t.streamingMipmaps = false; t.filterMode = FilterMode.Trilinear; t.anisoLevel = tiles || sky ? 6 : 3;
+            t.mipmapEnabled = true; t.streamingMipmaps = false; t.filterMode = FilterMode.Trilinear; t.anisoLevel = tiles ? 4 : 2;
             t.wrapModeU = tiles || sky ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; t.wrapModeV = tiles ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             // Blood and soak use alpha as a pattern, so their colours must be left alone where alpha is low.
             t.alphaIsTransparency = picture && t.DoesSourceTextureHaveAlpha();

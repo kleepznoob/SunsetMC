@@ -13,7 +13,7 @@ void main() { vec4 w = M * vec4(p, 1.); ws = w.xyz; mat3 m = mat3(M); nw = trans
 const HEAD = `#version 300 es
 precision highp float; in vec4 col; in vec2 uv; in vec3 ws, nw; out vec4 o; uniform sampler2D map, bmp; uniform float cut, alphaOnly, fogAmount, wet, coverage; uniform vec3 eye, fog; uniform vec2 range;
 float fogAt(float away) { return clamp((away - range.x) * range.y, 0., 1.) * fogAmount; }
-vec4 pix(sampler2D m, vec2 uv, float plain) { vec2 z = vec2(textureSize(m, 0)), p = uv * z, w = max(fwidth(p), 1e-4), e = floor(p + .5); return textureGrad(m, mix((e + clamp((p - e) / w, -.5, .5)) / z, uv, plain), dFdx(uv), dFdy(uv)); }
+vec4 pix(sampler2D m, vec2 uv, float plain) { vec2 z = vec2(textureSize(m, 0)), p = uv * z, w = fwidth(p), e = floor(p + .5); return texture(m, mix(mix(e + clamp((p - e) / max(w, 1e-4), -.5, .5), p, clamp(w * 2. - 1., 0., 1.)) / z, uv, plain)); }
 uniform vec4 Dark, Torch, TorchWay, Fire;
 vec3 night(vec3 rgb, vec3 at) {
   if (Dark.x <= 0.) return rgb; vec3 n = cross(dFdx(at), dFdy(at)); n *= inversesqrt(max(dot(n, n), 1e-20)); vec3 to = at - Torch.xyz; float far = max(length(to), .05); to /= far; float mid = dot(to, TorchWay.xyz);

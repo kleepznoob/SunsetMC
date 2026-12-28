@@ -77,8 +77,32 @@ namespace Preview
             InputState.currentUpdateType = InputUpdateType.BeforeRender; InputSystem.After(); InputState.currentUpdateType = InputUpdateType.Dynamic;
             double ms = (Stopwatch.GetTimestamp() - t) * 1000.0 / Stopwatch.Frequency; b = GC.GetAllocatedBytesForCurrentThread() - b;
             Frames++; Bytes += b; if (b < 500_000) { Calm++; CalmBytes += b; } Worst = Math.Max(Worst, b); Ms += ms; WorstMs = Math.Max(WorstMs, ms);
-            Object.Bury();
+            Tell(ms, b); Object.Bury();
             foreach (var k in Keyboard.current.All) k.Was = k.Down; Mouse.current.leftButton.Was = Mouse.current.leftButton.Down; Mouse.current.delta.V = default;
+        }
+
+        /// <summary>Prints every slow frame, and which meshes were made in it.</summary>
+        public static double Slow = 1e9;
+        private static void Tell(double ms, long b) { if (ms > Slow) Console.WriteLine($"SLOW {Time.time,6:0.0}s {Now?.Phase} {ms,6:0.0} ms, {b / 1024} KB: " + string.Join(", ", Mesh.New.GroupBy(n => n).Select(g => g.Count() + " x " + g.Key).Take(9))); Mesh.New.Clear(); }
+
+        /// <summary>Everything switched on right now, seen or not: how much there is to draw and to bend.</summary>
+        public static void Weigh(string name)
+        {
+            long bent = 0, still = 0, bentTris = 0, stillTris = 0; int bends = 0, stills = 0; var by = new Dictionary<string, long>();
+            foreach (GameObject g in GameObject.All) if (g.activeInHierarchy) foreach (Component c in g.Parts) if (c is Renderer r && r.enabled)
+            {
+                Mesh m = r is SkinnedMeshRenderer s ? s.sharedMesh : g.GetComponent<MeshFilter>()?.sharedMesh; if (m == null || m.V.Length == 0) continue; long t = m.T.Sum(x => (long)x.Length) / 3;
+                if (r is SkinnedMeshRenderer) { bent += m.V.Length; bentTris += t; bends++; } else { still += m.V.Length; stillTris += t; stills++; }
+                string n = g.name.Split(' ')[0]; by.TryGetValue(n, out long had); by[n] = had + m.V.Length;
+            }
+            Console.WriteLine($"WEIGHT {name,-14} {bends} bent with {bent / 1000}k corners, {bentTris / 1000}k triangles; {stills} still with {still / 1000}k corners, {stillTris / 1000}k triangles.  " + string.Join(", ", by.OrderByDescending(k => k.Value).Take(9).Select(k => k.Key + " " + k.Value / 1000 + "k")));
+        }
+
+        /// <summary>Times this many seconds of play and prints the middle, the slow end and the rubbish left behind.</summary>
+        public static void Cost(string name, float seconds)
+        {
+            int n = (int)(seconds / Dt); var ms = new double[n]; long junk = Bytes, sent = Mesh.Sent; int fills = Mesh.Fills; for (int i = 0; i < n; i++) { double was = Ms; Frame(); ms[i] = Ms - was; }
+            Array.Sort(ms); Shot("cost"); Weigh(name); Console.WriteLine($"COST {name,-14} apes {Now.Sim.Apes.Count}  half of the frames under {ms[n / 2]:0.00} ms, 95% under {ms[n * 95 / 100]:0.00}, worst {ms[n - 1]:0.0}   {(Bytes - junk) / n / 1024.0:0.0} KB rubbish   {(Mesh.Fills - fills) / (double)n:0.0} meshes and {(Mesh.Sent - sent) / n / 1024.0:0} KB sent   {LastDraws} draws, {LastTris / 1000}k triangles");
         }
 
         /// <summary>Who allocates: each part of the client on its own, many times over.</summary>
@@ -90,7 +114,7 @@ namespace Preview
             Zurbax.Core.PlayerInput input = default; One("read", () => input = Rig.Read(g, dt)); One("step", () => g.Step(input, dt)); One("follow", () => Rig.Follow());
             One("fx", () => { fx.Begin(Rig.Eye, dt); fx.End(); }); One("map", () => { fx.Begin(Rig.Eye, dt); map.Tick(eye, fx); }); One("foes", () => foes.Tick(g.Sim, eye, fx, dt, blood));
             One("apes", () => { foreach (ApeView a in apes) a.Tick(Rig, g.Sim, fx, dt, blood); }); { var h = g.Sim.Me.Head; One("cast", () => g.Sim.World.SphereCast(h, h + Zurbax.Core.M.Down * 14f, 0.1f, out _)); var pose = new Zurbax.Core.ApePose(); One("solve", () => pose.Solve(h, System.Numerics.Quaternion.Identity, h, h, null, null, default, dt)); var o = new GameObject("x").transform; var par = new GameObject("y").transform; o.SetParent(par, false); One("transform", () => o.SetPositionAndRotation(eye, Quaternion.identity)); var tag = new Letters(null); One("tag", () => tag.Set("abc  " + 5, 0.1f, 0xFFFFFF, true, true, 3f)); }
-            One("gibs", () => gibs.Tick(g.Sim, fx, blood)); One("gore", () => gore.Tick(g.Gore, eye)); One("pads", () => pads.Tick()); One("hud", () => hud.Tick(g, Rig, dt)); One("sfx", () => sfx.Tick(g, dt)); One("tidy", Letters.Tidy);
+            One("gibs", () => gibs.Tick(g.Sim, fx, blood)); One("gore", () => gore.Tick(g.Gore, eye)); One("pads", () => pads.Tick()); One("hud", () => hud.Tick(g, Rig, dt, "")); One("sfx", () => sfx.Tick(g, dt)); One("tidy", Letters.Tidy);
         }
 
         public static void Run(float seconds, Func<bool> until = null) { int n = (int)(seconds / Dt); for (int i = 0; i < n && !(until != null && until()); i++) Frame(); }
@@ -164,7 +188,7 @@ namespace Preview
                     if (r.Mats.Length != m.T.Count) Debug.LogWarning(g.name + " has " + r.Mats.Length + " materials for " + m.T.Count + " submeshes");
                     for (int k = 0; k < Math.Min(r.Mats.Length, m.T.Count); k++)
                     {
-                        Material a = r.Mats[k]; int[] t = m.T[k]; if (t.Length == 0) continue; if (a == null) { Debug.LogError(g.name + " is drawn with a destroyed material"); continue; }
+                        Material a = r.Mats[k]; int[] t = m.T[k]; if (t.Length == 0) continue; if (a == null) { Debug.LogError(g.name + " is drawn with a destroyed material"); continue; } if (a.F.TryGetValue("_Cutoff", out float cut) && cut > 0 != a.Keys.Contains("ZURBAX_HOLES")) Debug.LogError(g.name + " has holes but not the shader for them, or the other way round");
                         tris += t.Length / 3; long io = at; foreach (int i in t) bin.Write(i); at += t.Length * 4L;
                         string Tex(string n) => a.Tex.TryGetValue(n, out Texture x) && x != null ? x.name : ""; Color tint = a.Tint.linear; Vector4 sc = a.Vec.TryGetValue("_Scroll", out Vector4 sv) ? sv : default;
                         draws.Add((a.renderQueue, a.renderQueue > 2500 ? -(w.Point(box.center) - eye).magnitude : (w.Point(box.center) - eye).magnitude, "{" + where + ",\"i\":" + io + ",\"c\":" + t.Length + ",\"name\":\"" + g.name.Replace("\"", "'") + "\",\"q\":" + a.renderQueue + ",\"sh\":\"" + a.S.name + "\",\"tex\":\"" + Tex("_BaseMap") + "\",\"bump\":\"" + Tex("_BumpMap") + "\",\"tint\":[" + N(tint.r) + "," + N(tint.g) + "," + N(tint.b) + "," + N(tint.a) + "],\"scroll\":[" + N(sc.x) + "," + N(sc.y) + "],\"m\":[" + V(w.X) + ",0," + V(w.Y) + ",0," + V(w.Z) + ",0," + V(w.T) + ",1],\"f\":{" + string.Join(",", a.F.Select(p => "\"" + p.Key + "\":" + N(p.Value))) + "}}"));
