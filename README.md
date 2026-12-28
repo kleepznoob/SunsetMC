@@ -68,7 +68,7 @@ How it works: there is no server in the middle. Every machine runs the whole gam
 
 `website/` is the page for the game: plain files, nothing to build. The first screen is a real piece of a map drawn live, the vote wall changes the map, and the monsters can be pulled apart. To look at it on your own computer: `cd website && python3 -m http.server`, then open `localhost:8000`.
 
-On Vercel, make a project from this repository and set **Root Directory** to `website`. When the game has a Steam page, put its link in `STEAM` at the top of `website/main.js` and the button shows up.
+It is live at https://zurbax.vercel.app. That version was uploaded by hand, so a push does not change it. To have Vercel follow this repository, connect it in the project's Git settings and set **Root Directory** to `website`. When the game has a Steam page, put its link in `STEAM` at the top of `website/main.js` and the button shows up.
 
 ## What there is to grind for
 
