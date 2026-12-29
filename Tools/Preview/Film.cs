@@ -19,7 +19,7 @@ namespace Preview
     /// grab and pull like anybody's would. Every tick on screen is the game being asked whether it really happened.
     /// film.js turns what this writes into pictures.
     /// </summary>
-    public static class Film
+    public static partial class Film
     {
         private static readonly int Every = 3 * Math.Max(1, int.TryParse(Environment.GetEnvironmentVariable("EVERY"), out int e) ? e : 1);
         private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -130,9 +130,9 @@ namespace Preview
 
         // ---------------------------------------------------------------- the film
 
-        private static void Cap(string title, string sub = "") { _title = title; _sub = sub; }
+        private static void Cap(string title, string sub = "") { if (_bare) return; _title = title; _sub = sub; }
         /// <summary>Asks the game. A yes is a green tick on screen, a no a red cross. Neither is ever made up.</summary>
-        private static void Check(string what, bool ok) { Ticks.Add((what, ok, FilmTime)); Console.WriteLine((ok ? "OK " : "NO ") + _title + " | " + what); }
+        private static void Check(string what, bool ok) { if (!_bare) Ticks.Add((what, ok, FilmTime)); Console.WriteLine((ok ? "OK " : "NO ") + _title + " | " + what); }
         private static bool Had(EvKind k, Func<Ev, bool> also = null) => Seen.Any(e => e.Kind == k && (also == null || also(e)));
         private static void Clear() { Ticks.Clear(); Seen.Clear(); }
 
@@ -141,7 +141,7 @@ namespace Preview
             string n = "f" + _files++.ToString("00000"), old = Path.Combine(Out, "f" + Math.Max(0, _files - 24).ToString("00000") + ".cap");
             while (_files > 24 && File.Exists(old)) System.Threading.Thread.Sleep(3);
             TextWriter say = Console.Out; Console.SetOut(TextWriter.Null);
-            if (_cam == null) Shot(n, null, null, _fov); else { (Vector3 a, Vector3 b, float fov) = _cam(); Double(true); Shot(n, a, b, fov, "Messages,Wrist,Bars,Tunnel,Fade,Blood in eyes"); Double(false); }
+            if (_cam == null) Shot(n, null, null, _fov, _bare ? Hud : ""); else { (Vector3 a, Vector3 b, float fov) = _cam(); Double(true); Shot(n, a, b, fov, Hud + ",Tunnel,Fade,Blood in eyes"); Double(false); }
             Console.SetOut(say); string T(string s) => "\"" + s.Replace("\"", "'") + "\"";
             string cap = "{\"title\":" + T(_title) + ",\"sub\":" + T(_sub) + ",\"black\":" + _black.ToString(Inv) + ",\"ticks\":[" + string.Join(",", Ticks.Skip(Math.Max(0, Ticks.Count - 6)).Select(t => "[" + T(t.Text) + "," + (t.Ok ? "true" : "false") + "," + (FilmTime - t.At).ToString(Inv) + "]")) + "]}";
             string f = Path.Combine(Out, n); File.WriteAllText(f + ".tmp", cap); File.Move(f + ".tmp", f + ".cap");
@@ -215,7 +215,7 @@ namespace Preview
                 case "foes3": foreach (Foe f in new[] { Foe.Ticky, Foe.Bulby, Foe.Boxy }) Trick(f); break;
                 case "dark": Dark(); break;
                 case "cheat": Cheat(); break;
-                default: throw new Exception("no clip called " + clip);
+                default: Trailer(clip); break;
             }
         }
 
@@ -336,7 +336,7 @@ namespace Preview
         {
             int stage = kind == Foe.Lootie || kind == Foe.Bulby || kind == Foe.Boxy ? 1 : kind == Foe.Magno || kind == Foe.Ticky || kind == Foe.Bomby ? 2 : 0; Enemy e = Meet(stage, kind); string name = Zurbax.Core.Sim.FoeNames[(int)kind], skill = Zurbax.Core.Sim.FoeSkills[(int)kind];
             Cap(name, char.ToUpper(skill[0]) + skill.Substring(1).ToLowerInvariant()); Clear(); _fov = 64; e.Pos = Me.Head + M.Forward * (kind == Foe.Lootie ? 2.1f : kind == Foe.Boxy ? 6.5f : kind == Foe.Ticky ? 3.6f : 5f) + (kind == Foe.Boxy ? M.Down * 0.1f : kind == Foe.Lootie ? M.Down * 0.25f : M.Up * 0.4f); e.Spot = e.Pos; e.Next = kind == Foe.Lootie ? 1.2f : 0.5f; if (kind == Foe.Bomby) e.Trick = Zurbax.Core.Sim.Throws;
-            if (kind == Foe.Shreddy) { e.Next = 999; _cam = () => (U(Me.Head) + new Vector3(6.6f, 3.4f, -7.2f), U(Me.Head) + Vector3.up * 0.4f, 46); }
+            if (kind == Foe.Shreddy) { e.Next = 999; _cam = () => (U(Me.Head) + _close, U(Me.Head) + Vector3.up * (_bare ? 1.1f : 0.4f), _bare ? 58 : 46); }
             float up = kind == Foe.Boxy || kind == Foe.Lootie || kind == Foe.Disc ? 0 : 0.4f, done = -1; int away = 0; Face(e.Pos + M.Up * up, true); _on = kind != Foe.Shreddy; _turn = 9; bool struck = false; float scrap = Now.Sim.Scrap = 80, lost = 0;
             bool Did() => kind switch
             {

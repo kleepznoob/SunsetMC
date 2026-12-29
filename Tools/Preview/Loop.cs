@@ -168,9 +168,10 @@ namespace Preview
                 }
                 at += v.Length * 36L; return s;
             }
+            string[] away = hide == "" ? new string[0] : hide.Split(','); bool Away(Transform t) { for (; !(t is null); t = t.Parent) if (away.Contains(t.gameObject.name)) return true; return false; }
             foreach (GameObject g in GameObject.All)
             {
-                if (!g.activeInHierarchy || hide != "" && hide.Split(',').Contains(g.name)) continue;
+                if (!g.activeInHierarchy || away.Length > 0 && Away(g.transform)) continue;
                 if (Only != null) { Transform up = g.transform; while (!(up.Parent is null)) up = up.Parent; if (up.gameObject != Only) continue; }
                 foreach (Component part in g.Parts)
                 {

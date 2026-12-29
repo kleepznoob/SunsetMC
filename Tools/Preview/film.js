@@ -1,7 +1,7 @@
 // node Tools/Preview/film.js <folder> <one picture in n> <clip> ...   Plays clips of Film.cs and turns each into <folder>/<clip>.mp4 with its sounds in <clip>.sounds.json.
 // With n above 1 it only makes a sheet of every nth picture, to look a clip over quickly.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), { spawn, execFileSync } = require('child_process');
-const [dir, every, ...clips] = process.argv.slice(2), sheet = +every > 1, root = path.join(__dirname, '../..'), res = path.join(root, 'Assets/Zurbax/Resources'), out = path.resolve(dir), W = sheet ? 640 : 1280, H = W * 9 / 16;
+const [dir, every, ...clips] = process.argv.slice(2), sheet = +every > 1, root = path.join(__dirname, '../..'), res = path.join(root, 'Assets/Zurbax/Resources'), out = path.resolve(dir), W = sheet ? 640 : +process.env.WIDE || 1280, H = W * 9 / 16;
 const dotnet = process.env.DOTNET || 'dotnet', game = path.join(__dirname, 'bin/Release/net8.0/Preview.dll'), type = { '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ttf': 'font/ttf' };
 const nap = t => new Promise(r => setTimeout(r, t));
 async function one(clip) {
