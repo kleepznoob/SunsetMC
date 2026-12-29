@@ -11,19 +11,20 @@ CUT = [
     ('t_wide', 0, 6, SKIES, None, None, 1),
     ('t_eyes0', 2.1, 8, SKIES, 'YOUR ARMS|ARE YOUR LEGS', (.06, .62), 1),
     ('t_front0', .2, 6, SKIES, None, None, 1),
-    ('t_pack', .4, 8, SKIES, 'THE SLOWEST|GET CUT', (.56, .07), 1),
+    ('t_pack', .4, 8, SKIES, 'THE SLOWEST|GET CUT', (.5, .07), 1),
     ('t_burn', 3.9, 4, SKIES, None, None, 1),
-    ('t_worm', .9, 6, BURN, 'THEY LIVE HERE', (.05, .07), 1.2),
-    ('t_foes', .9, 4, BURN, None, None, 1), ('t_bomb', 1.4, 4, BURN, None, None, 1), ('t_foes', 3.3, 3, BURN, None, None, 1), ('t_foes', 5.4, 3, BURN, None, None, 1), ('t_foes', 8.6, 4, BURN, None, None, 1),
-    ('t_cubey', 2.5, 8, BURN, 'GRAB ONE|AND PULL', (.06, .62), 1.2),
-    ('t_rip', .7, 4, BURN, None, None, 1.2), ('t_rip', 3.7, 4, BURN, None, None, 1.2), ('t_rip', 6, 4, BURN, None, None, 1.2), ('t_rip', 8.7, 4, BURN, None, None, 1.2),
-    ('t_glass', 0, 6, MONSTER, 'OR BE|THE MONSTER', (.05, .07), 1),
-    ('t_mon5', 8.2, 4, MONSTER, None, None, 1.2), ('t_mon2', 10.9, 4, MONSTER, None, None, 1.2), ('t_mon0', 5.6, 4, MONSTER, None, None, 1.2), ('t_hunt', 5.2, 4, MONSTER, None, None, 1.2),
-    ('t_five', 2.4, 4, MONSTER, 'THEN HIGH FIVE|ABOUT IT', (.05, .07), 1),
+    ('t_worm', .5, 8, BURN, 'THEY LIVE HERE', (.05, .07), 1.2),
+    ('t_foes', .9, 4, BURN, None, None, 1), ('t_bomb', 1.4, 4, BURN, None, None, 1), ('t_foes', 3.75, 3, BURN, None, None, 1), ('t_foes', 5.95, 3, BURN, None, None, 1), ('t_foes', 8.9, 4, BURN, None, None, 1),
+    ('t_cubey', 2.75, 6, BURN, 'GRAB ONE|AND PULL', (.06, .62), 1.2),
+    ('t_rip', .7, 4, BURN, None, None, 1.2), ('t_rip', 3.7, 4, BURN, None, None, 1.2), ('t_rip', 6.3, 4, BURN, None, None, 1.2), ('t_rip', 9.2, 4, BURN, None, None, 1.2),
+    ('t_glass', 0, 6, MONSTER, 'OR BE|THE MONSTER', (.05, .72), 1),
+    ('t_mon5', 2.0, 4, MONSTER, None, None, 1.2), ('t_mon2', 6.9, 4, MONSTER, None, None, 1.2), ('t_mon0', 7.7, 4, MONSTER, None, None, 1.2), ('t_hunt', 6.2, 4, MONSTER, None, None, 1.2),
+    ('t_five', 2.4, 4, MONSTER, 'THEN HIGH FIVE|ABOUT IT', (.05, .74), 1),
 ]
 END = 5.0
 def run(*a, **k): return subprocess.run(['ffmpeg', '-y', '-v', 'error', *a], check=True, **k)
 def sound(n):
+    n = os.path.splitext(os.path.basename(n))[0]
     if n not in have: have[n] = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{RES}/Audio/{n}.ogg', '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, 'f4').astype(float)
     return have[n]
 
@@ -34,9 +35,9 @@ for i, (clip, src, beats, beat, words, spot, loud) in enumerate(CUT):
 total = round((t + END) * FPS); print(f'{len(shots)} shots, {total / FPS:.1f} s')
 
 if check:
-    os.makedirs('/tmp/trailer-check', exist_ok=True); rows = []
+    import tempfile; box = tempfile.mkdtemp(); rows = []
     for i, (clip, src, a, b, *_) in enumerate(shots):
-        n = (b - a) / FPS; f = f'/tmp/trailer-check/{i:02}.png'; run('-ss', str(src), '-t', str(n), '-i', f'{folder}/{clip}.mp4', '-vf', f'fps={6 / n},scale=256:-1,tile=6x1', '-frames:v', '1', f); im = Image.open(f).convert('RGB'); ImageDraw.Draw(im).text((4, 2), f'{i} {clip} {src}', fill='red'); rows.append(im)
+        n = (b - a) / FPS; f = f'{box}/{i:02}.png'; run('-ss', str(src), '-t', str(n), '-i', f'{folder}/{clip}.mp4', '-vf', f'fps={6 / n},scale=256:-1,tile=6x1', '-frames:v', '1', f); im = Image.open(f).convert('RGB'); ImageDraw.Draw(im).text((4, 2), f'{i} {clip} {src}', fill='red'); rows.append(im)
     sheet = Image.new('RGB', (rows[0].width * 1, sum(r.height + 4 for r in rows))); y = 0
     for r in rows: sheet.paste(r, (0, y)); y += r.height + 4
     sheet.save(out, quality=88); sys.exit()
@@ -54,8 +55,9 @@ def letters(words, size=30, fill='#ffffff', first='#ffc21a', edge=3):
     return im
 def big(im, k): return im.resize((max(1, round(im.width * PX * k)), max(1, round(im.height * PX * k))), Image.NEAREST)
 
-def words_on(pic, im, spot, age, left):
+def words_on(pic, im, spot, age):
     if age < 0: return
+    spot = min(spot[0], .95 - im.width * PX / W), min(spot[1], .95 - im.height * PX / H)
     k = 1 + .5 * max(0, 1 - age / .12); b = big(im, k); shake = 0 if age > .25 else (int(age * 24) % 2 * 2 - 1) * 5; x, y = spot[0] * W - (b.width - im.width * PX) / 2 + shake, spot[1] * H - (b.height - im.height * PX) / 2; pic.paste(b, (round(x), round(y)), b)
 
 # ---------------------------------------------------------------- pictures
@@ -64,11 +66,11 @@ def pictures(clip, src, n):
     for _ in range(n):
         raw = p.stdout.read(W * H * 3); last = Image.frombytes('RGB', (W, H), raw) if len(raw) == W * H * 3 else last; yield last.copy()
     p.stdout.close(); p.wait()
-silent = out + '.silent.mp4'; enc = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'fast', '-crf', '19', '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
+silent = out + '.silent.mp4'; enc = subprocess.Popen(['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'fast', '-crf', '21', '-pix_fmt', 'yuv420p', silent], stdin=subprocess.PIPE)
 for clip, src, a, b, words, spot, _ in shots:
     im = letters(words) if words else None
     for i, pic in enumerate(pictures(clip, src, b - a)):
-        if im: words_on(pic, im, spot, i / FPS - .3, (b - a - i) / FPS)
+        if im: words_on(pic, im, spot, i / FPS - .3)
         enc.stdin.write(pic.tobytes())
 logo = Image.open(f'{RES}/Art/logo.png').convert('RGBA'); logo = logo.crop(logo.getbbox()); lk = max(1, round(1050 / logo.width)); one = letters('A VR GAME FOR PC AND QUEST', 17, edge=2); two = letters('IN THE MAKING', 17, fill='#b9b2c8', edge=2); web = letters('ZURBAX.COM', 26, fill='#ffc21a')
 for i in range(total - shots[-1][3]):

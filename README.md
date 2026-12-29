@@ -137,6 +137,13 @@ A scripted headset player can also try the game on film, with ticks that are rea
     node Tools/Preview/film.js Tools/out/film 1 lobby rip      # every frame
     python3 Tools/Preview/film_mix.py Tools/out/film Tools/out/film.mp4 lobby rip
 
+The trailer comes from the same tool. `trailer.py` lists the `t_` clips it wants and cuts them to the beat of the game's songs:
+
+    WIDE=1920 node Tools/Preview/film.js Tools/out/trailer 1 t_wide t_eyes0 t_front0 t_pack t_burn t_worm t_foes t_bomb t_cubey t_rip t_glass t_mon5 t_mon2 t_mon0 t_hunt t_five
+    python3 Tools/Preview/trailer.py Tools/out/trailer Tools/out/trailer.mp4
+
+The monster rounds go differently every time, so look at the sheet (`trailer.py … sheet.jpg check`) and move those times first.
+
 Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt far0 far1 far2 glory gore shop vr long clock who ape mouth clothes names computer foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
 
 **White walls?** Then Unity did not import the pictures. The game says so in the lobby. ZURBAX > Set up project again imports them once more.
