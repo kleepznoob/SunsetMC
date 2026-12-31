@@ -31,6 +31,8 @@ namespace Preview
 
         // ---------------------------------------------------------------- the player
 
+        /// <summary>On while the computer moves this player: then its arms are made up, like those of a bot, unless they are busy.</summary>
+        private static bool _acted, _busy; private static NV _lv, _rv, _bv; private static float _nod = 4;
         private static NV _l, _r, _wantL, _wantR, _lean, _wantLean; private static float _fov, _high; private static float _yaw, _pitch, _wantYaw, _wantPitch, _handSpeed = 4, _turn = 6;
         private static bool _gripL, _gripR, _dive, _super, _menu; private static Vector3 _aim = Vector3.zero;
         private static Func<(Vector3 From, Vector3 To, float Fov)> _cam;
@@ -49,16 +51,20 @@ namespace Preview
         private static void Step()
         {
             float dt = Dt, k = 1 - Mathf.Exp(-dt * _turn); _yaw = Mathf.LerpAngle(_yaw, _wantYaw, k); _pitch = Mathf.Lerp(_pitch, _wantPitch, k);
-            _lean = To(_lean, _wantLean, 1.6f * dt); _l = To(_l, _wantL, _handSpeed * dt); _r = To(_r, _wantR, _handSpeed * dt);
+            _lean = Ease(_lean, _wantLean, ref _bv, 1.6f, dt); _l = Ease(_l, _wantL, ref _lv, _handSpeed, dt); _r = Ease(_r, _wantR, ref _rv, _handSpeed, dt);
             float rig = Now == null ? 0 : Me.Motor.RigYaw; Quaternion back = Quaternion.Euler(0, -rig, 0), head = Quaternion.Euler(_pitch, _yaw - rig, 0); Vector3 at = new Vector3(0.4f, 1.5f, 0.3f) + back * U(_lean);
             Device["<XRHMD>/centerEyePosition"] = at; Device["<XRHMD>/centerEyeRotation"] = head;
             Device[L + "devicePosition"] = at + back * U(_l); Device[R + "devicePosition"] = at + back * U(_r);
             Device[L + "pointerRotation"] = head * Quaternion.Euler(35, 10, 0); Device[R + "pointerRotation"] = _dive && _aim != Vector3.zero ? back * Quaternion.LookRotation(_aim) : head * Quaternion.Euler(35, -10, 0);
             Device[R + "{TriggerButton}"] = _dive; Device[L + "{TriggerButton}"] = _super; Device[L + "{GripButton}"] = _gripL; Device[R + "{GripButton}"] = _gripR; Device[L + "{PrimaryButton}"] = _menu;
-            Frame(); if (Now != null) Seen.AddRange(Now.Events);
+            if (Now != null && Field<List<ApeView>>("_apes") is { Count: > 0 } all) Act(all[0]);
+            Frame(); if (Now != null) Seen.AddRange(Now.Events); if (_cam != null && Now != null) Follow();
             if (!_on) return;
             _frames++; if (_frames % 3 == 0) Hum(); if (_frames % Every == 0) Picture();
         }
+        private static void Act(ApeView v) { v.Acted = _acted; v.BusyL = _gripL || _busy; v.BusyR = _gripR || _busy; }
+        /// <summary>Nobody's hand starts and stops at once. Above 50 it is exactly where it should be.</summary>
+        private static NV Ease(NV a, NV b, ref NV v, float speed, float dt) { if (speed > 50) { v = default; return b; } float k = speed * 4.5f; v = M.ClampMag(v + ((b - a) * k * k - v * (2 * k * 0.82f)) * dt, speed * 1.7f); return a + v * dt; }
         private static NV To(NV a, NV b, float most) { NV d = b - a; float n = d.Length(); return n <= most ? b : a + d * (most / n); }
 
         private static void Hold(float seconds, Func<bool> until = null) { for (int i = 0; i < seconds * 72 && !(until != null && until()); i++) Step(); }
@@ -101,13 +107,13 @@ namespace Preview
         /// <summary>Walks the way everybody does here: both fists down, shove, let go.</summary>
         private static void Walk(NV to, float seconds, float fast = 4.4f)
         {
-            var arms = new ArmDriver(); float speed = _handSpeed; _handSpeed = 99;
+            var arms = new ArmDriver(); float speed = _handSpeed; _handSpeed = 99; _acted = true;
             for (int i = 0; i < seconds * 72; i++)
             {
                 NV d = M.Flat(to - Me.Head); bool near = d.Length() < 0.9f; Face(to); ApeMotor m = Me.Motor; bool ready = m.Contact > ApeMotor.CleanPush && M.Flat(m.Velocity).Length() < fast;
                 ApeInput a = arms.Step(m, near || !ready && !arms.Pushing ? (NV?)null : M.Norm(d, M.Forward) * fast + M.Up * 2.1f, M.Norm(d, M.Forward), Dt, false, true); Arms(a, arms.Pushing); Step(); if (near && m.Velocity.Length() < 0.3f) break;
             }
-            _handSpeed = speed;
+            _handSpeed = speed; _acted = false;
         }
         private static void Arms(in ApeInput a, bool push)
         {
@@ -119,13 +125,13 @@ namespace Preview
         /// <summary>Plays a stage the way the autopilot does, until it is over or the time is up.</summary>
         private static Autopilot Pilot(Autopilot p, float seconds, Func<Autopilot, bool> until = null)
         {
-            p ??= new Autopilot(); int room = Now.RoomNumber; float speed = _handSpeed; _handSpeed = 99;
+            p ??= new Autopilot(); int room = Now.RoomNumber; float speed = _handSpeed; _handSpeed = 99; _acted = true;
             for (int f = 0; f < seconds * 72 && Now.RoomNumber == room && !(until != null && until(p)); f++)
             {
                 PlayerInput i = p.Step(Now.Sim, Dt); Arms(i.Pose, p.Arms.Pushing); _dive = i.Dive; _super = i.Super; _aim = U(i.Aim); Vector3 v = U(Me.Vel);
-                bool moving = v.x * v.x + v.z * v.z > 1; _turn = 3.5f; _wantYaw = moving ? Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg : M.YawOf(M.Flat(i.Pose.Look)); _wantPitch = Mathf.Clamp(-v.y * 1.6f, -14, 22) + 4; Step();
+                bool moving = v.x * v.x + v.z * v.z > 1; _turn = 3.5f; _wantYaw = moving ? Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg : M.YawOf(M.Flat(i.Pose.Look)); _wantPitch = Mathf.Clamp(-v.y * 1.6f, -14, 22) + _nod; Step();
             }
-            _dive = _super = false; _aim = Vector3.zero; _turn = 6; _handSpeed = speed; return p;
+            _dive = _super = _acted = false; _aim = Vector3.zero; _turn = 6; _handSpeed = speed; return p;
         }
 
         // ---------------------------------------------------------------- the film
@@ -152,11 +158,17 @@ namespace Preview
         {
             if (Now == null) return; ApeView mine = Field<List<ApeView>>("_apes")[0];
             if (!on) { if (_double != null) _double.Root.SetActive(false); mine.Root.SetActive(Me.Alive && !Me.Out); return; }
-            if (_doubleRoom != Now.RoomNumber) { _double?.Free(); _doubleRoom = Now.RoomNumber; _copy = new Ape { Id = 90 }; _double = new ApeView(_copy); }
-            foreach (FieldInfo f in typeof(Ape).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) if (!f.IsInitOnly && f.Name != "Id") f.SetValue(_copy, f.GetValue(Me));
+            if (_double == null) Follow();
             // Whoever is this close to your eyes is not drawn, so the eyes go where the camera is for a moment.
             Transform eye = Loop.Rig.Eye; Vector3 was = eye.position; Quaternion turned = eye.rotation; (Vector3 from, Vector3 to, _) = _cam(); eye.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
-            for (int i = 0; i < 4; i++) _double.Tick(Loop.Rig, Now.Sim, Field<Fx>("_fx"), 1 / 72f, true); mine.Root.SetActive(false); eye.SetPositionAndRotation(was, turned);
+            _double.Tick(Loop.Rig, Now.Sim, Field<Fx>("_fx"), 0.0001f, true); mine.Root.SetActive(false); eye.SetPositionAndRotation(was, turned);
+        }
+
+        private static void Follow()
+        {
+            if (_double == null || _doubleRoom != Now.RoomNumber) { _double?.Free(); _doubleRoom = Now.RoomNumber; _copy = new Ape { Id = 90 }; _double = new ApeView(_copy); }
+            foreach (FieldInfo f in typeof(Ape).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)) if (!f.IsInitOnly && f.Name != "Id") f.SetValue(_copy, f.GetValue(Me));
+            Act(_double); _double.Tick(Loop.Rig, Now.Sim, Field<Fx>("_fx"), Dt, true); _double.Root.SetActive(false);
         }
 
         private static void Sound(AudioSource a)
@@ -308,13 +320,13 @@ namespace Preview
         /// <summary>Up with both hands, and then the dive.</summary>
         private static void Leap(NV way)
         {
-            var arms = new ArmDriver(); float speed = _handSpeed; _handSpeed = 99; bool off = false; int air = 0;
+            var arms = new ArmDriver(); float speed = _handSpeed; _handSpeed = 99; _acted = true; bool off = false; int air = 0;
             for (int i = 0; i < 72 * 3; i++)
             {
                 ApeMotor m = Me.Motor; bool ready = m.Contact > ApeMotor.CleanPush; ApeInput a = arms.Step(m, !off && (ready || arms.Pushing) ? way * 3.6f + M.Up * 5.6f : (NV?)null, way, Dt, false, true); if (arms.Pushing) off = true; Arms(a, arms.Pushing);
-                if (off && !arms.Pushing) air++; _dive = air > 14 && air < 26; _aim = U(M.Norm(way + M.Up * 0.12f, way)); if (air > 14) { _wantL = way * 0.7f - Side(_yaw) * 0.25f + M.Down * 0.05f; _wantR = way * 0.7f + Side(_yaw) * 0.25f + M.Down * 0.05f; } Step(); if (air > 40 && m.OnGround) break;
+                if (off && !arms.Pushing) air++; _dive = air > 14 && air < 26; _aim = U(M.Norm(way + M.Up * 0.12f, way)); _busy = air > 14 && air < 34; if (air > 14) { _wantL = way * 0.7f - Side(_yaw) * 0.25f + M.Down * 0.05f; _wantR = way * 0.7f + Side(_yaw) * 0.25f + M.Down * 0.05f; } Step(); if (air > 40 && m.OnGround) break;
             }
-            _dive = false; _handSpeed = speed; Check("Dive", Had(EvKind.Dive));
+            _dive = _busy = _acted = false; _handSpeed = speed; Check("Dive", Had(EvKind.Dive));
         }
 
         private static void Race(int stage, Mode mode, string title, string sub)

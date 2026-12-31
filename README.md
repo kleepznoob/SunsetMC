@@ -144,6 +144,8 @@ The trailer comes from the same tool. `trailer.py` lists the `t_` clips it wants
 
 The monster rounds go differently every time, so look at the sheet (`trailer.py … sheet.jpg check`) and move those times first.
 
+The scenes of the website come from it too: the `posters` pictures leave a `.json` next to each map, and `python3 Tools/Preview/site.py <that picture without .json> website/world/<map>.bin` packs one. The clean logo is `node Tools/Art/render.js <folder> clean`.
+
 Scenarios: `boot lobby boards vote stage0 stage1 stage2 lap hunt far0 far1 far2 glory gore shop vr long clock who ape mouth clothes names computer foes tricks worm bombs dark`. `icons` and `posters` make the pictures on the wardrobe boards and the vote wall. Run them again after changing the ape.
 
 **White walls?** Then Unity did not import the pictures. The game says so in the lobby. ZURBAX > Set up project again imports them once more.

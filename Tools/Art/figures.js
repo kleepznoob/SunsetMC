@@ -66,6 +66,15 @@ export const ICONS = {
 /** Icons are 64 drawn pixels, the logo 256 by 128. */
 export function icon(cv, id) { const g = sheet(64, 64); g.translate(128, 128); g.scale(.9, .9); g.translate(-128, -128); const p = new Pen(g, id.length * 17 + id.charCodeAt(id.length - 1)); p.w = 10; ICONS[id](p); put(cv, g) }
 export function logo(cv) { const g = sheet(256, 128), p = new Pen(g, 4); splat(p, 700, 250, 200, 0x9c0d18); const L = [...'ZURBAX']; let x = 100; L.forEach((c, i) => { p.text(c, x + 60, 256 + (i % 2 ? -14 : 16), 226, i > 2 ? '#fff' : 0xffd80f, 'Marker', 34, (i % 2 ? .05 : -.06)); x += 152 }); p.path([[60, 420], [400, 398], [960, 430]], 16, '#fff'); put(cv, g) }
+/** The same name with clean edges, for the website and the trailer: the marker as it comes from the font, with nothing on a grid. */
+export function clean(cv) {
+  cv.width = 1536; cv.height = 768; const g = cv.getContext('2d'); g.translate(20, 20); g.scale(1.45, 1.45); g.lineCap = g.lineJoin = 'round'; const blot = (x, y, r, n, seed) => { let k = seed; const rnd = () => (k = k * 16807 % 2147483647) / 2147483647; g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = Math.PI * i / n + rnd() * .12, q = r * (i % 2 ? .52 + rnd() * .1 : .8 + rnd() * .3), X = x + Math.cos(a) * q, Y = y + Math.sin(a) * q; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.closePath(); g.lineWidth = 16; g.strokeStyle = '#000'; g.stroke(); g.fillStyle = '#9c0d18'; g.fill(); };
+  blot(690, 200, 164, 11, 77); for (const [x, y, r] of [[902, 96, 26], [470, 78, 15], [936, 150, 11]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = 16; g.stroke(); g.fill(); }
+  const all = f => { let x = 100; [...'ZURBAX'].forEach((c, i) => { g.save(); g.translate(x + 60, 256 + (i % 2 ? -14 : 16)); g.rotate(i % 2 ? .05 : -.06); g.font = '226px Marker'; g.textAlign = 'center'; g.textBaseline = 'middle'; f(c, i); g.restore(); x += 152; }); };
+  all((c, i) => { g.lineWidth = 36; g.strokeStyle = '#000'; g.strokeText(c, 0, 0); g.fillStyle = i > 2 ? '#fff' : '#ffd80f'; g.fillText(c, 0, 0); });
+  // One stroke under it, fat in the middle and thin where the pen leaves.
+  const line = (w, c) => { g.beginPath(); g.moveTo(56, 422); g.bezierCurveTo(300, 388 - w, 640, 398 - w, 968, 428); g.bezierCurveTo(640, 408 + w, 300, 408 + w, 56, 422 + w * .6); g.closePath(); g.fillStyle = g.strokeStyle = c; g.fill(); if (c == '#000') { g.lineWidth = 16; g.stroke(); } }; line(9, '#000'); line(9, '#fff');
+}
 export function put(cv, g) { const d = crisp(g); cv.width = d.width; cv.height = d.height; cv.raw = d }
 // ------------------------------------------------------------------ effects, 4x4 cells of 32 drawn pixels
 export function fx(cv) {

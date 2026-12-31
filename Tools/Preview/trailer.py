@@ -18,7 +18,7 @@ CUT = [
     ('t_cubey', 2.75, 6, BURN, 'GRAB ONE|AND PULL', (.06, .62), 1.2),
     ('t_rip', .7, 4, BURN, None, None, 1.2), ('t_rip', 3.7, 4, BURN, None, None, 1.2), ('t_rip', 6.3, 4, BURN, None, None, 1.2), ('t_rip', 9.2, 4, BURN, None, None, 1.2),
     ('t_glass', 0, 6, MONSTER, 'OR BE|THE MONSTER', (.05, .72), 1),
-    ('t_mon5', 2.0, 4, MONSTER, None, None, 1.2), ('t_mon2', 6.9, 4, MONSTER, None, None, 1.2), ('t_mon0', 7.7, 4, MONSTER, None, None, 1.2), ('t_hunt', 6.2, 4, MONSTER, None, None, 1.2),
+    ('t_mon5', 8.15, 4, MONSTER, None, None, 1.2), ('t_mon2', 4.75, 4, MONSTER, None, None, 1.2), ('t_mon0', 10.3, 4, MONSTER, None, None, 1.2), ('t_hunt', 4.6, 4, MONSTER, None, None, 1.2),
     ('t_five', 2.4, 4, MONSTER, 'THEN HIGH FIVE|ABOUT IT', (.05, .74), 1),
 ]
 END = 5.0
@@ -42,23 +42,22 @@ if check:
     for r in rows: sheet.paste(r, (0, y)); y += r.height + 4
     sheet.save(out, quality=88); sys.exit()
 
-# ---------------------------------------------------------------- lettering: marker on pixels, like the logo
-FONT = os.path.join(RES, 'Fonts/PermanentMarker.ttf'); PX = 4
-def letters(words, size=30, fill='#ffffff', first='#ffc21a', edge=3):
-    f = ImageFont.truetype(FONT, size); lines = words.split('|'); w = max(int(f.getlength(l)) for l in lines) + 16; h = len(lines) * int(size * 1.02) + 16; im = Image.new('RGBA', (w, h))
-    for i, l in enumerate(lines):
-        m = Image.new('L', (w, h)); d = ImageDraw.Draw(m); d.fontmode = '1'; d.text((8, 4 + i * int(size * 1.02)), l, font=f, fill=255); e = Image.new('L', (w, h)); a = np.array(m) > 0; o = a.copy()
-        for x in range(-edge, edge + 1):
-            for y in range(-edge, edge + 2):
-                if x * x + y * y <= edge * edge + 3: o |= np.roll(np.roll(a, x, 1), y, 0)
-        im.paste('#14101c', mask=Image.fromarray((o * 255).astype('u1'))); im.paste(first if i == 0 and len(lines) > 1 else fill, mask=m)
+# ---------------------------------------------------------------- lettering: a fat marker with clean edges, like the logo
+FONT = os.path.join(RES, 'Fonts/PermanentMarker.ttf'); BIG = 2  # drawn twice as big, so it stays sharp while it pops up
+def letters(words, size=120, fill='#ffffff', first='#ffc21a', edge=13):
+    f = ImageFont.truetype(FONT, size * BIG); lines = words.split('|'); m = (edge + 4) * BIG; step = int(size * 1.04) * BIG; w = max(int(f.getlength(l)) for l in lines) + 2 * m + size * BIG // 6; h = len(lines) * step + 2 * m; im = Image.new('RGBA', (w, h), '#14101c00'); d = ImageDraw.Draw(im)
+    for i, l in enumerate(lines): d.text((m, m + i * step - size * BIG // 8), l, font=f, fill='#14101c', stroke_width=edge * BIG, stroke_fill='#14101c')
+    for i, l in enumerate(lines): d.text((m, m + i * step - size * BIG // 8), l, font=f, fill=first if i == 0 and len(lines) > 1 else fill)
     return im
-def big(im, k): return im.resize((max(1, round(im.width * PX * k)), max(1, round(im.height * PX * k))), Image.NEAREST)
-
+def pop(age, how=.5):  # comes in big, goes a touch too far, settles
+    return 1 + how * np.exp(-age * 13) * np.cos(age * 21)
+def lay(pic, im, x, y, k, turn=0):  # the middle of it at x, y
+    b = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    if abs(turn) > .05: b = b.rotate(turn, Image.BICUBIC, expand=True)
+    pic.paste(b, (round(x - b.width / 2), round(y - b.height / 2)), b)
 def words_on(pic, im, spot, age):
     if age < 0: return
-    spot = min(spot[0], .95 - im.width * PX / W), min(spot[1], .95 - im.height * PX / H)
-    k = 1 + .5 * max(0, 1 - age / .12); b = big(im, k); shake = 0 if age > .25 else (int(age * 24) % 2 * 2 - 1) * 5; x, y = spot[0] * W - (b.width - im.width * PX) / 2 + shake, spot[1] * H - (b.height - im.height * PX) / 2; pic.paste(b, (round(x), round(y)), b)
+    w, h = im.width / BIG, im.height / BIG; x, y = min(spot[0], .95 - w / W) * W, min(spot[1], .95 - h / H) * H; lay(pic, im, x + w / 2, y + h / 2, pop(age) / BIG, 1.6 + 5 * np.exp(-age * 9) * np.cos(age * 17))
 
 # ---------------------------------------------------------------- pictures
 def pictures(clip, src, n):
@@ -72,11 +71,11 @@ for clip, src, a, b, words, spot, _ in shots:
     for i, pic in enumerate(pictures(clip, src, b - a)):
         if im: words_on(pic, im, spot, i / FPS - .3)
         enc.stdin.write(pic.tobytes())
-logo = Image.open(f'{RES}/Art/logo.png').convert('RGBA'); logo = logo.crop(logo.getbbox()); lk = max(1, round(1050 / logo.width)); one = letters('A VR GAME FOR PC AND QUEST', 17, edge=2); two = letters('IN THE MAKING', 17, fill='#b9b2c8', edge=2); web = letters('ZURBAX.COM', 26, fill='#ffc21a')
+logo = Image.open(os.path.join(HERE, 'logo.png')).convert('RGBA'); one = letters('A VR GAME FOR PC AND QUEST', 68, edge=8); two = letters('IN THE MAKING', 68, fill='#b9b2c8', edge=8); web = letters('ZURBAX.COM', 104, fill='#ffc21a')
 for i in range(total - shots[-1][3]):
-    s = i / FPS; pic = Image.new('RGB', (W, H), '#17141f'); k = (1 + .6 * max(0, 1 - s / .14)) * 1050 / logo.width; l = logo.resize((round(logo.width * k), round(logo.height * k)), Image.NEAREST); jolt = (i % 2 * 2 - 1) * round(9 * max(0, 1 - s / .3)); pic.paste(l, ((W - l.width) // 2 + jolt, 330 - l.height // 2 + jolt), l)
-    for im, y, at in ((one, 690, .95), (two, 765, 1.43), (web, 900, 1.9)):
-        if s >= at: b = big(im, 1 + .3 * max(0, 1 - (s - at) / .1)); pic.paste(b, ((W - b.width) // 2, y - b.height // 2), b)
+    s = i / FPS; pic = Image.new('RGB', (W, H), '#17141f'); lay(pic, logo, W / 2, 335, pop(s, .6) * 1080 / logo.width, 6 * np.exp(-s * 8) * np.sin(s * 19))
+    for im, y, at in ((one, 690, .95), (two, 770, 1.43), (web, 905, 1.9)):
+        if s >= at: lay(pic, im, W / 2, y, pop(s - at, .3) / BIG)
     if s > END - .5: pic = Image.eval(pic, lambda v, f=(END - s) / .5: int(v * max(0, f)))
     enc.stdin.write(pic.tobytes())
 enc.stdin.close(); enc.wait()

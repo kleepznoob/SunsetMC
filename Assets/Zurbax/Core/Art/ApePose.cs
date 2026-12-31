@@ -22,6 +22,9 @@ namespace Zurbax.Core
         /// <summary>How far each joint is being pulled open, in metres.</summary>
         public float StretchL, StretchR, StretchHead, StretchBody;
         private bool _set;
+        private float _lean, _leanVel, _tilt, _tiltVel, _hipLean, _hipLeanVel, _hipTilt, _hipTiltVel;
+
+        private static void Spring(ref float at, ref float vel, float to, float stiff, float soft, float dt) { vel += ((to - at) * stiff * stiff - vel * (2 * stiff * soft)) * dt; at += vel * dt; }
 
         private void Put(Bone b, Vector3 at, Quaternion rot, Vector3 scale) => Bones[(int)b] = new PartPose { Pos = at, Rot = rot, Scale = scale };
         private void Put(Bone b, Vector3 at, Quaternion rot) => Put(b, at, rot, Vector3.One);
@@ -33,13 +36,18 @@ namespace Zurbax.Core
             // Looking straight down flips a flattened forward, so use the top of the head instead.
             Vector3 flat = M.Flat(fwd) - M.Flat(M.Rotate(look, M.Up)) * fwd.Y;
             float want = M.YawOf(flat);
-            if (!_set) { BodyYaw = want; _set = true; }
+            bool first = !_set; if (first) { BodyYaw = want; _set = true; }
             BodyYaw = M.Wrap(BodyYaw + M.Wrap(want - BodyYaw) * M.Clamp01(dt * 9f));
             Quaternion yaw = M.Yaw(BodyYaw);
             Vector3 local = M.Rotate(Quaternion.Conjugate(yaw), vel);
-            // The body trails behind the head like a sack.
-            float pitch = M.Clamp(local.Z * 3.4f, -22, 38), roll = M.Clamp(-local.X * 2.4f, -20, 20);
-            Quaternion body = yaw * M.Euler(pitch, 0, roll), hips = yaw * M.Euler(pitch * 1.6f, 0, roll * 1.5f);
+            // The body trails behind the head like a sack: always a little late, the hips more than the chest, and it swings on when the head stops.
+            float pitch = M.Clamp(local.Z * 3.4f - local.Y * 1.1f, -22, 38), roll = M.Clamp(-local.X * 2.4f, -20, 20);
+            if (first) { _lean = pitch; _tilt = roll; _hipLean = pitch * 1.6f; _hipTilt = roll * 1.5f; }
+            for (float left = Math.Min(dt, 0.1f); left > 1e-5f; left -= 0.014f)
+            {
+                float d = Math.Min(left, 0.014f); Spring(ref _lean, ref _leanVel, pitch, 17, 0.55f, d); Spring(ref _tilt, ref _tiltVel, roll, 17, 0.55f, d); Spring(ref _hipLean, ref _hipLeanVel, _lean * 1.6f, 13, 0.4f, d); Spring(ref _hipTilt, ref _hipTiltVel, _tilt * 1.5f, 13, 0.4f, d);
+            }
+            Quaternion body = yaw * M.Euler(M.Clamp(_lean, -30, 46), 0, _tilt), hips = yaw * M.Euler(M.Clamp(_hipLean, -45, 72), 0, _hipTilt);
             Vector3 neck = head + M.Rotate(look, new Vector3(0, -0.09f, -0.04f)) + M.Down * 0.06f;
             Put(Bone.Head, head + M.Up * (StretchHead * 0.7f), look);
             Put(Bone.Chest, neck, body);

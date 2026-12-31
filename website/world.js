@@ -22,8 +22,36 @@ const TALL = { skies: { yaw: .24, pitch: -.1, wide: 46 }, rust: { yaw: .02, pitc
 // And on a wide one, where the words are on the left.
 const WIDE = { skies: { yaw: -.1, pitch: -.02 }, rust: { yaw: -.2, pitch: -.13 }, burn: { yaw: -.14, pitch: -.15 } };
 
+/// The ape hangs in the air like anybody would: it paddles, its body swings behind, and it looks at your mouse. In the order of the game: head, chest, hips, two upper arms, two forearms, two hands.
+function limbs(B, R, U, F, t, px, py, late) {
+  const at = B.map(b => b.slice(0, 3)), q0 = B.map(b => b.slice(3, 7)), long = B.map(b => b[9]), sin = Math.sin, out = [];
+  // From the old place of a bone to the new one: around "from", and to "to".
+  const put = (i, q, from, to, stretch = 1) => {
+    const z = turn(q0[i], [0, 0, 1]), M = new Float32Array(16), c = [0, 1, 2].map(k => { const e = [+(k == 0), +(k == 1), +(k == 2)]; return turn(q, add(e, z, (stretch - 1) * z[k])); });
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) M[k * 4 + j] = c[k][j]; for (let j = 0; j < 3; j++) M[12 + j] = to[j] - (c[0][j] * from[0] + c[1][j] * from[1] + c[2][j] * from[2]); M[15] = 1; out[i] = M;
+  };
+  const sway = (yaw, pitch, roll) => mul(mul(spin(U, yaw), spin(R, pitch)), spin(F, roll)), w = t * 2.1, neck = at[1], go = add(add(neck, R, px * .12 + .05 * sin(t * .8)), U, .08 * sin(w) - py * .08);
+  const chest = sway(.09 * sin(t * .9) - px * .16, .07 * sin(w + .7) - py * .07, .07 * sin(t * 1.3) + late * .5), body = p => add(go, turn(chest, add(p, neck, -1)));
+  put(1, chest, neck, go);
+  const waist = add(neck, turn(q0[1], [0, -.212, -.01])); put(2, mul(sway(.05 * sin(t * .9 - .8), .15 * sin(w - .5), .13 * sin(t * 1.3 - .9) + late * .9), chest), waist, body(waist));
+  put(0, mul(sway(-px * .42 + .07 * sin(t * .7), -py * .26 + .05 * sin(w + 1.9), -.05 * sin(t * 1.3 + .4) - late * .3), chest), neck, go);
+  for (const s of [0, 1]) {
+    const up = 3 + s, fo = 5 + s, ha = 7 + s, p = w + s * 2.5, sh = at[up], el = at[fo], wr = add(el, turn(q0[fo], [0, 0, 1]), long[fo]), side = s ? 1 : -1;
+    // One arm goes up while the other comes down, and the elbow bends to let it.
+    const S = body(sh); let H = add(add(add(body(wr), U, .17 * sin(p)), R, side * -.09 * (1 + Math.cos(p))), F, .1 * Math.cos(p + .6)), d = add(H, S, -1), n = Math.hypot(...d), a = long[up], b = long[fo]; const most = (a + b) * .985; if (n > most) { H = add(S, d, most / n); d = add(H, S, -1); n = most; }
+    const dir = norm(d), rest = norm(add(wr, sh, -1)), bend = turn(chest, add(add(el, sh, -1), rest, -dot(add(el, sh, -1), rest))), flat = add(bend, dir, -dot(bend, dir)), h = Math.hypot(...flat) > .004 ? norm(flat) : norm(cross(dir, F)), x = (a * a - b * b + n * n) / (2 * n), E = add(add(S, dir, x), h, Math.sqrt(Math.max(0, a * a - x * x)));
+    put(up, between(norm(add(el, sh, -1)), norm(add(E, S, -1))), sh, S); const q = between(norm(add(wr, el, -1)), norm(add(H, E, -1))); put(fo, q, el, E);
+    // The wrist hangs loose and comes last.
+    put(ha, mul(spin(R, .42 * Math.cos(p - .5)), q), wr, H);
+  }
+  return out;
+}
+
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
+const spin = (axis, a) => [...axis.map(v => v * Math.sin(a / 2)), Math.cos(a / 2)], mul = ([a, b, c, d], [e, f, g, h]) => [d * e + a * h + b * g - c * f, d * f - a * g + b * h + c * e, d * g + a * f - b * e + c * h, d * h - a * e - b * f - c * g];
+/// The shortest way to turn one direction into another.
+const between = (a, b) => { const q = [...cross(a, b), 1 + dot(a, b)], l = Math.hypot(...q) || 1; return q.map(v => v / l); };
 const turn = ([x, y, z, w], v) => { const u = [x, y, z], t = cross(u, v).map(k => 2 * k); return add(add(v, t, w), cross(u, t)); };
 
 async function unpack(url) {
@@ -82,9 +110,10 @@ export function World(canvas, still) {
   }
 
   let lost = false; canvas.addEventListener('webglcontextlost', () => { lost = true; S = null; canvas.classList.remove('on'); });
-  let S = null, name = '', px = 0, py = 0, mx = 0, my = 0, clock = 0, last = 0, drew = -1, seen = true, drop = 0, asked = 0;
+  let S = null, name = '', px = 0, py = 0, mx = 0, my = 0, late = 0, clock = 0, last = 0, drew = -1, seen = true, drop = 0, asked = 0;
   function draw(now) {
     const dt = Math.min(.05, (now - last) / 1000 || 0); if (last && !still) pace(now - last); last = now; clock += still ? 0 : dt; size(); px += (mx - px) * Math.min(1, dt * 4); py += (my - py) * Math.min(1, dt * 4);
+    late += ((mx - px) * .35 - late) * Math.min(1, dt * 5);
     const t = clock, thin = W / H < 1.05, P = (thin ? TALL : WIDE)[name], scrolled = Math.min(1, scrollY / innerHeight);
     // The camera leans with your hand, and looks at one spot while it does.
     let R = turn(S.rot, [1, 0, 0]), U = turn(S.rot, [0, 1, 0]), F = turn(S.rot, [0, 0, 1]); F = norm(add(add(F, R, Math.tan(P.yaw)), U, Math.tan(P.pitch))); R = norm(cross(U, F)); U = cross(F, R);
@@ -94,23 +123,26 @@ export function World(canvas, still) {
     const VP = new Float32Array([...[0, 1, 2].flatMap(i => [R[i] * a, U[i] * f, F[i] * A, F[i]]), o[0] * a, o[1] * f, o[2] * A + B, o[2]]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, ms); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW);
     for (const { p, u } of [holes, solid]) { gl.useProgram(p); gl.uniformMatrix4fv(u.VP, false, VP); gl.uniform3fv(u.eye, eye); gl.uniform3f(u.fog, S.fog[0], S.fog[1], S.fog[2]); gl.uniform2f(u.range, S.fog[3], S.fog[4]); gl.uniform1i(u.map, 0); } gl.activeTexture(gl.TEXTURE0); let used = solid;
-    const tick = Math.floor(t * 8), fresh = tick != drew; drew = tick;
+    const tick = Math.floor(t * 8), fresh = tick != drew; drew = tick; const joints = S.bones && limbs(S.bones, R, U, F, t, px, py, late);
     for (const d of S.draws) {
-      // The ape and the monster hang in the air, each at its own pace.
-      const ape = d.who == 'ape', foe = d.who == 'foe', c = ape ? Math.cos(.09 * Math.sin(t * 1.3)) : foe ? Math.cos(.06 * Math.sin(t * 2.6)) : 1, s = ape ? Math.sin(.09 * Math.sin(t * 1.3)) : foe ? Math.sin(.06 * Math.sin(t * 2.6)) : 0, m = d.mid;
-      const X = R.map((v, i) => v * c + U[i] * s), Y = U.map((v, i) => v * c - R[i] * s), move = ape ? [px * .12, .07 * Math.sin(t * 1.7) - py * .08] : foe ? [0, .06 * Math.sin(t * 2.1 + 1)] : [0, 0];
-      let M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-      if (ape || foe) { for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) M[k * 4 + i] = X[i] * R[k] + Y[i] * U[k] + F[i] * F[k]; for (let i = 0; i < 3; i++) M[12 + i] = m[i] + R[i] * move[0] + U[i] * move[1] - (M[i] * m[0] + M[4 + i] * m[1] + M[8 + i] * m[2]); }
+      // The monster hangs in the air and never stops chewing on something: it stretches and squashes around its middle.
+      const foe = d.who == 'foe', m = d.mid; let M = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+      if (foe) {
+        const a = .07 * Math.sin(t * 2.6) + .03 * Math.sin(t * 4.3), c = Math.cos(a), q = Math.sin(a), k = .05 * Math.sin(t * 4.2), X = R.map((v, i) => (v * c + U[i] * q) * (1 - k)), Y = U.map((v, i) => (v * c - R[i] * q) * (1 + k)), up = .09 * Math.sin(t * 2.1 + 1), side = .06 * Math.sin(t * 1.3);
+        for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) M[k * 4 + i] = X[i] * R[k] + Y[i] * U[k] + F[i] * F[k]; for (let i = 0; i < 3; i++) M[12 + i] = m[i] + R[i] * side + U[i] * up - (M[i] * m[0] + M[4 + i] * m[1] + M[8 + i] * m[2]);
+      }
       gl.bindVertexArray(d.vao);
       if (d.who == 'scrap') { const co = Math.cos(t * 1.9), si = Math.sin(t * 1.9); for (const [from, many, x, , z] of d.one) for (let i = from * 6; i < (from + many) * 6; i += 6) { const e = d.rest[i] - x, g = d.rest[i + 2] - z; d.v[i] = x + e * co + g * si; d.v[i + 2] = z + g * co - e * si; } gl.bindBuffer(gl.ARRAY_BUFFER, d.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.v); }
+      if (foe && d.n > 4) for (let i = 0; i < d.n * 6; i += 6) { const e = [d.rest[i] - m[0], d.rest[i + 1] - m[1], d.rest[i + 2] - m[2]], x = dot(e, R), y = dot(e, U), a = .07 * y * Math.sin(t * 3.1 - y * 1.6), b = .16 * x * Math.sin(t * 2.7 - Math.abs(x) * 1.4); for (let k = 0; k < 3; k++) d.v[i + k] = d.rest[i + k] + R[k] * a + U[k] * b; }
       if (foe && fresh) {
         for (let q = 0; q < d.n; q += 4) { const uu = (d.rest[q * 6 + 3] + d.rest[q * 6 + 15]) / 2, vv = (d.rest[q * 6 + 4] + d.rest[q * 6 + 16]) / 2, cell = Math.floor(uu * 16) + 16 * Math.floor((1 - vv) * 8); let to = cell; for (let k = 0; k < (cell > 56 ? tick % 4 : (tick >> 1) % 2); k++) to = NEXT[to] ?? to; for (let i = 0; i < 4; i++) { { d.v[(q + i) * 6 + 3] = d.rest[(q + i) * 6 + 3] + (to % 16 - cell % 16) / 16; d.v[(q + i) * 6 + 4] = d.rest[(q + i) * 6 + 4] - ((to >> 4) - (cell >> 4)) / 8; } } }
-        gl.bindBuffer(gl.ARRAY_BUFFER, d.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.v);
       }
+      if (foe && (fresh || d.n > 4)) { gl.bindBuffer(gl.ARRAY_BUFFER, d.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.v); }
       const want = d.cut ? holes : solid, u = want.u; if (want != used) gl.useProgram((used = want).p);
       gl.uniformMatrix4fv(u.M, false, M); gl.uniform2f(u.scroll, d.scroll[0] * (S.time + t) % 1, d.scroll[1] * (S.time + t) % 1); gl.uniform1f(u.behind, d.behind); if (d.cut) gl.uniform1f(u.cut, d.cut); gl.uniform1f(u.fogAmount, d.fog); gl.bindTexture(gl.TEXTURE_2D, d.pic);
       d.cull ? gl.enable(gl.CULL_FACE) : gl.disable(gl.CULL_FACE); gl.cullFace(d.cull == 1 ? gl.FRONT : gl.BACK); gl.depthMask(d.z > 0); d.cut ? gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE) : gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-      gl.drawElements(gl.TRIANGLES, d.i, gl.UNSIGNED_INT, 0);
+      if (!d.runs || !joints) { gl.drawElements(gl.TRIANGLES, d.i, gl.UNSIGNED_INT, 0); continue; }
+      let from = 0; for (const [bone, many] of d.runs) { gl.uniformMatrix4fv(u.M, false, joints[bone]); gl.drawElements(gl.TRIANGLES, many, gl.UNSIGNED_INT, from * 4); from += many; }
     }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, flat); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, tex); gl.useProgram(copy.p); gl.uniform1i(copy.u.map, 0); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3);

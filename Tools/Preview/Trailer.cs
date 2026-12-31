@@ -38,7 +38,7 @@ namespace Preview
                     Enter(0, Mode.DiveRun); Skip(5, () => Now.Sim.Countdown <= 1.6f); NV s0 = Me.Head; float t0 = FilmTime;
                     _cam = () => { float t = Mathf.Clamp01((FilmTime - t0) / 6f); return (U(s0) + Vector3.Lerp(new Vector3(1.1f, -0.1f, -2.4f), new Vector3(5.5f, 6.5f, -9f), t * t * (3 - 2 * t)), Vector3.Lerp(U(s0) + Vector3.forward * 3, U(Me.Head) + Vector3.forward * 6, t), 62); };
                     _on = true; Hold(3, () => Now.Sim.Countdown <= 0); Leap(M.Forward); Pilot(new Autopilot { Next = Now.Sim.Route.Nearest(Me.Head + M.Down * 0.7f, Now.Sim.Time) + 1 }, 3f); break;
-                case "t_eyes0": _fov = 88; Run(0, Mode.DiveRun, 0, 6); break;
+                case "t_eyes0": _fov = 88; _nod = 17; Run(0, Mode.DiveRun, 0, 6); break;
                 case "t_eyes2": _fov = 88; Run(2, Mode.LastLap, 0.3f, 6); break;
                 case "t_front0": Enter(0, Mode.DiveRun); Skip(5, () => Now.Sim.Countdown <= 0); Autopilot p0 = From(0.35f); Along(1.2f, -0.1f, 3.4f, 58, 0.3f); _on = true; Pilot(p0, 6); break;
                 case "t_pack": Enter(2, Mode.LastLap); Skip(5, () => Now.Sim.Countdown <= 0.8f); Along(-0.9f, 0.5f, 5.2f, 60, 0.12f); _on = true; Hold(2, () => Now.Sim.Countdown <= 0); Pilot(null, 5); break;
@@ -57,7 +57,7 @@ namespace Preview
                 case "t_five": FriendsShot(); break;
                 default: throw new Exception("no clip called " + clip);
             }
-            _on = false; _cam = null; _fov = 0;
+            _on = false; _cam = null; _fov = 0; _nod = 4;
         }
 
         /// <summary>The burning one looks into the mirror, and comes closer.</summary>
@@ -72,7 +72,7 @@ namespace Preview
         private static void Beast(int kind, int stage)
         {
             Open(30); Now.Press("monster" + kind); Skip(0.3f); Now.Mode = Mode.Monster; Now.Vote(0, stage); Skip(40, () => { if (Now.Phase == Phase.Lobby) for (int i = 0; i < Now.Sim.Apes.Count; i++) Now.Vote(i, stage); return Now.Phase == Phase.Stage; });
-            _yaw = _wantYaw = M.YawOf(M.Flat(Me.Look)); _fov = 84; var h = new Hunter(); int kills = 0; float since = 9, start = 0; _handSpeed = 99; _turn = 5;
+            _yaw = _wantYaw = M.YawOf(M.Flat(Me.Look)); _fov = 84; var h = new Hunter(); int kills = 0; float since = 9, start = 0; _handSpeed = 99; _turn = 5; _acted = true;
             for (int f = 0; f < 72 * 100 && Now.Phase == Phase.Stage && kills < 3; f++)
             {
                 bool near = Now.Sim.Apes.Any(a => a != Me && a.Alive && !a.Out && (a.Head - Me.Head).Length() < 5f && NV.Dot(M.Norm(M.Flat(a.Head - Me.Head), M.Forward), Flat(_yaw)) > 0.6f);
@@ -81,7 +81,7 @@ namespace Preview
                 NV look = M.Flat(i.Pose.Look); if (look.Length() > 0.1f) _wantYaw = M.YawOf(look); _wantPitch = 6; Step(); since += Dt;
                 foreach (Ev e in Now.Events) { if (e.Kind == EvKind.Power) Console.WriteLine($"   power {FilmTime:0.0}"); if (_on && (e.Kind == EvKind.RipHalf || e.Kind == EvKind.RipHead || e.Kind == EvKind.RipArm)) { Console.WriteLine($"   {e.Kind} {FilmTime:0.0}"); if (since > 0.9f) kills++; since = 0; } }
             }
-            _gripL = _gripR = _dive = _super = false; _aim = Vector3.zero; _handSpeed = 4; _turn = 6;
+            _gripL = _gripR = _dive = _super = _acted = false; _aim = Vector3.zero; _handSpeed = 4; _turn = 6;
         }
 
         private static void FriendsShot()
@@ -89,9 +89,11 @@ namespace Preview
             Open(); Now.Press("hat11"); Now.Press("outfit7"); Skip(0.4f); Stand(new NV(0, 0.02f, -7.6f), new NV(0, 0.85f, -9.12f)); _fov = 50; Microphone.Talking = true; Skip(0.6f); _on = true;
             for (int i = 0; i < 72 * 2.4f; i++) { float t = i / 72f; NV s = Side(_yaw), f = Flat(_yaw); _wantR = f * 0.34f + s * (0.36f + 0.1f * Mathf.Sin(t * 9)) + M.Up * 0.05f; _wantL = f * 0.3f - s * 0.3f + M.Down * 0.3f; Step(); }
             Microphone.Talking = false; _on = false; _fov = 0; Rest();
+            Stand(new NV(0, 0.02f, -4.6f), new NV(0, 0.85f, 0)); // away from the glass, or your twin sticks an arm out of it
             Ape b = Now.Sim.Apes.First(a => a.IsBot && !a.IsDummy); Now.Sim.Bring(b); NV toward = M.Norm(M.Flat(b.Head - Me.Head), M.Forward); Stand(b.Head - toward + M.Down * 0.72f, b.Head); b.Wait = 6; Skip(0.5f);
-            Vector3 mid = U((b.Head + Me.Head) * 0.5f), way = Quaternion.LookRotation(U(toward)) * Vector3.right; _cam = () => (mid + way * 2.3f + Vector3.up * 0.25f, mid - Vector3.up * 0.1f, 54); Seen.Clear(); _on = true; Hold(0.3f);
-            for (int go = 0; go < 3 && !Had(EvKind.Clap); go++) { Face(b.Head); Reach(false, () => b.HandR + M.Up * 0.1f - toward * 0.3f, 0.25f); Reach(false, () => b.HandR + toward * 0.05f, 0.07f); Rest(); Hold(0.2f); }
+            Vector3 mid = U((b.Head + Me.Head) * 0.5f), way = Quaternion.LookRotation(U(toward)) * Vector3.right; _cam = () => (mid - way * 2.2f + Vector3.up * 0.2f, mid - Vector3.up * 0.05f, 52); // on the side of the hands that meet
+            Seen.Clear(); _on = true; Hold(0.3f);
+            for (int go = 0; go < 3 && !Had(EvKind.Clap); go++) { Face(b.Head); Reach(true, () => b.HandR + M.Up * 0.1f - toward * 0.36f, 0.3f); Reach(true, () => b.HandR + toward * 0.04f, 0.08f); Reach(true, () => b.HandR - toward * 0.1f, 0.12f); Hold(0.15f); Rest(); Hold(0.2f); }
             Hold(1.0f);
         }
     }

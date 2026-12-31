@@ -184,6 +184,9 @@ namespace Preview
                         if (!Seen(s.localBounds, s.rootBone.World)) continue; w = Matrix4x4.identity;
                         var bw = s.bones.Select((t, i) => t.World * m.Bind[i]).ToArray(); var v = new Vector3[m.V.Length]; for (int i = 0; i < v.Length; i++) v[i] = bw[m.W[i].boneIndex0].Point(m.V[i]);
                         var no = new Vector3[m.N.Length]; for (int i = 0; i < no.Length; i++) no[i] = bw[m.W[i].boneIndex0].Dir(m.N[i]).normalized; where = Put(m, v, no); box = new Bounds(s.rootBone.position, Vector3.one);
+                        // The website moves the ape by itself, so it wants to know which corner hangs on which bone, and where the bones are.
+                        var runs = new List<string>(); for (int i = 0, z = 0; i <= v.Length; i++) if (i == v.Length || m.W[i].boneIndex0 != m.W[z].boneIndex0) { runs.Add("[" + m.W[z].boneIndex0 + "," + (i - z) + "]"); z = i; }
+                        where += ",\"corners\":[" + string.Join(",", runs) + "],\"bones\":[" + string.Join(",", s.bones.Select(t => { Quaternion o = t.rotation; return "[" + V(t.position) + "," + N(o.x) + "," + N(o.y) + "," + N(o.z) + "," + N(o.w) + "," + V(t.localScale) + "]"; })) + "]";
                     }
                     else { if (!Seen(box, w)) continue; if (!meshes.TryGetValue(m, out where)) meshes[m] = where = Put(m, m.V, m.N); }
                     if (r.Mats.Length != m.T.Count) Debug.LogWarning(g.name + " has " + r.Mats.Length + " materials for " + m.T.Count + " submeshes");

@@ -122,6 +122,11 @@ namespace Zurbax.View
         public readonly Ape Ape;
         public readonly GameObject Root;
         private readonly ApePose _pose = new ApePose();
+        private ApeMoves _moves;
+        /// <summary>Moved by the computer, so it needs somebody to make up what its arms do. All bots are.</summary>
+        public bool Acted;
+        /// <summary>For the film: these hands are busy, so leave them where they are.</summary>
+        public bool BusyL, BusyR;
         private readonly Transform[] _bones = new Transform[(int)Bone.Count];
         private readonly SkinnedMeshRenderer _body, _soak;
         private readonly Material _soakMat;
@@ -197,7 +202,14 @@ namespace Zurbax.View
             bool armL = _twin ? a.RightArm : a.LeftArm, armR = _twin ? a.LeftArm : a.RightArm; float pullL = _twin ? a.StretchR : a.StretchL, pullR = _twin ? a.StretchL : a.StretchR;
             _pose.StretchL = pullL; _pose.StretchR = pullR; _pose.StretchHead = mine ? 0 : a.StretchHead; _pose.StretchBody = a.StretchBody;
             NQ look = you ? Art.N(rig.Eye.rotation) : ApePose.Look(M.Norm(a.Look, M.Forward), M.Up); N3 head = you ? Art.N(rig.Eye.position) : a.Head;
-            if (_twin) _pose.Solve(Flip(head), Flip(look), Flip(a.HandR), Flip(a.HandL), Flip(Art.N(rig.HandRot[1])), Flip(Art.N(rig.HandRot[0])), new N3(a.Vel.X, a.Vel.Y, -a.Vel.Z), dt);
+            bool floor = sim.World.SphereCast(a.Head, a.Head + M.Down * 14f, 0.1f, out Hit hit);
+            if (Acted || a.IsBot && !a.IsDummy)
+            {
+                bool plain = Acted || ApeMoves.Plain(a.Head, a.Look, a.HandL, a.HandR); _moves ??= new ApeMoves(); _moves.Eyes = mine;
+                _moves.Tick(sim.World, a.Head, a.Look, a.HandL, a.HandR, !plain || BusyL || a.StretchL > 0, !plain || BusyR || a.StretchR > 0, floor ? a.Head.Y - hit.Center.Y + 0.1f : 14, a.IsBot ? 0.8f : ApeMotor.RestHeight + 0.04f, a.Id, dt);
+                _pose.Solve(mine ? head : _moves.Head, mine ? look : _moves.Look, _moves.HandL, _moves.HandR, _moves.RotL, _moves.RotR, a.Vel, dt);
+            }
+            else if (_twin) _pose.Solve(Flip(head), Flip(look), Flip(a.HandR), Flip(a.HandL), Flip(Art.N(rig.HandRot[1])), Flip(Art.N(rig.HandRot[0])), new N3(a.Vel.X, a.Vel.Y, -a.Vel.Z), dt);
             else _pose.Solve(head, look, a.HandL, a.HandR, mine ? Art.N(rig.HandRot[0]) : (NQ?)null, mine ? Art.N(rig.HandRot[1]) : (NQ?)null, a.Vel, dt);
             for (int i = 0; i < _bones.Length; i++)
             {
@@ -231,7 +243,7 @@ namespace Zurbax.View
             if (_tag != null) _tag.Tick(a, _twin ? _bones[0].position : at, _hatTop + Taller, rig.Eye.position, _twin);
             if (_twin) return;
 
-            if (sim.World.SphereCast(a.Head, a.Head + M.Down * 14f, 0.1f, out Hit hit))
+            if (floor)
             {
                 float high = Mathf.Clamp01((at.y - hit.Center.Y) / 14f);
                 fx.Shadow(Art.V(hit.Center - hit.Normal * 0.1f), Art.V(hit.Normal), 0.34f + high * 0.5f, 0.9f - high * 0.55f);

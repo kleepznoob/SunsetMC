@@ -102,7 +102,6 @@ export class Foe {
     }
     for (const h of this.halves) { h.vy += 900 * u * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.a += h.va * dt; if (h.y > 0 && h.vy > 0 && !h.hit) { h.hit = 1; h.vy *= -.28; h.vx *= .4; h.va *= .2; h.y = 0; this.spray(5, this.W / 2 + h.x, this.floor, 80); } x.globalAlpha = Math.min(1, (h.life -= dt) * 3); if (h.life > 0) this.half(h.i, h.x, Math.min(h.y, U * .1), h.a); } x.globalAlpha = 1; this.halves = this.halves.filter(h => h.life > 0);
     this.bits = this.bits.filter(b => { b.vy += 700 * u * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (gore.mode == 'confetti') { b.vx *= .97; b.vy = Math.min(b.vy, 90 * u); } x.fillStyle = b.c; x.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s); const land = this.floor + U * .06; if (b.vy > 0 && b.y > land + (b.s % 3) * 4 * u) { if (this.stains.length < 70) this.stains.push({ x: Math.round(b.x - b.s), y: Math.round(b.y), w: b.s * 3, h: Math.max(1, b.s >> 1), c: b.c, life: 3.2 }); return false; } return b.x > -9 && b.x < this.W + 9; });
-    if (this.pop) { const q = this.pop; q.t += dt; x.save(); x.globalAlpha = Math.min(1, (1.5 - q.t) * 3); x.font = `${Math.round(U * .2)}px "Permanent Marker"`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = U * .06; const y = this.floor - U * (.95 + .5 * Math.min(1, q.t * 1.4)); x.strokeStyle = '#000'; x.strokeText(q.s, this.W / 2, y); x.fillStyle = '#7dea4a'; x.fillText(q.s, this.W / 2, y); x.restore(); if (q.t > 1.45) this.pop = null; }
   }
   paint2(x, mood) { this.paint(this.bx, mood); x.drawImage(this.body, 0, 0); }
   /// What still holds the two halves together.
@@ -111,7 +110,7 @@ export class Foe {
   }
   rip() {
     const U = this.unit, u = U / 128, l = this.side < 0 ? -this.pull * .8 : -this.pull * .22, r = this.side < 0 ? this.pull * .22 : this.pull * .8; this.state = 'gone'; this.wait = 1.7; this.want = this.pull = 0;
-    this.halves = [{ i: 0, x: l, y: 0, vx: -190 * u, vy: -250 * u, a: -.1, va: -3.2, life: 1.5 }, { i: 1, x: r, y: 0, vx: 190 * u, vy: -290 * u, a: .1, va: 3.6, life: 1.5 }]; this.spray(gore.mode == 'red' ? 70 : 60, this.W / 2 + (l + r) / 2, this.floor - U * .42, 330); this.pop = { s: '+' + this.foe.pay + ' SCRAP', t: 0 };
+    this.halves = [{ i: 0, x: l, y: 0, vx: -190 * u, vy: -250 * u, a: -.1, va: -3.2, life: 1.5 }, { i: 1, x: r, y: 0, vx: 190 * u, vy: -290 * u, a: .1, va: 3.6, life: 1.5 }]; this.spray(gore.mode == 'red' ? 70 : 60, this.W / 2 + (l + r) / 2, this.floor - U * .42, 330); const p = document.createElement('i'); p.className = 'pop'; p.textContent = '+' + this.foe.pay + ' SCRAP'; p.ariaHidden = 'true'; this.b.append(p); setTimeout(() => p.remove(), 1450);
     this.sfx('rip_big'); this.sfx(gore.mode == 'red' ? 'splat' : 'tear'); this.b.dispatchEvent(new CustomEvent('ripped', { bubbles: true }));
   }
 }
